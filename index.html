@@ -1,0 +1,3061 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="حرّاس الكنز" />
+  <meta name="theme-color" content="#1b5e43" />
+  <title>حرّاس الكنز — رحلة الحافظ وحراسة الكنز</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23faf7f0' stroke='%23c89b3c' stroke-width='3'/%3E%3Cpath d='M12 42 Q22 36 32 42 Q42 36 52 42 L52 24 Q42 18 32 24 Q22 18 12 24 Z' fill='%23fffdf8' stroke='%231b5e43' stroke-width='2.6' stroke-linejoin='round'/%3E%3Cline x1='32' y1='24' x2='32' y2='42' stroke='%23c89b3c' stroke-width='2'/%3E%3Ccircle cx='32' cy='15' r='3' fill='%23c89b3c'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-paper: #faf7f0;
+      --bg-card: #ffffff;
+      --bg-soft: #f5efe0;
+      --emerald: #1b5e43;
+      --emerald-dark: #134430;
+      --emerald-light: #e8f3ee;
+      --gold: #c89b3c;
+      --gold-light: #f3e4be;
+      --gold-border: #d9bd78;
+      --text-main: #232a25;
+      --text-muted: #616d65;
+      --danger: #b83b3b;
+      --danger-bg: #fdeeee;
+      --shadow: 0 6px 22px rgba(27, 94, 67, 0.08);
+      --radius: 16px;
+      --font-ui: 'Tajawal', -apple-system, BlinkMacSystemFont, 'Segoe UI', Tahoma, sans-serif;
+      --font-book: 'Amiri', Georgia, serif;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-paper);
+      color: var(--text-main);
+      font-family: var(--font-ui);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Subtle paper pattern */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background-image: radial-gradient(rgba(200, 155, 60, 0.09) 1px, transparent 1px);
+      background-size: 24px 24px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .app-root { position: relative; z-index: 1; min-height: 100vh; }
+
+    /* Double gold frame card matching PDF identity */
+    .gold-card {
+      background: var(--bg-card);
+      border: 1.5px solid var(--gold-border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      position: relative;
+      padding: 20px;
+    }
+    .gold-card::after {
+      content: "";
+      position: absolute;
+      inset: 4px;
+      border: 1px solid rgba(200, 155, 60, 0.28);
+      border-radius: calc(var(--radius) - 4px);
+      pointer-events: none;
+    }
+
+    .book-font { font-family: var(--font-book); }
+
+    /* Buttons */
+    button, .btn {
+      font-family: var(--font-ui);
+      cursor: pointer;
+      border: none;
+      border-radius: 12px;
+      font-weight: 700;
+      transition: transform 0.12s ease, background 0.15s ease, box-shadow 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 44px;
+      padding: 10px 18px;
+      font-size: 15px;
+    }
+    button:active { transform: scale(0.97); }
+    .btn-primary {
+      background: var(--emerald);
+      color: #fff;
+      box-shadow: 0 4px 12px rgba(27, 94, 67, 0.22);
+    }
+    .btn-primary:hover { background: var(--emerald-dark); }
+    .btn-gold {
+      background: linear-gradient(135deg, #cfa242, #b48426);
+      color: #fff;
+      box-shadow: 0 4px 12px rgba(180, 132, 38, 0.25);
+    }
+    .btn-gold:hover { filter: brightness(1.05); }
+    .btn-outline {
+      background: #fff;
+      color: var(--emerald);
+      border: 1.5px solid var(--emerald);
+    }
+    .btn-outline:hover { background: var(--emerald-light); }
+    .btn-soft {
+      background: var(--bg-soft);
+      color: var(--text-main);
+      border: 1px solid var(--gold-border);
+    }
+    .btn-soft:hover { background: #ede3cb; }
+    .btn-danger {
+      background: var(--danger-bg);
+      color: var(--danger);
+      border: 1px solid #f0bcbc;
+    }
+    .btn-danger:hover { background: #fad8d8; }
+    .btn-sm { min-height: 36px; padding: 6px 12px; font-size: 13.5px; border-radius: 10px; }
+
+    /* Form elements */
+    input, select, textarea {
+      font-family: var(--font-ui);
+      width: 100%;
+      padding: 12px 14px;
+      border: 1.5px solid #d9d2c3;
+      border-radius: 12px;
+      background: #fffdf9;
+      color: var(--text-main);
+      font-size: 16px;
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--emerald);
+      box-shadow: 0 0 0 3px rgba(27, 94, 67, 0.12);
+    }
+    label.field-label {
+      display: block;
+      font-weight: 700;
+      margin-bottom: 6px;
+      color: var(--emerald-dark);
+      font-size: 14.5px;
+    }
+
+    /* Login Screen */
+    .login-wrap {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px;
+    }
+    .login-box {
+      width: 100%;
+      max-width: 440px;
+      padding: 32px 28px;
+      text-align: center;
+    }
+    .login-emblem {
+      width: 136px;
+      height: 136px;
+      margin: 0 auto 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .login-title {
+      font-family: var(--font-book);
+      font-size: 34px;
+      color: var(--emerald);
+      margin: 0 0 4px;
+      line-height: 1.25;
+    }
+    .login-sub {
+      color: var(--text-muted);
+      font-size: 15px;
+      margin: 0 0 24px;
+    }
+    .login-form { text-align: right; display: flex; flex-direction: column; gap: 16px; }
+    .numeric-input {
+      text-align: center;
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: 3px;
+      direction: ltr;
+    }
+    .login-error {
+      background: var(--danger-bg);
+      color: var(--danger);
+      border: 1px solid #f0bcbc;
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 700;
+      display: none;
+    }
+
+    /* Main Shell */
+    .shell {
+      display: flex;
+      min-height: 100vh;
+    }
+    .sidebar {
+      width: 268px;
+      background: var(--emerald);
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      padding: 18px 14px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      flex-shrink: 0;
+      box-shadow: -4px 0 20px rgba(0, 0, 0, 0.08);
+    }
+    .brand-bar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 8px 16px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+      margin-bottom: 14px;
+    }
+    .brand-icon {
+      width: 50px;
+      height: 50px;
+      flex-shrink: 0;
+    }
+    .brand-name {
+      font-family: var(--font-book);
+      font-size: 24px;
+      font-weight: 700;
+      line-height: 1.1;
+    }
+    .brand-role {
+      font-size: 12.5px;
+      color: var(--gold-light);
+      margin-top: 3px;
+    }
+
+    .nav-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex: 1;
+    }
+    .nav-item {
+      width: 100%;
+      justify-content: flex-start;
+      background: transparent;
+      color: rgba(255, 255, 255, 0.88);
+      padding: 11px 14px;
+      font-size: 15px;
+      border-radius: 12px;
+      min-height: 46px;
+    }
+    .nav-item:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+    .nav-item.active {
+      background: #fff;
+      color: var(--emerald);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+    }
+    .nav-badge {
+      margin-right: auto;
+      background: var(--gold);
+      color: #fff;
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 99px;
+      font-weight: 800;
+    }
+
+    .main-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    .topbar {
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid #e7decb;
+      padding: 12px 22px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 12px; }
+    .menu-toggle {
+      display: none;
+      background: var(--emerald-light);
+      color: var(--emerald);
+      width: 44px;
+      height: 44px;
+      padding: 0;
+    }
+    .page-heading {
+      font-family: var(--font-book);
+      font-size: 24px;
+      color: var(--emerald);
+      margin: 0;
+    }
+    .topbar-actions { display: flex; align-items: center; gap: 10px; }
+    .sync-pill {
+      font-size: 12.5px;
+      padding: 6px 11px;
+      border-radius: 99px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg-soft);
+      color: var(--text-muted);
+      border: 1px solid var(--gold-border);
+    }
+    .sync-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #9ca6ad;
+    }
+    .sync-pill.cloud .sync-dot { background: #1f9d55; box-shadow: 0 0 0 3px rgba(31,157,85,0.2); }
+
+    .notif-btn {
+      position: relative;
+      background: var(--bg-soft);
+      color: var(--emerald);
+      border: 1px solid var(--gold-border);
+      width: 44px;
+      height: 44px;
+      padding: 0;
+    }
+    .notif-count {
+      position: absolute;
+      top: -4px;
+      left: -4px;
+      background: var(--danger);
+      color: #fff;
+      font-size: 11px;
+      min-width: 20px;
+      height: 20px;
+      border-radius: 99px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 5px;
+      font-weight: 800;
+    }
+
+    .content {
+      padding: 22px;
+      max-width: 1180px;
+      width: 100%;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* Grids & Metrics */
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+
+    .stat-card {
+      background: #fff;
+      border: 1.5px solid var(--gold-border);
+      border-radius: 14px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      box-shadow: var(--shadow);
+    }
+    .stat-label { font-size: 13.5px; color: var(--text-muted); font-weight: 700; }
+    .stat-val { font-size: 28px; font-weight: 800; color: var(--emerald); line-height: 1.1; }
+    .stat-sub { font-size: 12.5px; color: #8c6b22; font-weight: 600; }
+
+    /* Section Header */
+    .sec-title {
+      font-family: var(--font-book);
+      font-size: 24px;
+      color: var(--emerald);
+      margin: 0 0 6px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .sec-accent {
+      display: inline-block;
+      width: 5px;
+      height: 24px;
+      background: var(--gold);
+      border-radius: 4px;
+    }
+
+    /* Verse Map Grid (10 boxes per row matching PDF) */
+    .verse-grid {
+      display: grid;
+      grid-template-columns: repeat(10, minmax(0, 1fr));
+      gap: 7px;
+      margin-top: 12px;
+    }
+    .verse-box {
+      aspect-ratio: 1.15 / 1;
+      min-height: 40px;
+      border: 1.5px solid var(--gold-border);
+      border-radius: 9px;
+      background: #fffdf8;
+      color: #8c7b57;
+      font-weight: 700;
+      font-size: 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 2px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+      user-select: none;
+    }
+    .verse-box:hover:not(.readonly) { border-color: var(--emerald); transform: translateY(-1px); }
+    .verse-box.done {
+      background: linear-gradient(145deg, #f7df99, #dfae45);
+      border-color: #b48426;
+      color: #4b3204;
+      box-shadow: 0 2px 6px rgba(180, 132, 38, 0.25);
+    }
+    .verse-box.done::after {
+      content: "★";
+      font-size: 12px;
+      line-height: 1;
+      color: #7d4e00;
+    }
+    .verse-box.readonly { cursor: default; }
+
+    /* Consolidation 7 days */
+    .days-row {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .day-chip {
+      border: 1.5px solid var(--gold-border);
+      background: #fffdf8;
+      border-radius: 10px;
+      padding: 8px 4px;
+      text-align: center;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      color: var(--text-muted);
+    }
+    .day-chip.checked {
+      background: var(--emerald);
+      color: #fff;
+      border-color: var(--emerald-dark);
+    }
+
+    /* Tables */
+    .table-wrap { overflow-x: auto; border-radius: 12px; border: 1px solid var(--gold-border); }
+    table { width: 100%; border-collapse: collapse; background: #fff; font-size: 14.5px; }
+    th {
+      background: var(--emerald);
+      color: #fff;
+      padding: 12px 10px;
+      text-align: right;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    td {
+      padding: 11px 10px;
+      border-bottom: 1px solid #efe7d5;
+      vertical-align: middle;
+    }
+    tr:last-child td { border-bottom: none; }
+    tr:nth-child(even) td { background: #fdfbf6; }
+
+    /* Rank Ladder Pyramid */
+    .ladder-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 0;
+    }
+    .ladder-rung {
+      border-radius: 14px;
+      padding: 16px 20px;
+      color: #fff;
+      text-align: center;
+      box-shadow: 0 5px 14px rgba(0,0,0,0.09);
+      transition: transform 0.15s;
+    }
+    .rung-crown { background: #1b5e43; width: 64%; }
+    .rung-gold { background: #c9a227; width: 73%; }
+    .rung-silver { background: #949fa6; width: 82%; }
+    .rung-bronze { background: #b5753a; width: 91%; }
+    .rung-beginner { background: #78b08a; width: 100%; }
+    .rung-title { font-family: var(--font-book); font-size: 24px; font-weight: 700; margin: 0; }
+    .rung-req { font-size: 13.5px; opacity: 0.92; margin: 3px 0 8px; }
+    .rung-names {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+      min-height: 26px;
+    }
+    .name-pill {
+      background: rgba(255, 255, 255, 0.22);
+      border: 1px solid rgba(255, 255, 255, 0.45);
+      padding: 3px 12px;
+      border-radius: 99px;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    /* Rules List */
+    .rule-item {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      background: #f9f5ea;
+      border: 1px solid var(--gold-border);
+      border-radius: 14px;
+      padding: 13px 16px;
+      font-size: 16px;
+      font-weight: 600;
+    }
+    .rule-num {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: var(--emerald);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+
+    /* Pills & Badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 99px;
+      font-size: 12.5px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .badge-emerald { background: var(--emerald-light); color: var(--emerald); }
+    .badge-gold { background: #fbf1d6; color: #8c620b; border: 1px solid #e6c97a; }
+    .badge-online { background: #e2f7eb; color: #157347; }
+    .badge-muted { background: #f0eee9; color: var(--text-muted); }
+
+    /* Modals & Drawers */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(19, 44, 33, 0.5);
+      backdrop-filter: blur(3px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      background: #fff;
+      border: 2px solid var(--gold-border);
+      border-radius: 18px;
+      width: 100%;
+      max-width: 580px;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 22px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.2);
+    }
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #eee5d2;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(90px);
+      background: var(--emerald-dark);
+      color: #fff;
+      padding: 12px 22px;
+      border-radius: 12px;
+      font-weight: 700;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.25);
+      z-index: 200;
+      opacity: 0;
+      transition: all 0.25s ease;
+      max-width: 90vw;
+      text-align: center;
+    }
+    .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+
+    /* Student Selector Strip */
+    .student-strip {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 6px;
+    }
+    .student-tab {
+      background: #fff;
+      border: 1.5px solid var(--gold-border);
+      color: var(--text-main);
+      padding: 9px 15px;
+      border-radius: 12px;
+      white-space: nowrap;
+      min-height: 44px;
+    }
+    .student-tab.active {
+      background: var(--emerald);
+      color: #fff;
+      border-color: var(--emerald);
+    }
+
+    /* Session Step Card */
+    .session-step {
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+      padding: 14px;
+      border-radius: 14px;
+      border: 1.5px solid #e7decb;
+      background: #fffdf8;
+      margin-bottom: 10px;
+    }
+    .session-step.active-step {
+      border-color: var(--emerald);
+      background: #f2faf6;
+    }
+    .step-circle {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: var(--emerald);
+      color: #fff;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    /* Certificate Print Styling */
+    .cert-preview {
+      background: #fffdf7;
+      border: 6px double var(--gold);
+      border-radius: 14px;
+      padding: 30px 24px;
+      text-align: center;
+      position: relative;
+    }
+    @media print {
+      body * { visibility: hidden !important; }
+      #certPrintArea, #certPrintArea * { visibility: visible !important; }
+      #certPrintArea {
+        position: fixed !important;
+        inset: 0 !important;
+        margin: 0 !important;
+        padding: 40px !important;
+        background: #fffdf7 !important;
+        border: 10px double #c89b3c !important;
+      }
+      .no-print { display: none !important; }
+    }
+
+    /* Responsive for iPad Portrait & Mobile */
+    .sidebar-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.45);
+      z-index: 40;
+    }
+    @media (max-width: 960px) {
+      .sidebar {
+        position: fixed;
+        right: -280px;
+        top: 0;
+        bottom: 0;
+        z-index: 50;
+        transition: right 0.25s ease;
+      }
+      .sidebar.open { right: 0; }
+      .sidebar-overlay.open { display: block; }
+      .menu-toggle { display: inline-flex; }
+      .grid-4 { grid-template-columns: repeat(2, 1fr); }
+      .grid-3 { grid-template-columns: 1fr; }
+      .grid-2 { grid-template-columns: 1fr; }
+      .rung-crown, .rung-gold, .rung-silver, .rung-bronze, .rung-beginner { width: 100%; }
+    }
+    @media (max-width: 560px) {
+      .verse-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+      .days-row { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .content { padding: 14px; }
+      .topbar { padding: 10px 14px; }
+      .page-heading { font-size: 20px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-root" id="appRoot"></div>
+  <div class="toast" id="toast"></div>
+
+  <!-- Firebase Compat SDKs (loaded gracefully only when online; app works 100% offline too) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+  <script>
+    /* =====================================================================
+       CUSTOM SVG ILLUSTRATIONS: OPEN BOOK + YOUNG CHILD READING FROM IT
+       (Zero flags anywhere — strictly an open book and a child reading)
+    ===================================================================== */
+    const LOGO_SVG_LARGE = `
+      <svg viewBox="0 0 180 180" width="136" height="136" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="طفل صغير يقرأ من كتاب مفتوح">
+        <defs>
+          <radialGradient id="bgGlow" cx="50%" cy="45%" r="55%">
+            <stop offset="0%" stop-color="#fffdf6"/>
+            <stop offset="100%" stop-color="#f4ebd4"/>
+          </radialGradient>
+          <linearGradient id="emeraldGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#227352"/>
+            <stop offset="100%" stop-color="#154934"/>
+          </linearGradient>
+          <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#e3be68"/>
+            <stop offset="100%" stop-color="#b48322"/>
+          </linearGradient>
+        </defs>
+        <!-- Medallion frame -->
+        <circle cx="90" cy="90" r="84" fill="url(#bgGlow)" stroke="url(#goldGrad)" stroke-width="3.5"/>
+        <circle cx="90" cy="90" r="76" fill="none" stroke="#c89b3c" stroke-width="1" stroke-dasharray="4 3" opacity="0.7"/>
+        <!-- Soft glowing stars of knowledge above the book -->
+        <g fill="#c89b3c" opacity="0.85">
+          <path d="M90 20 L92.2 25.5 L98 27.5 L92.2 29.5 L90 35 L87.8 29.5 L82 27.5 L87.8 25.5 Z"/>
+          <circle cx="54" cy="40" r="2.6"/>
+          <circle cx="126" cy="40" r="2.6"/>
+          <circle cx="43" cy="64" r="2"/>
+          <circle cx="137" cy="64" r="2"/>
+        </g>
+        <!-- Young child (shoulders & thobe) -->
+        <path d="M56 116 C56 93, 69 83, 90 83 C111 83, 124 93, 124 116 Z" fill="url(#emeraldGrad)"/>
+        <!-- Collar detail -->
+        <path d="M81 84 L90 95 L99 84" fill="none" stroke="#e9d298" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <!-- Neck -->
+        <rect x="83" y="74" width="14" height="12" rx="6" fill="#f1c7a0"/>
+        <!-- Child head -->
+        <circle cx="90" cy="62" r="20" fill="#f6d2b0" stroke="#dfb086" stroke-width="1"/>
+        <!-- Ears -->
+        <circle cx="70" cy="63" r="4" fill="#f1c7a0"/>
+        <circle cx="110" cy="63" r="4" fill="#f1c7a0"/>
+        <!-- Neat white embroidered cap (طاقية) & hair fringe -->
+        <path d="M71 57 C72 41, 108 41, 109 57 C102 52, 78 52, 71 57 Z" fill="#ffffff" stroke="#d9bd78" stroke-width="1.5"/>
+        <path d="M74 53 Q90 48 106 53" fill="none" stroke="#c89b3c" stroke-width="1.2" stroke-dasharray="2.5 2"/>
+        <!-- Hair sides -->
+        <path d="M70 57 Q69 61 72 63" fill="none" stroke="#4a3728" stroke-width="2.6" stroke-linecap="round"/>
+        <path d="M110 57 Q111 61 108 63" fill="none" stroke="#4a3728" stroke-width="2.6" stroke-linecap="round"/>
+        <!-- Gentle eyes looking downward toward the open book -->
+        <path d="M80 63 Q83 66 86 63" fill="none" stroke="#3b2d22" stroke-width="2.2" stroke-linecap="round"/>
+        <path d="M94 63 Q97 66 100 63" fill="none" stroke="#3b2d22" stroke-width="2.2" stroke-linecap="round"/>
+        <!-- Rosy cheeks & gentle smile -->
+        <circle cx="77" cy="68" r="2.8" fill="#efb0a0" opacity="0.5"/>
+        <circle cx="103" cy="68" r="2.8" fill="#efb0a0" opacity="0.5"/>
+        <path d="M86 71 Q90 74.5 94 71" fill="none" stroke="#8a5a44" stroke-width="1.8" stroke-linecap="round"/>
+
+        <!-- Open Book Cover (emerald & gold base) -->
+        <path d="M32 106 Q61 97 90 109 Q119 97 148 106 L144 144 Q117 134 90 146 Q63 134 36 144 Z" fill="#1b5e43" stroke="#b48322" stroke-width="2" stroke-linejoin="round"/>
+        <!-- Open Book Pages (cream white) -->
+        <path d="M37 101 Q63 92 90 105 Q117 92 143 101 L139 137 Q115 128 90 140 Q65 128 41 137 Z" fill="#fffdf7" stroke="#d5bb7c" stroke-width="1.8" stroke-linejoin="round"/>
+        <!-- Center spine crease -->
+        <line x1="90" y1="105" x2="90" y2="140" stroke="#c89b3c" stroke-width="2"/>
+        <!-- Subtle Arabic lines on left & right pages -->
+        <g stroke="#b8a885" stroke-width="1.7" stroke-linecap="round" opacity="0.85">
+          <path d="M49 111 Q65 107 80 113"/>
+          <path d="M48 119 Q65 115 81 121"/>
+          <path d="M49 127 Q65 123 79 128"/>
+          <path d="M100 113 Q115 107 131 111"/>
+          <path d="M99 121 Q115 115 132 119"/>
+          <path d="M101 128 Q115 123 131 127"/>
+        </g>
+        <!-- Golden bookmark ribbon -->
+        <path d="M90 139 L90 155 L94 151 L98 155 L98 138 Z" fill="url(#goldGrad)"/>
+        <!-- Child's small hands holding the open book edges -->
+        <ellipse cx="44" cy="119" rx="7" ry="5.5" fill="#f6d2b0" stroke="#d8a87e" stroke-width="1.2"/>
+        <ellipse cx="136" cy="119" rx="7" ry="5.5" fill="#f6d2b0" stroke="#d8a87e" stroke-width="1.2"/>
+      </svg>
+    `;
+
+    const LOGO_SVG_SMALL = `
+      <svg viewBox="0 0 64 64" width="48" height="48" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="حرّاس الكنز">
+        <circle cx="32" cy="32" r="30" fill="#faf7f0" stroke="#d9bd78" stroke-width="2.5"/>
+        <!-- Child silhouette & head -->
+        <path d="M19 42 C19 33, 24 29, 32 29 C40 29, 45 33, 45 42 Z" fill="#1b5e43"/>
+        <circle cx="32" cy="21" r="7.5" fill="#f6d2b0"/>
+        <path d="M25 19 C26 13, 38 13, 39 19 C36 17, 28 17, 25 19 Z" fill="#fff" stroke="#c89b3c" stroke-width="1"/>
+        <path d="M28.5 22 Q30 23.5 31 22" fill="none" stroke="#3b2d22" stroke-width="1.2" stroke-linecap="round"/>
+        <path d="M33 22 Q34.5 23.5 35.5 22" fill="none" stroke="#3b2d22" stroke-width="1.2" stroke-linecap="round"/>
+        <!-- Open book -->
+        <path d="M11 37 Q21 33 32 38 Q43 33 53 37 L51 50 Q42 46 32 51 Q22 46 13 50 Z" fill="#fffdf7" stroke="#1b5e43" stroke-width="2" stroke-linejoin="round"/>
+        <line x1="32" y1="38" x2="32" y2="51" stroke="#c89b3c" stroke-width="1.8"/>
+        <circle cx="15" cy="43" r="2.6" fill="#f6d2b0"/>
+        <circle cx="49" cy="43" r="2.6" fill="#f6d2b0"/>
+        <circle cx="32" cy="9" r="2" fill="#c89b3c"/>
+      </svg>
+    `;
+
+    /* =====================================================================
+       OFFICIAL CATALOG OF THE 7 TEXTS (ترتيب المتون ومسارا الحفظ)
+    ===================================================================== */
+    const DEFAULT_TEXTS = [
+      {
+        id: 'munirah',
+        title: 'المنيرة في مهم علم السيرة',
+        shortTitle: 'المنيرة',
+        author: 'الشيخ صالح العصيمي',
+        meter: 'الرجز',
+        verses: 20,
+        audience: 'الصغار، والكبار اختيارًا',
+        category: 'سيرة',
+        halfRecite: false,
+        content: 'أضف نص أبيات منظومة المنيرة أو رابطها الصوتي من تبويب «الدروس والمتون» لتظهر للطلاب بخط واضح.',
+        audioUrl: '',
+        pdfUrl: ''
+      },
+      {
+        id: 'lamiyah',
+        title: 'اللامية',
+        shortTitle: 'اللامية',
+        author: 'المنسوبة لابن تيمية',
+        meter: 'الكامل',
+        verses: 16,
+        audience: 'الصغار، والكبار اختيارًا',
+        category: 'عقيدة',
+        halfRecite: false,
+        content: 'يا سائِلي عن مَذهبي وعَقيدتي ... رُزِقَ الهُدى مَن لِلهِدايةِ يَسأَلُ\nاسمَع كَلامَ مُحَقِّقٍ في قَولِهِ ... لا يَنثَني عَنهُ ولا يَتَبَدَّلُ',
+        audioUrl: '',
+        pdfUrl: ''
+      },
+      {
+        id: 'akhlaq',
+        title: 'نظم أحسن الأخلاق',
+        shortTitle: 'أحسن الأخلاق',
+        author: 'الشيخ عامر بهجت',
+        meter: 'الرجز',
+        verses: 29,
+        audience: 'الجميع',
+        category: 'أخلاق',
+        halfRecite: false,
+        content: 'أضف نص أبيات نظم أحسن الأخلاق أو شرحها للطلاب من تبويب «الدروس والمتون».',
+        audioUrl: '',
+        pdfUrl: ''
+      },
+      {
+        id: 'tawheed',
+        title: 'منظومة التوحيد والإيمان',
+        shortTitle: 'التوحيد والإيمان',
+        author: 'الشيخ عامر بهجت',
+        meter: 'الرجز',
+        verses: 31,
+        audience: 'الجميع',
+        category: 'عقيدة',
+        halfRecite: false,
+        content: 'أضف نص أبيات منظومة التوحيد والإيمان أو رابط الصوت والملف من تبويب «الدروس والمتون».',
+        audioUrl: '',
+        pdfUrl: ''
+      },
+      {
+        id: 'tuhfah',
+        title: 'تحفة الأطفال',
+        shortTitle: 'تحفة الأطفال',
+        author: 'الشيخ سليمان الجمزوري',
+        meter: 'الرجز',
+        verses: 61,
+        audience: 'الجميع',
+        category: 'تجويد',
+        halfRecite: true,
+        content: 'يَقولُ راجي رَحمَةِ الغَفورِ ... دَوماً سُلَيمانُ هُوَ الجَمزوري\nالحَمدُ لِلَّهِ مُصَلِّياً عَلى ... مُحَمَّدٍ وَآلِهِ وَمَن تَلا',
+        audioUrl: '',
+        pdfUrl: ''
+      },
+      {
+        id: 'haiyah',
+        title: 'الحائية',
+        shortTitle: 'الحائية',
+        author: 'ابن أبي داود السجستاني',
+        meter: 'الطويل',
+        verses: 33,
+        audience: 'الكبار اختيارًا',
+        category: 'عقيدة',
+        halfRecite: false,
+        content: 'تَمَسَّكْ بِحَبلِ اللَهِ وَاتَّبِعِ الهُدى ... وَلا تَكُ بِدعِيّاً لَعَلَّكَ تُفلِحُ\nوَدِنْ بِكِتابِ اللَهِ وَالسُنَنِ الَّتي ... أَتَت عَن رَسولِ اللَهِ تَنجُ وَتَربَحُ',
+        audioUrl: '',
+        pdfUrl: ''
+      },
+      {
+        id: 'miiyah',
+        title: 'الأرجوزة الميئية',
+        shortTitle: 'الأرجوزة الميئية',
+        author: 'ابن أبي العز الحنفي',
+        meter: 'الرجز',
+        verses: 100,
+        audience: 'الكبار اختيارًا',
+        category: 'سيرة',
+        halfRecite: true,
+        content: 'الحَمدُ لِلَّهِ القَديرِ الباري ... ثُمَّ صَلاتُهُ عَلى المُختارِ\nوبَعدُ هاكَ سيرَةَ الرَسولِ ... مَنظومَةً موجَزَةَ الفُصولِ',
+        audioUrl: '',
+        pdfUrl: ''
+      }
+    ];
+
+    const DEFAULT_GAMES = [
+      { id: 'g1', title: 'أكمل الشطر', desc: 'يقرأ المعلم الشطر الأول من بيت عشوائي، ويكمل الطالب الشطر الثاني بسرعة.' },
+      { id: 'g2', title: 'البيت المفقود', desc: 'يقرأ المعلم بيتين متتاليين ويحذف كلمة منهما، وعلى الطالب اكتشافها.' },
+      { id: 'g3', title: 'سباق السلسلة', desc: 'يقرأ الطالب الأول بيتاً، ويكمل الذي بعده البيت التالي دون توقف.' },
+      { id: 'g4', title: 'من أي منظومة؟', desc: 'يقرأ المعلم بيتاً من المحفوظ القديم، وعلى الطالب تسمية المنظومة وإكمال بيت بعدها.' },
+      { id: 'g5', title: 'صوت همس وصوت جهر', desc: 'نقرأ بيتاً بصوت خافت جداً، والبيت التالي بصوت جهوري واضح لتثبيت اللحن.' },
+      { id: 'g6', title: 'اختبار الكنز السريع', desc: 'اختر رقماً من 1 إلى آخر بيت حفظته، واسرد 3 أبيات متصلة من ذلك الموضع.' }
+    ];
+
+    const OFFICIAL_RULES = [
+      'كل بيت تحفظه = نجمة في خريطتك = ريال في رصيدك.',
+      'إذا سمّعتَ محفوظ أسبوعك متصلاً يوم الجمعة استلمتَ رصيدك.',
+      'مراحلك بعدد نجومك: الحافظ المبتدئ (10)، فالبرونزي (40)، فالفضي (80)، فالذهبي (140)، فتاج الحُفّاظ (ختم مسارك).',
+      'نحرس كنزنا: نراجع القديم قبل الجديد كل يوم، ونسرد منظومتنا يوم الخميس.',
+      'كل جمعة نفتح صندوق الكنز، فمن أتقن أخذ «ريال الحارس».',
+      'إذا ختمتَ منظومة، فراجعتَها أسبوع التثبيت، ثم سمّعتَها كاملةً، فلك رصيدُها مضاعفاً، ولك شهادة تقدير.',
+      'الحفظ أولاً، ثم الألعاب.',
+      'ما كسبتَه فهو لك، ولا يُخصم منه شيء أبداً.',
+      'لا نضحك ممّن أخطأ، فكلّنا نتعلّم.'
+    ];
+
+    /* Helper: Build track text list */
+    function buildTrackIds(trackType, seerahChoice = 'munirah', aqeedahChoice = 'lamiyah') {
+      if (trackType === 'junior') {
+        return ['munirah', 'lamiyah', 'akhlaq', 'tawheed', 'tuhfah'];
+      }
+      return ['akhlaq', 'tawheed', 'tuhfah', seerahChoice, aqeedahChoice];
+    }
+
+    function createEmptyStudent(code, name, pin, trackType = 'junior', seerahChoice = 'munirah', aqeedahChoice = 'lamiyah', dailyTarget = 2) {
+      return {
+        id: 'stu_' + code + '_' + Math.random().toString(36).slice(2, 6),
+        code: String(code),
+        name,
+        pin: String(pin),
+        trackType,
+        seerahChoice,
+        aqeedahChoice,
+        dailyTarget,
+        memorized: {},         // { textId: [1, 2, 3] }
+        consolidation: {},     // { textId: [true, false, ...] (7 days) }
+        completedTexts: {},    // { textId: { date, doubled: true } }
+        paidRiyals: 0,         // total paid out on Fridays
+        guardianRiyals: 0,     // total guardian riyals earned (paid or pending tracked separately)
+        pendingGuardian: 0,    // unpaid guardian riyals for this Friday
+        guardianShields: 0,    // total shields earned in سجل الحراسة
+        wheelIndex: 0,         // index in completed texts or current
+        wheelLastVerse: {},    // { textId: verseNum }
+        forgottenNotes: [],    // [{ id, textId, note, date, resolved }]
+        payoutHistory: [],     // [{ date, amount, note }]
+        teacherNotes: [],      // [{ date, text }]
+        lastSeen: null
+      };
+    }
+
+    /* =====================================================================
+       DEFAULT STATE WITH THE 7 SPECIFIED STUDENTS
+    ===================================================================== */
+    function getDefaultState() {
+      return {
+        settings: {
+          appName: 'حرّاس الكنز',
+          teacherName: 'المعيّد / المعلم',
+          teacherCode: '1000',
+          teacherPin: '1234',
+          riyalPerVerse: 1,
+          completionMultiplier: 2,
+          guardianRiyal: 1,
+          currencyName: 'ريال',
+          firebaseConfigJson: ''
+        },
+        texts: JSON.parse(JSON.stringify(DEFAULT_TEXTS)),
+        games: JSON.parse(JSON.stringify(DEFAULT_GAMES)),
+        students: [
+          createEmptyStudent('101', 'سالم', '1111', 'senior', 'miiyah', 'haiyah', 3),
+          createEmptyStudent('102', 'هادي', '2222', 'senior', 'munirah', 'lamiyah', 2),
+          createEmptyStudent('103', 'ناصر', '3333', 'senior', 'munirah', 'lamiyah', 2),
+          createEmptyStudent('104', 'حمد', '4444', 'junior', 'munirah', 'lamiyah', 2),
+          createEmptyStudent('105', 'حسناء', '5555', 'junior', 'munirah', 'lamiyah', 2),
+          createEmptyStudent('106', 'نوف', '6666', 'junior', 'munirah', 'lamiyah', 2),
+          createEmptyStudent('107', 'ريم', '7777', 'junior', 'munirah', 'lamiyah', 1)
+        ],
+        submissions: [],       // [{ id, studentId, studentName, textId, verseRange, note, audioData, createdAt, status, feedback }]
+        loginLogs: []          // [{ id, code, name, role, time, read }]
+      };
+    }
+
+    const STORAGE_KEY = 'hurras_alkanz_state_v1';
+    const SESSION_KEY = 'hurras_alkanz_session_v1';
+
+    let state = loadLocalState();
+    let session = loadSession(); // { role: 'teacher'|'student', studentId?: string }
+    let activeTab = 'dashboard';
+    let selectedStudentId = null;
+    let sidebarOpen = false;
+    let lessonFontSize = 22;
+
+    // Session runner ephemeral state
+    let timerSeconds = 60;
+    let timerRunning = false;
+    let timerInterval = null;
+    let activeSessionStep = 1;
+    let talqeenCounts = { s2: 0, s3: 0, s4: 0, s5: 0 };
+    let drawnGame = null;
+    let drawnTreasure = null;
+
+    // Audio recorder ephemeral state
+    let mediaRecorder = null;
+    let audioChunks = [];
+    let recordedAudioDataUrl = '';
+    let isRecording = false;
+
+    // Cloud sync state
+    let cloudDb = null;
+    let cloudUnsub = null;
+    let cloudConnected = false;
+    let isApplyingCloud = false;
+
+    function loadLocalState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return getDefaultState();
+        const parsed = JSON.parse(raw);
+        const def = getDefaultState();
+        return {
+          settings: { ...def.settings, ...(parsed.settings || {}) },
+          texts: Array.isArray(parsed.texts) && parsed.texts.length ? parsed.texts : def.texts,
+          games: Array.isArray(parsed.games) && parsed.games.length ? parsed.games : def.games,
+          students: Array.isArray(parsed.students) ? parsed.students : def.students,
+          submissions: Array.isArray(parsed.submissions) ? parsed.submissions : [],
+          loginLogs: Array.isArray(parsed.loginLogs) ? parsed.loginLogs : []
+        };
+      } catch (e) {
+        return getDefaultState();
+      }
+    }
+
+    function loadSession() {
+      try {
+        const raw = sessionStorage.getItem(SESSION_KEY) || localStorage.getItem(SESSION_KEY);
+        return raw ? JSON.parse(raw) : null;
+      } catch (e) { return null; }
+    }
+
+    function saveSession(sess) {
+      session = sess;
+      if (sess) {
+        localStorage.setItem(SESSION_KEY, JSON.stringify(sess));
+      } else {
+        localStorage.removeItem(SESSION_KEY);
+        sessionStorage.removeItem(SESSION_KEY);
+      }
+    }
+
+    function saveState(skipCloud = false) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        showToast('تنبيه: مساحة التخزين ممتلئة، احذف بعض التسجيلات الصوتية القديمة.');
+      }
+      if (!skipCloud && cloudConnected && cloudDb && !isApplyingCloud) {
+        cloudDb.collection('hurras_alkanz').doc('main_state').set({
+          payload: JSON.stringify(state),
+          updatedAt: Date.now()
+        }).catch(() => {});
+      }
+    }
+
+    function initCloudSync() {
+      if (cloudUnsub) { try { cloudUnsub(); } catch (e) {} cloudUnsub = null; }
+      cloudConnected = false;
+      const cfgText = (state.settings.firebaseConfigJson || '').trim();
+      if (!cfgText || typeof firebase === 'undefined') return;
+      try {
+        const cfg = JSON.parse(cfgText);
+        if (!cfg.apiKey || !cfg.projectId) return;
+        const appName = 'hurrasCloud_' + cfg.projectId;
+        let fbApp;
+        try { fbApp = firebase.app(appName); }
+        catch (e) { fbApp = firebase.initializeApp(cfg, appName); }
+        cloudDb = fbApp.firestore();
+        cloudConnected = true;
+        cloudUnsub = cloudDb.collection('hurras_alkanz').doc('main_state').onSnapshot((doc) => {
+          if (doc.exists && doc.data().payload) {
+            try {
+              const incoming = JSON.parse(doc.data().payload);
+              isApplyingCloud = true;
+              state = { ...getDefaultState(), ...incoming };
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+              isApplyingCloud = false;
+              render();
+            } catch (e) { isApplyingCloud = false; }
+          } else {
+            saveState(false);
+          }
+        });
+      } catch (e) {
+        cloudConnected = false;
+      }
+    }
+
+    /* =====================================================================
+       CALCULATIONS & DOMAIN RULES (EXACTLY MATCHING PDF)
+    ===================================================================== */
+    function getTextById(id) {
+      return state.texts.find(t => t.id === id);
+    }
+
+    function getStudentTrackTexts(stu) {
+      const ids = buildTrackIds(stu.trackType, stu.seerahChoice, stu.aqeedahChoice);
+      return ids.map(id => getTextById(id)).filter(Boolean);
+    }
+
+    function getStudentTrackTotalVerses(stu) {
+      return getStudentTrackTexts(stu).reduce((sum, t) => sum + Number(t.verses || 0), 0);
+    }
+
+    function getStudentStats(stu) {
+      const trackTexts = getStudentTrackTexts(stu);
+      const trackIds = new Set(trackTexts.map(t => t.id));
+      let totalVerses = 0;
+      let completionBonusRiyals = 0;
+      let completedCount = 0;
+      const riyalRate = Number(state.settings.riyalPerVerse || 1);
+      const mult = Number(state.settings.completionMultiplier || 2);
+
+      trackTexts.forEach(t => {
+        const arr = (stu.memorized && stu.memorized[t.id]) || [];
+        totalVerses += arr.length;
+        if (stu.completedTexts && stu.completedTexts[t.id] && stu.completedTexts[t.id].doubled) {
+          completedCount++;
+          // Extra bonus upon completion: (mult - 1) * verses * riyalRate (default 2x => +1 extra riyal per verse)
+          completionBonusRiyals += t.verses * riyalRate * Math.max(1, mult - 1);
+        }
+      });
+
+      const verseRiyals = totalVerses * riyalRate;
+      const guardianEarned = Number(stu.guardianRiyals || 0);
+      const totalEarned = verseRiyals + completionBonusRiyals + guardianEarned;
+      const paid = Number(stu.paidRiyals || 0);
+      const pendingRiyals = Math.max(0, totalEarned - paid);
+      const trackTotal = getStudentTrackTotalVerses(stu);
+      const allTrackCompleted = trackTexts.length > 0 && completedCount === trackTexts.length;
+
+      // Rank calculation (matching سُلَّم الألقاب)
+      let rank = { key: 'none', title: 'بداية الرحلة', nextTitle: 'الحافظ المبتدئ', nextAt: 10, color: '#616d65' };
+      if (allTrackCompleted) {
+        rank = { key: 'crown', title: 'تاج الحُفّاظ', nextTitle: 'أتممت المسار بحمد الله!', nextAt: trackTotal, color: '#1b5e43' };
+      } else if (totalVerses >= 140) {
+        rank = { key: 'gold', title: 'الحافظ الذهبي', nextTitle: 'تاج الحُفّاظ (ختم المسار)', nextAt: trackTotal, color: '#c9a227' };
+      } else if (totalVerses >= 80) {
+        rank = { key: 'silver', title: 'الحافظ الفضي', nextTitle: 'الحافظ الذهبي (140 بيتاً)', nextAt: 140, color: '#949fa6' };
+      } else if (totalVerses >= 40) {
+        rank = { key: 'bronze', title: 'الحافظ البرونزي', nextTitle: 'الحافظ الفضي (80 بيتاً)', nextAt: 80, color: '#b5753a' };
+      } else if (totalVerses >= 10) {
+        rank = { key: 'beginner', title: 'الحافظ المبتدئ', nextTitle: 'الحافظ البرونزي (40 بيتاً)', nextAt: 40, color: '#78b08a' };
+      }
+
+      // Current active text (first not completed in track)
+      let currentText = trackTexts.find(t => !(stu.completedTexts && stu.completedTexts[t.id] && stu.completedTexts[t.id].doubled)) || trackTexts[trackTexts.length - 1];
+
+      return {
+        totalVerses,
+        stars: totalVerses,
+        verseRiyals,
+        completionBonusRiyals,
+        guardianEarned,
+        totalEarned,
+        paid,
+        pendingRiyals,
+        completedCount,
+        trackTotal,
+        allTrackCompleted,
+        rank,
+        currentText,
+        trackTexts
+      };
+    }
+
+    function getTodayScheduleInfo() {
+      const d = new Date().getDay(); // 0 Sun, 4 Thu, 5 Fri, 6 Sat
+      const names = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+      if (d === 4) {
+        return {
+          dayName: names[d],
+          mode: 'ثبت وسرد',
+          title: 'الخميس: يوم السرد',
+          desc: 'يسرد كل طالب منظومته الحالية من أولها إلى حيث وصل، بلا حفظ جديد، ثم لعبة أطول من المعتاد.'
+        };
+      }
+      if (d === 5) {
+        return {
+          dayName: names[d],
+          mode: 'مجلس العرض',
+          title: 'الجمعة: مجلس العرض وصندوق الكنز',
+          desc: 'تسميع محفوظ الأسبوع متصلاً، وفتح صندوق الكنز لريال الحارس، وصرف المستحقات، ثم راحة.'
+        };
+      }
+      return {
+        dayName: names[d],
+        mode: 'حفظ وحراسة',
+        title: `${names[d]}: حفظ جديد وقبله حراسة الكنز`,
+        desc: 'مراجعة الأمس + ورد الحراسة (5 أبيات للصغار، 10 للكبار) + البيت الجديد بطريقة التلقين.'
+      };
+    }
+
+    function isOnlineRecently(ts) {
+      if (!ts) return false;
+      return (Date.now() - ts) < 10 * 60 * 1000; // active within 10 mins
+    }
+
+    function formatDateTime(ts) {
+      if (!ts) return 'لم يسجل دخولاً بعد';
+      try {
+        return new Intl.DateTimeFormat('ar-QA', {
+          month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+        }).format(new Date(ts));
+      } catch (e) {
+        return new Date(ts).toLocaleString('ar');
+      }
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(window.__toastT);
+      window.__toastT = setTimeout(() => el.classList.remove('show'), 3200);
+    }
+
+    function normalizeDigits(str) {
+      return String(str == null ? '' : str)
+        .replace(/[\u0660-\u0669]/g, d => String(d.charCodeAt(0) - 0x0660))
+        .replace(/[\u06F0-\u06F9]/g, d => String(d.charCodeAt(0) - 0x06F0))
+        .trim();
+    }
+
+    function esc(str) {
+      return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    /* =====================================================================
+       AUTH ACTIONS (NO DEMO CREDENTIALS SHOWN ON LOGIN SCREEN)
+    ===================================================================== */
+    function handleLoginSubmit(e) {
+      e.preventDefault();
+      const code = normalizeDigits(document.getElementById('loginCode').value);
+      const pin = normalizeDigits(document.getElementById('loginPin').value);
+      const errEl = document.getElementById('loginError');
+
+      if (code === String(state.settings.teacherCode) && pin === String(state.settings.teacherPin)) {
+        saveSession({ role: 'teacher' });
+        activeTab = 'dashboard';
+        if (state.students.length && !selectedStudentId) selectedStudentId = state.students[0].id;
+        render();
+        showToast('أهلاً بك في لوحة المعلم');
+        return;
+      }
+
+      const stu = state.students.find(s => String(s.code) === code && String(s.pin) === pin);
+      if (stu) {
+        stu.lastSeen = Date.now();
+        state.loginLogs.unshift({
+          id: 'log_' + Date.now(),
+          code: stu.code,
+          name: stu.name,
+          role: 'student',
+          time: Date.now(),
+          read: false
+        });
+        if (state.loginLogs.length > 60) state.loginLogs = state.loginLogs.slice(0, 60);
+        saveState();
+        saveSession({ role: 'student', studentId: stu.id });
+        activeTab = 'map';
+        render();
+        showToast(`أهلاً بك يا ${stu.name}!`);
+        return;
+      }
+
+      errEl.textContent = 'رقم الحساب أو كلمة السر غير صحيحة، تأكد من المعلم وحاول مرة أخرى.';
+      errEl.style.display = 'block';
+    }
+
+    function logout() {
+      stopTimer();
+      saveSession(null);
+      sidebarOpen = false;
+      render();
+    }
+
+    /* =====================================================================
+       RENDER LOGIN VIEW (CLEAN — NO DEMO CODES, BOOK + CHILD ILLUSTRATION)
+    ===================================================================== */
+    function renderLogin() {
+      return `
+        <div class="login-wrap">
+          <div class="gold-card login-box">
+            <div class="login-emblem">${LOGO_SVG_LARGE}</div>
+            <h1 class="login-title">${esc(state.settings.appName)}</h1>
+            <p class="login-sub">بوابة الحفظ والمتابعة اليومية — دخول برقم الحساب</p>
+            <form class="login-form" onsubmit="handleLoginSubmit(event)">
+              <div id="loginError" class="login-error"></div>
+              <div>
+                <label class="field-label" for="loginCode">رقم الحساب</label>
+                <input id="loginCode" class="numeric-input" type="tel" inputmode="numeric" autocomplete="off" placeholder="أدخل رقمك" required />
+              </div>
+              <div>
+                <label class="field-label" for="loginPin">كلمة السر</label>
+                <input id="loginPin" class="numeric-input" type="password" inputmode="numeric" autocomplete="off" placeholder="••••" required />
+              </div>
+              <button type="submit" class="btn-primary" style="width:100%; font-size:17px; min-height:50px;">
+                دخول إلى الحساب
+              </button>
+            </form>
+          </div>
+        </div>
+      `;
+    }
+
+    /* =====================================================================
+       NAVIGATION CONFIG
+    ===================================================================== */
+    function getNavItems() {
+      const pendingSubs = state.submissions.filter(s => s.status === 'pending').length;
+      if (session.role === 'teacher') {
+        return [
+          { id: 'dashboard', label: 'لوحة المتابعة والأداء', icon: '📊' },
+          { id: 'map', label: 'خريطة رحلة الحافظ', icon: '🗺️' },
+          { id: 'guard', label: 'حراسة الكنز والمكافآت', icon: '🛡️' },
+          { id: 'session', label: 'مُسيّر الجلسة اليومية', icon: '⏱️' },
+          { id: 'plan', label: 'خطة المتون والمسارات', icon: '📚' },
+          { id: 'lessons', label: 'الدروس والتسميعات', icon: '🎙️', badge: pendingSubs || '' },
+          { id: 'ladder', label: 'سُلَّم الألقاب والقوانين', icon: '🏆' },
+          { id: 'students', label: 'إدارة الطلاب والحسابات', icon: '👥' },
+          { id: 'settings', label: 'الإعدادات والمزامنة', icon: '⚙️' }
+        ];
+      }
+      return [
+        { id: 'map', label: 'خريطة رحلتي ونجومي', icon: '🗺️' },
+        { id: 'guard', label: 'حراسة الكنز ومستحقاتي', icon: '🛡️' },
+        { id: 'lessons', label: 'دروسي وتسميعي', icon: '🎙️' },
+        { id: 'plan', label: 'مسار الحفظ والمتون', icon: '📚' },
+        { id: 'ladder', label: 'لقبي وقوانين التحدّي', icon: '🏆' }
+      ];
+    }
+
+    function getActiveStudent() {
+      if (session.role === 'student') {
+        return state.students.find(s => s.id === session.studentId) || null;
+      }
+      let stu = state.students.find(s => s.id === selectedStudentId);
+      if (!stu && state.students.length) {
+        stu = state.students[0];
+        selectedStudentId = stu.id;
+      }
+      return stu || null;
+    }
+
+    /* =====================================================================
+       TEACHER DASHBOARD (NO ATTENDANCE SHEET — PURE PERFORMANCE & PLAN)
+    ===================================================================== */
+    function renderTeacherDashboard() {
+      const sched = getTodayScheduleInfo();
+      let totalVersesAll = 0, totalPendingAll = 0, totalCompletedAll = 0, onlineNow = 0;
+      state.students.forEach(s => {
+        const st = getStudentStats(s);
+        totalVersesAll += st.totalVerses;
+        totalPendingAll += st.pendingRiyals;
+        totalCompletedAll += st.completedCount;
+        if (isOnlineRecently(s.lastSeen)) onlineNow++;
+      });
+      const pendingSubs = state.submissions.filter(s => s.status === 'pending').length;
+
+      return `
+        <div class="gold-card" style="background: linear-gradient(135deg, #1b5e43, #134430); color:#fff; border-color:#c89b3c;">
+          <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px;">
+            <div>
+              <span class="badge" style="background:rgba(255,255,255,0.18); color:#f7e2a6;">📅 ${esc(sched.mode)}</span>
+              <h2 class="book-font" style="margin:8px 0 4px; font-size:27px;">${esc(sched.title)}</h2>
+              <p style="margin:0; opacity:0.92; font-size:15px;">${esc(sched.desc)}</p>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button class="btn-gold" onclick="setTab('session')">▶ بدء الجلسة اليومية</button>
+              <button class="btn-soft" onclick="setTab('guard')">🎁 صندوق الكنز</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-4">
+          <div class="stat-card">
+            <span class="stat-label">إجمالي الأبيات المحفوظة</span>
+            <span class="stat-val">${totalVersesAll} ★</span>
+            <span class="stat-sub">بين ${state.students.length} طلاب</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">مستحقات الجمعة المعلّقة</span>
+            <span class="stat-val">${totalPendingAll} ${esc(state.settings.currencyName)}</span>
+            <span class="stat-sub">تُصرف في مجلس العرض</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">المنظومات المختومة (2×)</span>
+            <span class="stat-val">${totalCompletedAll}</span>
+            <span class="stat-sub">مع شهادات التقدير</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">تسميعات بانتظار التقييم</span>
+            <span class="stat-val">${pendingSubs}</span>
+            <span class="stat-sub">متصلون مؤخراً: ${onlineNow}</span>
+          </div>
+        </div>
+
+        <div class="gold-card">
+          <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+            <h3 class="sec-title" style="margin:0;"><span class="sec-accent"></span>متابعة أداء الطلاب والخطة</h3>
+            <button class="btn-outline btn-sm" onclick="setTab('students')">+ إضافة / تعديل طالب</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>الطالب</th>
+                  <th>المسار</th>
+                  <th>المنظومة الحالية</th>
+                  <th>النجوم (الأبيات)</th>
+                  <th>اللقب</th>
+                  <th>مستحق الجمعة</th>
+                  <th>آخر دخول</th>
+                  <th>إجراء سريع</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${state.students.map(s => {
+                  const st = getStudentStats(s);
+                  const curMem = st.currentText ? ((s.memorized[st.currentText.id] || []).length) : 0;
+                  const curTot = st.currentText ? st.currentText.verses : 0;
+                  const online = isOnlineRecently(s.lastSeen);
+                  return `
+                    <tr>
+                      <td>
+                        <strong>${esc(s.name)}</strong>
+                        <div style="font-size:12px; color:var(--text-muted);">رقم: ${esc(s.code)}</div>
+                      </td>
+                      <td>
+                        <span class="badge ${s.trackType === 'junior' ? 'badge-emerald' : 'badge-gold'}">
+                          ${s.trackType === 'junior' ? 'مسار الصغار' : 'مسار الكبار'}
+                        </span>
+                      </td>
+                      <td>
+                        ${st.currentText ? `<strong>${esc(st.currentText.shortTitle)}</strong> <span style="font-size:12.5px; color:var(--text-muted);">(${curMem}/${curTot})</span>` : '—'}
+                      </td>
+                      <td><strong>${st.totalVerses} ★</strong> <span style="font-size:12px; color:var(--text-muted);">/ ${st.trackTotal}</span></td>
+                      <td><span class="badge" style="background:${st.rank.color}; color:#fff;">${esc(st.rank.title)}</span></td>
+                      <td><strong style="color:var(--emerald);">${st.pendingRiyals} ${esc(state.settings.currencyName)}</strong></td>
+                      <td>
+                        ${online ? '<span class="badge badge-online">● متصل الآن</span>' : `<span style="font-size:12.5px; color:var(--text-muted);">${formatDateTime(s.lastSeen)}</span>`}
+                      </td>
+                      <td>
+                        <button class="btn-primary btn-sm" onclick="openStudentMap('${s.id}')">الخريطة</button>
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function openStudentMap(stuId) {
+      selectedStudentId = stuId;
+      activeTab = 'map';
+      render();
+    }
+
+    /* =====================================================================
+       MEMORIZATION MAP (خريطة رحلة الحافظ)
+    ===================================================================== */
+    function renderStudentSelector() {
+      if (session.role !== 'teacher') return '';
+      return `
+        <div class="student-strip">
+          ${state.students.map(s => `
+            <button class="student-tab ${s.id === selectedStudentId ? 'active' : ''}" onclick="selectStudent('${s.id}')">
+              ${esc(s.name)} <span style="opacity:0.75; font-size:12px;">(${getStudentStats(s).totalVerses}★)</span>
+            </button>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function selectStudent(id) {
+      selectedStudentId = id;
+      render();
+    }
+
+    function renderMapView() {
+      const stu = getActiveStudent();
+      if (!stu) return `<div class="gold-card">لا يوجد طلاب حالياً. أضف طالباً من قسم إدارة الطلاب.</div>`;
+      const st = getStudentStats(stu);
+      const isTeacher = session.role === 'teacher';
+      const activeForgotten = (stu.forgottenNotes || []).filter(n => !n.resolved);
+
+      return `
+        ${renderStudentSelector()}
+
+        <div class="gold-card">
+          <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:14px;">
+            <div>
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <h2 class="book-font" style="margin:0; font-size:28px; color:var(--emerald);">خريطة رحلة الحافظ — ${esc(stu.name)}</h2>
+                <span class="badge ${stu.trackType === 'junior' ? 'badge-emerald' : 'badge-gold'}">
+                  ${stu.trackType === 'junior' ? 'مسار الصغار (157 بيتاً)' : `مسار الكبار (${st.trackTotal} بيتاً)`}
+                </span>
+                <span class="badge" style="background:${st.rank.color}; color:#fff;">${esc(st.rank.title)}</span>
+              </div>
+              <p style="margin:6px 0 0; color:var(--text-muted); font-size:14.5px;">
+                كل بيت تحفظه = نجمة في خريطتك = ${state.settings.riyalPerVerse} ${esc(state.settings.currencyName)} في رصيدك (الورد اليومي: ${stu.dailyTarget} أبيات)
+              </p>
+            </div>
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+              <div class="stat-card" style="padding:10px 16px; min-width:110px;">
+                <span class="stat-label">النجوم</span>
+                <span class="stat-val" style="font-size:22px;">${st.stars} ★</span>
+              </div>
+              <div class="stat-card" style="padding:10px 16px; min-width:120px;">
+                <span class="stat-label">رصيد الجمعة</span>
+                <span class="stat-val" style="font-size:22px; color:#a37214;">${st.pendingRiyals} ${esc(state.settings.currencyName)}</span>
+              </div>
+              <div class="stat-card" style="padding:10px 16px; min-width:120px;">
+                <span class="stat-label">إجمالي المكسب</span>
+                <span class="stat-val" style="font-size:22px;">${st.totalEarned} ${esc(state.settings.currencyName)}</span>
+              </div>
+            </div>
+          </div>
+
+          ${activeForgotten.length ? `
+            <div style="margin-top:14px; background:#fff8e6; border:1.5px solid #e6be6a; border-radius:12px; padding:12px 14px;">
+              <strong style="color:#8c5d08;">📌 مواضع مراجعة قبل البيت الجديد (بلا خصم — النسيان علاجه المراجعة):</strong>
+              <ul style="margin:6px 0 0; padding-right:20px;">
+                ${activeForgotten.map(n => {
+                  const tx = getTextById(n.textId);
+                  return `<li style="margin-bottom:4px;">
+                    <strong>${esc(tx ? tx.shortTitle : '')}:</strong> ${esc(n.note)}
+                    ${isTeacher ? `<button class="btn-soft btn-sm" style="margin-right:8px;" onclick="resolveForgotten('${stu.id}','${n.id}')">تم تثبيته ✓</button>` : ''}
+                  </li>`;
+                }).join('')}
+              </ul>
+            </div>
+          ` : ''}
+        </div>
+
+        ${st.trackTexts.map(text => {
+          const mem = (stu.memorized && stu.memorized[text.id]) || [];
+          const memSet = new Set(mem);
+          const allMem = mem.length >= text.verses;
+          const consDays = (stu.consolidation && stu.consolidation[text.id]) || [false,false,false,false,false,false,false];
+          const consDone = consDays.filter(Boolean).length;
+          const isCompleted = !!(stu.completedTexts && stu.completedTexts[text.id] && stu.completedTexts[text.id].doubled);
+          const pct = Math.round((mem.length / text.verses) * 100);
+
+          let boxesHtml = '';
+          for (let i = 1; i <= text.verses; i++) {
+            const done = memSet.has(i);
+            boxesHtml += `
+              <div class="verse-box ${done ? 'done' : ''} ${!isTeacher ? 'readonly' : ''}"
+                   ${isTeacher ? `onclick="toggleVerse('${stu.id}','${text.id}',${i})"` : ''}
+                   title="البيت ${i}">
+                <span>${i}</span>
+              </div>
+            `;
+          }
+
+          return `
+            <div class="gold-card">
+              <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
+                <div>
+                  <h3 class="book-font" style="margin:0; font-size:23px; color:var(--emerald);">
+                    ★ ${esc(text.title)} <span style="font-size:17px; color:#8c6b22;">(${text.verses} بيتاً)</span>
+                  </h3>
+                  <div style="font-size:13px; color:var(--text-muted); margin-top:2px;">
+                    ${esc(text.author)} • بحر ${esc(text.meter)} • المحفوظ: <strong>${mem.length}/${text.verses}</strong> (${pct}%)
+                  </div>
+                </div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                  ${isTeacher && !allMem ? `
+                    <button class="btn-primary btn-sm" onclick="addDailyPortion('${stu.id}','${text.id}')">
+                      + إضافة الورد اليومي (${stu.dailyTarget})
+                    </button>
+                  ` : ''}
+                  ${isCompleted ? `
+                    <span class="badge badge-gold">🏅 خُتمت (2×)</span>
+                    <button class="btn-gold btn-sm" onclick="openCertificate('${stu.id}','${text.id}')">🖨️ شهادة التقدير</button>
+                  ` : ''}
+                </div>
+              </div>
+
+              <div class="verse-grid">${boxesHtml}</div>
+
+              <div style="margin-top:16px; padding-top:14px; border-top:1px dashed var(--gold-border);">
+                <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
+                  <div>
+                    <strong style="color:var(--emerald);">🛡️ أسبوع التثبيت (7 أيام بعد ختم المنظومة):</strong>
+                    <span style="font-size:13px; color:var(--text-muted);"> (${consDone}/7 أيام)</span>
+                    ${text.verses > 50 ? `<div style="font-size:12.5px; color:#8c5d08; margin-top:3px;">تنبيه الخطة (أكثر من 50 بيتاً): يُسرد النصف الأول (1-${Math.ceil(text.verses/2)}) في يوم، والنصف الثاني (${Math.ceil(text.verses/2)+1}-${text.verses}) في اليوم الذي يليه.</div>` : ''}
+                  </div>
+                  ${isTeacher ? `
+                    <button class="btn-${isCompleted ? 'soft' : 'gold'} btn-sm" onclick="toggleTextCompletion('${stu.id}','${text.id}')">
+                      ${isCompleted ? 'إلغاء علامة الختم 2×' : `اعتماد ختم المنظومة 2× (+${text.verses * state.settings.riyalPerVerse} ${esc(state.settings.currencyName)})`}
+                    </button>
+                  ` : ''}
+                </div>
+                <div class="days-row">
+                  ${[0,1,2,3,4,5,6].map(idx => {
+                    const label = text.verses > 50
+                      ? `يوم ${idx+1} (${idx % 2 === 0 ? 'نصف 1' : 'نصف 2'})`
+                      : `اليوم ${idx+1}`;
+                    return `
+                      <div class="day-chip ${consDays[idx] ? 'checked' : ''}"
+                           ${isTeacher ? `onclick="toggleConsolidationDay('${stu.id}','${text.id}',${idx})"` : ''}>
+                        ${label} ${consDays[idx] ? '✓' : ''}
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      `;
+    }
+
+    function toggleVerse(stuId, textId, verseNum) {
+      if (session.role !== 'teacher') return;
+      const stu = state.students.find(s => s.id === stuId);
+      if (!stu) return;
+      if (!stu.memorized[textId]) stu.memorized[textId] = [];
+      const idx = stu.memorized[textId].indexOf(verseNum);
+      if (idx >= 0) {
+        stu.memorized[textId].splice(idx, 1);
+      } else {
+        stu.memorized[textId].push(verseNum);
+        stu.memorized[textId].sort((a, b) => a - b);
+      }
+      saveState();
+      render();
+    }
+
+    function addDailyPortion(stuId, textId) {
+      if (session.role !== 'teacher') return;
+      const stu = state.students.find(s => s.id === stuId);
+      const text = getTextById(textId);
+      if (!stu || !text) return;
+      if (!stu.memorized[textId]) stu.memorized[textId] = [];
+      const set = new Set(stu.memorized[textId]);
+      let added = 0;
+      for (let i = 1; i <= text.verses && added < (stu.dailyTarget || 2); i++) {
+        if (!set.has(i)) {
+          set.add(i);
+          added++;
+        }
+      }
+      stu.memorized[textId] = Array.from(set).sort((a, b) => a - b);
+      saveState();
+      render();
+      showToast(`أُضيفت ${added} نجوم جديدة لـ ${stu.name}`);
+    }
+
+    function toggleConsolidationDay(stuId, textId, dayIdx) {
+      if (session.role !== 'teacher') return;
+      const stu = state.students.find(s => s.id === stuId);
+      if (!stu) return;
+      if (!stu.consolidation[textId]) stu.consolidation[textId] = [false,false,false,false,false,false,false];
+      stu.consolidation[textId][dayIdx] = !stu.consolidation[textId][dayIdx];
+      saveState();
+      render();
+    }
+
+    function toggleTextCompletion(stuId, textId) {
+      if (session.role !== 'teacher') return;
+      const stu = state.students.find(s => s.id === stuId);
+      const text = getTextById(textId);
+      if (!stu || !text) return;
+      if (!stu.completedTexts) stu.completedTexts = {};
+      if (stu.completedTexts[textId] && stu.completedTexts[textId].doubled) {
+        delete stu.completedTexts[textId];
+        showToast('تم إلغاء علامة الختم');
+      } else {
+        // Fill all verses if teacher confirms completion
+        const all = [];
+        for (let i = 1; i <= text.verses; i++) all.push(i);
+        stu.memorized[textId] = all;
+        stu.completedTexts[textId] = { date: new Date().toLocaleDateString('ar-QA'), doubled: true };
+        showToast(`ما شاء الله! تم اعتماد ختم «${text.shortTitle}» ومضاعفة المكافأة`);
+      }
+      saveState();
+      render();
+    }
+
+    function resolveForgotten(stuId, noteId) {
+      const stu = state.students.find(s => s.id === stuId);
+      if (!stu) return;
+      const item = (stu.forgottenNotes || []).find(n => n.id === noteId);
+      if (item) item.resolved = true;
+      saveState();
+      render();
+      showToast('تم تثبيت الموضع بنجاح');
+    }
+
+    /* =====================================================================
+       TREASURE GUARD & REWARDS (حراسة الكنز وصندوق الكنز وصرف الجمعة)
+    ===================================================================== */
+    function renderGuardView() {
+      const stu = getActiveStudent();
+      if (!stu) return `<div class="gold-card">لا يوجد طلاب حالياً.</div>`;
+      const st = getStudentStats(stu);
+      const isTeacher = session.role === 'teacher';
+      const sched = getTodayScheduleInfo();
+
+      // Determine Review Wheel texts (completed texts, or current text before first completion)
+      const completedList = st.trackTexts.filter(t => stu.completedTexts && stu.completedTexts[t.id] && stu.completedTexts[t.id].doubled);
+      const wheelPool = completedList.length ? completedList : (st.currentText ? [st.currentText] : []);
+      const wheelIdx = wheelPool.length ? ((stu.wheelIndex || 0) % wheelPool.length) : 0;
+      const wheelText = wheelPool[wheelIdx];
+      const wheelVerse = wheelText ? ((stu.wheelLastVerse && stu.wheelLastVerse[wheelText.id]) || 0) : 0;
+      const guardPortion = stu.trackType === 'junior' ? 5 : 10;
+
+      return `
+        ${renderStudentSelector()}
+
+        <div class="gold-card" style="background:#f9f5ea;">
+          <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
+            <div>
+              <h3 class="sec-title" style="margin:0;"><span class="sec-accent"></span>${esc(sched.title)}</h3>
+              <p style="margin:4px 0 0; color:var(--text-muted);">${esc(sched.desc)}</p>
+            </div>
+            <span class="badge badge-gold">🛡️ دروع الحراسة: ${stu.guardianShields || 0}</span>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <!-- عجلة المراجعة -->
+          <div class="gold-card">
+            <h3 class="sec-title"><span class="sec-accent"></span>عجلة المراجعة (ورد الحراسة اليومي)</h3>
+            <p style="font-size:14px; color:var(--text-muted); margin-top:0;">
+              المقدار اليومي: <strong>${guardPortion} أبيات</strong> (${stu.trackType === 'junior' ? 'مسار الصغار' : 'مسار الكبار'}) من المحفوظ القديم قبل البيت الجديد.
+            </p>
+            ${wheelText ? `
+              <div style="background:var(--emerald-light); border:1.5px solid #b8d9c9; border-radius:12px; padding:14px; margin-bottom:12px;">
+                <div style="font-size:13px; color:var(--emerald);">المنظومة الحالية في العجلة:</div>
+                <div class="book-font" style="font-size:24px; font-weight:700; color:var(--emerald-dark);">${esc(wheelText.title)}</div>
+                <div style="font-size:14px; margin-top:4px;">
+                  آخر بيت قُرئ: <strong>البيت ${wheelVerse}</strong> من ${wheelText.verses}
+                  ${!completedList.length ? ' <span style="color:var(--text-muted);">(قبل ختم أول منظومة: يقرأ من أول منظومته الحالية)</span>' : ''}
+                </div>
+              </div>
+              ${isTeacher ? `
+                <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                  <button class="btn-primary btn-sm" onclick="advanceWheelVerse('${stu.id}','${wheelText.id}',${guardPortion},${wheelText.verses})">
+                    ✓ أتمّ ورد اليوم (+${guardPortion} أبيات)
+                  </button>
+                  ${wheelPool.length > 1 ? `<button class="btn-outline btn-sm" onclick="rotateWheel('${stu.id}',${wheelPool.length})">↻ تدوير السهم للمنظومة التالية</button>` : ''}
+                </div>
+              ` : ''}
+            ` : '<p>لا توجد منظومات بعد.</p>'}
+          </div>
+
+          <!-- صندوق الكنز وريال الحارس -->
+          <div class="gold-card">
+            <h3 class="sec-title"><span class="sec-accent"></span>صندوق الكنز (كل جمعة)</h3>
+            <p style="font-size:14px; color:var(--text-muted); margin-top:0;">
+              يسحب الطالب بطاقة (منظومتي الحالية + كل منظومة ختمها)، ويقرأ المعيّد الشطر الأول ويكمل الطالب 5 أبيات متصلة ليأخذ «ريال الحارس» ويلوّن درعاً.
+            </p>
+            <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px;">
+              <span class="badge badge-emerald">بطاقة: منظومتي الحالية</span>
+              ${completedList.map(t => `<span class="badge badge-gold">بطاقة: ${esc(t.shortTitle)}</span>`).join('')}
+            </div>
+
+            ${drawnTreasure && drawnTreasure.studentId === stu.id ? `
+              <div style="background:#fff9eb; border:2px solid var(--gold); border-radius:12px; padding:14px; margin-bottom:12px; text-align:center;">
+                <div style="font-size:13px; color:#8c620b; font-weight:700;">البطاقة المسحوبة من الصندوق:</div>
+                <div class="book-font" style="font-size:24px; color:var(--emerald); font-weight:700; margin:4px 0;">${esc(drawnTreasure.cardTitle)}</div>
+                <div style="font-size:15px;">الموضع المقترح: <strong>ابدأ من البيت رقم ${drawnTreasure.verseStart}</strong> وأكمل 5 أبيات متصلة</div>
+              </div>
+            ` : ''}
+
+            ${isTeacher ? `
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button class="btn-gold btn-sm" onclick="drawTreasureCard('${stu.id}')">🎁 اسحب بطاقة من الصندوق</button>
+                <button class="btn-primary btn-sm" onclick="awardGuardianRiyal('${stu.id}')">🛡️ أتقن! امنح ريال الحارس (+${state.settings.guardianRiyal})</button>
+              </div>
+            ` : `
+              <div class="badge badge-emerald">ريالات الحارس المكتسبة: ${stu.guardianRiyals || 0} ${esc(state.settings.currencyName)}</div>
+            `}
+          </div>
+        </div>
+
+        <!-- صرف مستحقات الجمعة -->
+        <div class="gold-card">
+          <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px;">
+            <div>
+              <h3 class="sec-title" style="margin:0;"><span class="sec-accent"></span>الرصيد وصرف مستحقات الجمعة</h3>
+              <p style="margin:4px 0 0; font-size:14px; color:var(--text-muted);">
+                لا خصم من الرصيد أبداً • إجمالي ما كسبه الطالب: <strong>${st.totalEarned} ${esc(state.settings.currencyName)}</strong> • تم صرفه سابقاً: <strong>${st.paid} ${esc(state.settings.currencyName)}</strong>
+              </p>
+            </div>
+            <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+              <div style="background:#fbf1d6; border:1.5px solid var(--gold); padding:10px 18px; border-radius:12px; text-align:center;">
+                <div style="font-size:12px; color:#7c5609; font-weight:700;">المستحق للصرف الآن</div>
+                <div style="font-size:24px; font-weight:800; color:var(--emerald);">${st.pendingRiyals} ${esc(state.settings.currencyName)}</div>
+              </div>
+              ${isTeacher && st.pendingRiyals > 0 ? `
+                <button class="btn-primary" onclick="payoutFriday('${stu.id}', ${st.pendingRiyals})">💵 اعتماد صرف المستحق الآن</button>
+              ` : ''}
+            </div>
+          </div>
+
+          ${(stu.payoutHistory && stu.payoutHistory.length) ? `
+            <div style="margin-top:14px;">
+              <strong style="font-size:14px; color:var(--emerald);">سجل الصرف السابق:</strong>
+              <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:8px;">
+                ${stu.payoutHistory.slice(0, 8).map(p => `
+                  <span class="badge badge-muted">${esc(p.date)} — ${p.amount} ${esc(state.settings.currencyName)}</span>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+        </div>
+
+        <!-- تسجيل موضع نسيان (للمعلم فقط) -->
+        ${isTeacher ? `
+          <div class="gold-card">
+            <h3 class="sec-title"><span class="sec-accent"></span>خامساً: إذا نسي الطالب موضعاً (للمراجعة لا للعقوبة)</h3>
+            <p style="font-size:13.5px; color:var(--text-muted); margin-top:0;">سجّل الموضع هنا ليظهر تلقائياً في خريطة الطالب ويعيده في اليوم التالي قبل البيت الجديد، دون أي خصم من رصيده.</p>
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+              <select id="forgotTextSel" style="flex:1; min-width:180px;">
+                ${st.trackTexts.map(t => `<option value="${t.id}">${esc(t.title)}</option>`).join('')}
+              </select>
+              <input id="forgotNoteInp" type="text" placeholder="مثال: الأبيات 12 إلى 15 تحتاج تثبيتاً..." style="flex:2; min-width:220px;" />
+              <button class="btn-outline" onclick="addForgottenNote('${stu.id}')">+ إضافة للمراجعة</button>
+            </div>
+          </div>
+        ` : ''}
+      `;
+    }
+
+    function advanceWheelVerse(stuId, textId, step, maxVerses) {
+      const stu = state.students.find(s => s.id === stuId);
+      if (!stu) return;
+      if (!stu.wheelLastVerse) stu.wheelLastVerse = {};
+      let cur = stu.wheelLastVerse[textId] || 0;
+      cur += step;
+      if (cur >= maxVerses) cur = 0; // loop back to beginning per PDF rule
+      stu.wheelLastVerse[textId] = cur;
+      saveState();
+      render();
+      showToast(cur === 0 ? 'أتمّ المنظومة وعاد إلى أولها!' : `تم تسجيل الوصول إلى البيت ${cur}`);
+    }
+
+    function rotateWheel(stuId, poolLen) {
+      const stu = state.students.find(s => s.id === stuId);
+      if (!stu) return;
+      stu.wheelIndex = ((stu.wheelIndex || 0) + 1) % poolLen;
+      saveState();
+      render();
+    }
+
+    function drawTreasureCard(stuId) {
+      const stu = state.students.find(s => s.id === stuId);
+      if (!stu) return;
+      const st = getStudentStats(stu);
+      const completed = st.trackTexts.filter(t => stu.completedTexts && stu.completedTexts[t.id] && stu.completedTexts[t.id].doubled);
+      const cards = [{ title: `منظومتي الحالية (${st.currentText ? st.currentText.shortTitle : ''})`, text: st.currentText }];
+      completed.forEach(t => cards.push({ title: t.title, text: t }));
+      const picked = cards[Math.floor(Math.random() * cards.length)];
+      const memArr = (picked.text && stu.memorized[picked.text.id]) || [];
+      const maxStart = Math.max(1, (memArr.length || (picked.text ? picked.text.verses : 5)) - 4);
+      const verseStart = Math.floor(Math.random() * maxStart) + 1;
+      drawnTreasure = { studentId: stu.id, cardTitle: picked.title, verseStart };
+      render();
+    }
+
+    function awardGuardianRiyal(stuId) {
+      const stu = state.students.find(s => s.id === stuId);
+      if (!stu) return;
+      const amt = Number(state.settings.guardianRiyal || 1);
+      stu.guardianRiyals = (stu.guardianRiyals || 0) + amt;
+      stu.guardianShields = (stu.guardianShields || 0) + 1;
+      saveState();
+      render();
+      showToast(`مبارك لـ ${stu.name}! أُضيف ${amt} ${state.settings.currencyName} ودرع حراسة جديد 🛡️`);
+    }
+
+    function payoutFriday(stuId, amount) {
+      const stu = state.students.find(s => s.id === stuId);
+      if (!stu) return;
+      stu.paidRiyals = (stu.paidRiyals || 0) + amount;
+      if (!stu.payoutHistory) stu.payoutHistory = [];
+      stu.payoutHistory.unshift({
+        date: new Date().toLocaleDateString('ar-QA'),
+        amount
+      });
+      saveState();
+      render();
+      showToast(`تم تسجيل صرف ${amount} ${state.settings.currencyName} لـ ${stu.name}`);
+    }
+
+    function addForgottenNote(stuId) {
+      const stu = state.students.find(s => s.id === stuId);
+      const textId = document.getElementById('forgotTextSel').value;
+      const note = (document.getElementById('forgotNoteInp').value || '').trim();
+      if (!stu || !note) return showToast('اكتب الموضع المطلوب مراجعته');
+      if (!stu.forgottenNotes) stu.forgottenNotes = [];
+      stu.forgottenNotes.unshift({ id: 'fn_' + Date.now(), textId, note, date: new Date().toLocaleDateString('ar-QA'), resolved: false });
+      saveState();
+      render();
+      showToast('أُضيف الموضع لقائمة مراجعة الغد');
+    }
+
+    /* =====================================================================
+       DAILY SESSION RUNNER (مُسيّر الجلسة اليومية 20-25 دقيقة)
+    ===================================================================== */
+    const SESSION_STEPS = [
+      { num: 1, title: 'الافتتاح', mins: 1, desc: 'بسم الله، ثم الدعاء: «اللهم انفعني بما علمتني، وعلمني ما ينفعني، وزدني علماً».' },
+      { num: 2, title: 'مراجعة الأمس', mins: 3, desc: 'يسرد كل طالب ما حفظه بالأمس.' },
+      { num: 3, title: 'حراسة الكنز', mins: 4, desc: 'ورد الحراسة من القديم بعجلة المراجعة: 5 أبيات للصغار، و10 للكبار. وفي أسبوع التثبيت: المنظومة المختومة كاملة.' },
+      { num: 4, title: 'البيت الجديد (التلقين)', mins: 7, desc: 'بطريقة التلقين الخماسية الموضحة أدناه.' },
+      { num: 5, title: 'لعبة', mins: 5, desc: 'اسحب بطاقة واحدة من بطاقات الألعاب بعد إتمام الحفظ.' },
+      { num: 6, title: 'النجوم', mins: 2, desc: 'يلوّن كل طالب خانته في خريطة الرحلة، ويُمدح باسمه.' }
+    ];
+
+    function formatTimer(sec) {
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function selectSessionStep(num) {
+      stopTimer();
+      activeSessionStep = num;
+      const step = SESSION_STEPS.find(s => s.num === num);
+      timerSeconds = (step ? step.mins : 1) * 60;
+      render();
+    }
+
+    function toggleTimer() {
+      if (timerRunning) {
+        stopTimer();
+        render();
+        return;
+      }
+      timerRunning = true;
+      timerInterval = setInterval(() => {
+        if (timerSeconds > 0) {
+          timerSeconds--;
+          const disp = document.getElementById('timerDisplay');
+          if (disp) disp.textContent = formatTimer(timerSeconds);
+        } else {
+          stopTimer();
+          showToast('انتهى وقت هذه المرحلة! انتقل للمرحلة التالية.');
+          render();
+        }
+      }, 1000);
+      render();
+    }
+
+    function stopTimer() {
+      timerRunning = false;
+      if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+    }
+
+    function tapTalqeen(key, max) {
+      talqeenCounts[key] = talqeenCounts[key] >= max ? 0 : talqeenCounts[key] + 1;
+      render();
+    }
+
+    function drawRandomGame() {
+      if (!state.games.length) return showToast('لا توجد بطاقات ألعاب حالياً');
+      drawnGame = state.games[Math.floor(Math.random() * state.games.length)];
+      render();
+    }
+
+    function renderSessionView() {
+      const curStep = SESSION_STEPS.find(s => s.num === activeSessionStep) || SESSION_STEPS[0];
+      return `
+        <div class="gold-card" style="text-align:center; background:linear-gradient(180deg, #fffdf8, #f7f1e1);">
+          <div style="font-size:14px; color:var(--text-muted); font-weight:700;">المرحلة الحالية (${curStep.num} من 6)</div>
+          <h2 class="book-font" style="margin:4px 0; font-size:30px; color:var(--emerald);">${esc(curStep.title)}</h2>
+          <p style="margin:0 auto 14px; max-width:560px; color:var(--text-main);">${esc(curStep.desc)}</p>
+          <div id="timerDisplay" style="font-size:48px; font-weight:800; color:var(--emerald-dark); font-variant-numeric:tabular-nums; margin-bottom:14px;">
+            ${formatTimer(timerSeconds)}
+          </div>
+          <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap;">
+            <button class="btn-primary" onclick="toggleTimer()">${timerRunning ? '⏸ إيقاف مؤقت' : '▶ تشغيل المؤقت'}</button>
+            <button class="btn-soft" onclick="selectSessionStep(${curStep.num})">↺ إعادة الوقت</button>
+            ${curStep.num < 6 ? `<button class="btn-gold" onclick="selectSessionStep(${curStep.num + 1})">المرحلة التالية ←</button>` : `<button class="btn-gold" onclick="setTab('map')">🗺️ فتح خرائط النجوم</button>`}
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="gold-card">
+            <h3 class="sec-title"><span class="sec-accent"></span>مراحل الجلسة اليومية (20-25 دقيقة)</h3>
+            ${SESSION_STEPS.map(s => `
+              <div class="session-step ${s.num === activeSessionStep ? 'active-step' : ''}" style="cursor:pointer;" onclick="selectSessionStep(${s.num})">
+                <div class="step-circle">${s.num}</div>
+                <div style="flex:1;">
+                  <div style="display:flex; justify-content:space-between; align-items:center;">
+                    <strong>${esc(s.title)}</strong>
+                    <span class="badge badge-gold">${s.mins} ${s.mins === 1 ? 'دقيقة' : 'دقائق'}</span>
+                  </div>
+                  <div style="font-size:13.5px; color:var(--text-muted); margin-top:3px;">${esc(s.desc)}</div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+
+          <div style="display:flex; flex-direction:column; gap:16px;">
+            <div class="gold-card">
+              <h3 class="sec-title"><span class="sec-accent"></span>عداد طريقة التلقين للبيت الجديد</h3>
+              <div style="display:flex; flex-direction:column; gap:10px;">
+                <div class="rule-item" style="font-size:14.5px; padding:10px 14px;">
+                  <span class="rule-num" style="width:28px; height:28px; font-size:13px;">1</span>
+                  <span>اقرأ البيت، واشرح معناه بجملة أو قصة قصيرة.</span>
+                </div>
+                <div class="rule-item" style="font-size:14.5px; padding:10px 14px; justify-content:space-between;">
+                  <div style="display:flex; align-items:center; gap:10px;">
+                    <span class="rule-num" style="width:28px; height:28px; font-size:13px;">2</span>
+                    <span>الشطر الأول: جماعة بلحن ثابت (5 مرات)</span>
+                  </div>
+                  <button class="btn-${talqeenCounts.s2 >= 5 ? 'primary' : 'outline'} btn-sm" onclick="tapTalqeen('s2',5)">${talqeenCounts.s2} / 5</button>
+                </div>
+                <div class="rule-item" style="font-size:14.5px; padding:10px 14px; justify-content:space-between;">
+                  <div style="display:flex; align-items:center; gap:10px;">
+                    <span class="rule-num" style="width:28px; height:28px; font-size:13px;">3</span>
+                    <span>الشطر الثاني: خمس مرات كذلك</span>
+                  </div>
+                  <button class="btn-${talqeenCounts.s3 >= 5 ? 'primary' : 'outline'} btn-sm" onclick="tapTalqeen('s3',5)">${talqeenCounts.s3} / 5</button>
+                </div>
+                <div class="rule-item" style="font-size:14.5px; padding:10px 14px; justify-content:space-between;">
+                  <div style="display:flex; align-items:center; gap:10px;">
+                    <span class="rule-num" style="width:28px; height:28px; font-size:13px;">4</span>
+                    <span>البيت كاملاً (5 مرات) ثم يقرؤه كل طالب وحده</span>
+                  </div>
+                  <button class="btn-${talqeenCounts.s4 >= 5 ? 'primary' : 'outline'} btn-sm" onclick="tapTalqeen('s4',5)">${talqeenCounts.s4} / 5</button>
+                </div>
+                <div class="rule-item" style="font-size:14.5px; padding:10px 14px; justify-content:space-between;">
+                  <div style="display:flex; align-items:center; gap:10px;">
+                    <span class="rule-num" style="width:28px; height:28px; font-size:13px;">5</span>
+                    <span>اربطه بالبيت الذي قبله معاً (3 مرات)</span>
+                  </div>
+                  <button class="btn-${talqeenCounts.s5 >= 3 ? 'primary' : 'outline'} btn-sm" onclick="tapTalqeen('s5',3)">${talqeenCounts.s5} / 3</button>
+                </div>
+              </div>
+              <button class="btn-soft btn-sm" style="margin-top:10px;" onclick="talqeenCounts={s2:0,s3:0,s4:0,s5:0};render();">تصفير العداد لبيت جديد</button>
+            </div>
+
+            <div class="gold-card">
+              <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;">
+                <h3 class="sec-title" style="margin:0;"><span class="sec-accent"></span>وقت الألعاب (بطاقات الألعاب)</h3>
+                <button class="btn-gold btn-sm" onclick="drawRandomGame()">🎲 اسحب بطاقة لعبة</button>
+              </div>
+              ${drawnGame ? `
+                <div style="background:var(--emerald-light); border:1.5px solid var(--emerald); border-radius:12px; padding:14px;">
+                  <strong style="font-size:18px; color:var(--emerald-dark);">${esc(drawnGame.title)}</strong>
+                  <p style="margin:6px 0 0; font-size:14.5px;">${esc(drawnGame.desc)}</p>
+                </div>
+              ` : '<p style="color:var(--text-muted); margin:0;">اضغط «اسحب بطاقة لعبة» لاختيار لعبة عشوائية بعد إتمام الحفظ.</p>'}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    /* =====================================================================
+       CURRICULUM PLAN VIEW (ترتيب المتون ومسارا الحفظ)
+    ===================================================================== */
+    function renderPlanView() {
+      const stu = session.role === 'student' ? getActiveStudent() : null;
+      return `
+        <div class="gold-card">
+          <h2 class="sec-title"><span class="sec-accent"></span>ترتيب المتون ومسارا الحفظ</h2>
+          <p style="margin:0 0 14px; color:var(--text-muted);">ولكل مسار ترتيبه في إطاره، كما في خرائط الرحلة.</p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>المنظومة</th>
+                  <th>الناظم</th>
+                  <th>البحر</th>
+                  <th>الأبيات</th>
+                  <th>لمن</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${state.texts.map(t => `
+                  <tr>
+                    <td><strong>${esc(t.title)}</strong></td>
+                    <td>${esc(t.author)}</td>
+                    <td>${esc(t.meter)}</td>
+                    <td><strong>${t.verses}</strong></td>
+                    <td>${esc(t.audience)}</td>
+                  </tr>
+                `).join('')}
+                <tr style="background:#f5efe0; font-weight:800;">
+                  <td colspan="3">المجموع</td>
+                  <td colspan="2">الصغار 157، والكبار بحسب اختيارهم (157 إلى 254 بيتاً)</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="gold-card" style="${stu && stu.trackType === 'junior' ? 'border:2.5px solid var(--emerald); background:#f3faf6;' : ''}">
+            <div style="background:var(--emerald); color:#fff; padding:10px 14px; border-radius:10px; font-weight:800; text-align:center; margin-bottom:12px;">
+              مسار الصغار (8 سنوات فما دون) ${stu && stu.trackType === 'junior' ? '— مسارك الحالي ★' : ''}
+            </div>
+            <p><strong>المتون:</strong> المنيرة ← اللامية ← أحسن الأخلاق ← التوحيد والإيمان ← تحفة الأطفال.</p>
+            <p><strong>المجموع:</strong> 157 بيتاً.</p>
+            <p style="margin-bottom:0;"><strong>المقدار والمدة:</strong> بحسب اجتهاد الطالب، من بيت واحد إلى خمسة أبيات في اليوم، لا يزيد على خمسة ولا ينقص عن بيت.</p>
+          </div>
+
+          <div class="gold-card" style="${stu && stu.trackType === 'senior' ? 'border:2.5px solid var(--emerald); background:#f3faf6;' : ''}">
+            <div style="background:var(--emerald); color:#fff; padding:10px 14px; border-radius:10px; font-weight:800; text-align:center; margin-bottom:12px;">
+              مسار الكبار (9 سنوات فما فوق) ${stu && stu.trackType === 'senior' ? '— مسارك الحالي ★' : ''}
+            </div>
+            <p><strong>المتون:</strong> أحسن الأخلاق ← التوحيد والإيمان ← تحفة الأطفال، ثم يختار في السيرة: المنيرة أو الأرجوزة الميئية، ثم في العقيدة: اللامية أو الحائية.</p>
+            <p><strong>الاختيار:</strong> المقترح مساران: المنيرة مع اللامية (157)، أو الأرجوزة الميئية مع الحائية (254). ويجوز غير ذلك، كاللامية مع الأرجوزة.</p>
+            <p style="margin-bottom:0;"><strong>المقدار والمدة:</strong> بحسب اجتهاد الطالب، من بيت واحد إلى خمسة أبيات في اليوم.</p>
+          </div>
+        </div>
+      `;
+    }
+
+    /* =====================================================================
+       LESSONS & AUDIO/TEXT SUBMISSIONS (الدروس والتسميعات)
+    ===================================================================== */
+    function renderLessonsView() {
+      const isTeacher = session.role === 'teacher';
+      const stu = getActiveStudent();
+      const visibleTexts = isTeacher ? state.texts : (stu ? getStudentTrackTexts(stu) : state.texts);
+      const visibleSubs = isTeacher
+        ? state.submissions
+        : state.submissions.filter(s => s.studentId === (stu ? stu.id : ''));
+
+      return `
+        <div class="gold-card">
+          <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:14px;">
+            <h3 class="sec-title" style="margin:0;"><span class="sec-accent"></span>الدروس ونصوص المتون</h3>
+            <div style="display:flex; gap:8px; align-items:center;">
+              <button class="btn-soft btn-sm" onclick="lessonFontSize=Math.max(16,lessonFontSize-2);render();">أ-</button>
+              <button class="btn-soft btn-sm" onclick="lessonFontSize=Math.min(34,lessonFontSize+2);render();">أ+</button>
+              ${isTeacher ? `<button class="btn-primary btn-sm" onclick="openTextModal()">+ إضافة متن / درس جديد</button>` : ''}
+            </div>
+          </div>
+
+          <div style="display:flex; flex-direction:column; gap:14px;">
+            ${visibleTexts.map(t => `
+              <div style="border:1.5px solid var(--gold-border); border-radius:14px; padding:16px; background:#fffdf8;">
+                <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px;">
+                  <div>
+                    <strong class="book-font" style="font-size:22px; color:var(--emerald);">${esc(t.title)}</strong>
+                    <span class="badge badge-gold" style="margin-right:6px;">${t.verses} بيتاً</span>
+                    <div style="font-size:13px; color:var(--text-muted);">${esc(t.author)} — بحر ${esc(t.meter)}</div>
+                  </div>
+                  <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                    ${t.audioUrl ? `<a class="btn btn-outline btn-sm" href="${esc(t.audioUrl)}" target="_blank" rel="noopener">🔊 استماع صوتي</a>` : ''}
+                    ${t.pdfUrl ? `<a class="btn btn-soft btn-sm" href="${esc(t.pdfUrl)}" target="_blank" rel="noopener">📄 ملف PDF</a>` : ''}
+                    ${isTeacher ? `<button class="btn-soft btn-sm" onclick="openTextModal('${t.id}')">✏️ تعديل المحتوى</button>` : ''}
+                  </div>
+                </div>
+                <div class="book-font" style="margin-top:12px; white-space:pre-line; line-height:2; font-size:${lessonFontSize}px; color:#1f2822; background:#fff; padding:14px; border-radius:10px; border:1px solid #eee4cf;">
+                  ${esc(t.content || 'لم يُضف نص الأبيات بعد.')}
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+
+        ${!isTeacher && stu ? `
+          <div class="gold-card">
+            <h3 class="sec-title"><span class="sec-accent"></span>إرسال تسميع صوتي أو نصي للمعلم</h3>
+            <div class="grid-2" style="margin-bottom:12px;">
+              <div>
+                <label class="field-label">المنظومة</label>
+                <select id="subTextId">
+                  ${visibleTexts.map(t => `<option value="${t.id}">${esc(t.title)}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="field-label">الأبيات المسمّعة</label>
+                <input id="subRange" type="text" placeholder="مثال: الأبيات 1 إلى 5" />
+              </div>
+            </div>
+            <div style="margin-bottom:12px;">
+              <label class="field-label">ملاحظة أو كتابة الأبيات (اختياري)</label>
+              <textarea id="subNote" rows="2" placeholder="اكتب ملاحظتك للمعلم أو اكتب الأبيات..."></textarea>
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:12px;">
+              <button type="button" class="btn-${isRecording ? 'danger' : 'outline'}" onclick="toggleRecording()">
+                ${isRecording ? '⏹ إيقاف التسجيل الصوتي' : '🎙️ تسجيل صوتي مباشر'}
+              </button>
+              <label class="btn btn-soft" style="cursor:pointer;">
+                📁 رفع ملف صوتي
+                <input type="file" accept="audio/*" style="display:none;" onchange="handleAudioUpload(event)" />
+              </label>
+              ${recordedAudioDataUrl ? `<audio controls src="${recordedAudioDataUrl}" style="height:38px;"></audio>` : ''}
+            </div>
+            <button class="btn-primary" onclick="submitRecitation()">إرسال التسميع للمعلم ✓</button>
+          </div>
+        ` : ''}
+
+        <div class="gold-card">
+          <h3 class="sec-title"><span class="sec-accent"></span>${isTeacher ? 'صندوق التسميعات والتقييم' : 'تسميعاتي وتقييم المعلم'}</h3>
+          ${!visibleSubs.length ? '<p style="color:var(--text-muted); margin:0;">لا توجد تسميعات مرسلة حتى الآن.</p>' : `
+            <div style="display:flex; flex-direction:column; gap:12px;">
+              ${visibleSubs.map(sub => {
+                const tx = getTextById(sub.textId);
+                return `
+                  <div style="border:1.5px solid ${sub.status === 'pending' ? '#e6be6a' : '#b7decb'}; border-radius:12px; padding:14px; background:#fffdf9;">
+                    <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+                      <div>
+                        <strong>${esc(sub.studentName)}</strong> — <span style="color:var(--emerald); font-weight:700;">${esc(tx ? tx.shortTitle : '')}</span>
+                        ${sub.verseRange ? ` (${esc(sub.verseRange)})` : ''}
+                        <div style="font-size:12px; color:var(--text-muted);">${formatDateTime(sub.createdAt)}</div>
+                      </div>
+                      <span class="badge ${sub.status === 'pending' ? 'badge-gold' : 'badge-emerald'}">
+                        ${sub.status === 'pending' ? 'بانتظار التقييم' : 'تم التقييم ✓'}
+                      </span>
+                    </div>
+                    ${sub.note ? `<p style="margin:8px 0; white-space:pre-line;">${esc(sub.note)}</p>` : ''}
+                    ${sub.audioData ? `<audio controls src="${sub.audioData}" style="width:100%; margin:8px 0;"></audio>` : ''}
+                    ${sub.feedback ? `<div style="background:var(--emerald-light); padding:10px 12px; border-radius:10px; margin-top:8px;"><strong>تقييم المعلم:</strong> ${esc(sub.feedback)}</div>` : ''}
+                    ${isTeacher ? `
+                      <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap;">
+                        <input id="fb_${sub.id}" type="text" value="${esc(sub.feedback || '')}" placeholder="اكتب تقييمك وتشجيعك للطالب..." style="flex:1; min-width:200px;" />
+                        <button class="btn-primary btn-sm" onclick="gradeSubmission('${sub.id}')">حفظ التقييم</button>
+                        <button class="btn-danger btn-sm" onclick="deleteSubmission('${sub.id}')">حذف</button>
+                      </div>
+                    ` : ''}
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    async function toggleRecording() {
+      if (isRecording && mediaRecorder) {
+        mediaRecorder.stop();
+        isRecording = false;
+        return;
+      }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        return showToast('المتصفح لا يدعم التسجيل المباشر هنا، استخدم زر «رفع ملف صوتي»');
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        audioChunks = [];
+        mediaRecorder = new MediaRecorder(stream);
+        mediaRecorder.ondataavailable = e => { if (e.data.size > 0) audioChunks.push(e.data); };
+        mediaRecorder.onstop = () => {
+          stream.getTracks().forEach(t => t.stop());
+          const blob = new Blob(audioChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
+          const reader = new FileReader();
+          reader.onloadend = () => {
+            recordedAudioDataUrl = reader.result;
+            render();
+            showToast('تم حفظ التسجيل الصوتي، اضغط «إرسال التسميع»');
+          };
+          reader.readAsDataURL(blob);
+        };
+        mediaRecorder.start();
+        isRecording = true;
+        render();
+      } catch (e) {
+        showToast('تعذّر الوصول للميكروفون، تأكد من السماح أو استخدم رفع ملف صوتي.');
+      }
+    }
+
+    function handleAudioUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      if (file.size > 2.5 * 1024 * 1024) {
+        return showToast('حجم الملف كبير (الحد 2.5 ميجا).');
+      }
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        recordedAudioDataUrl = reader.result;
+        render();
+        showToast('تم إرفاق الملف الصوتي');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function submitRecitation() {
+      const stu = getActiveStudent();
+      if (!stu) return;
+      const textId = document.getElementById('subTextId').value;
+      const verseRange = (document.getElementById('subRange').value || '').trim();
+      const note = (document.getElementById('subNote').value || '').trim();
+      if (!verseRange && !note && !recordedAudioDataUrl) {
+        return showToast('أضف تسجيلاً صوتياً أو اكتب الأبيات قبل الإرسال.');
+      }
+      state.submissions.unshift({
+        id: 'sub_' + Date.now(),
+        studentId: stu.id,
+        studentName: stu.name,
+        textId,
+        verseRange,
+        note,
+        audioData: recordedAudioDataUrl,
+        createdAt: Date.now(),
+        status: 'pending',
+        feedback: ''
+      });
+      recordedAudioDataUrl = '';
+      saveState();
+      render();
+      showToast('تم إرسال تسميعك للمعلم بنجاح!');
+    }
+
+    function gradeSubmission(subId) {
+      const sub = state.submissions.find(s => s.id === subId);
+      const inp = document.getElementById('fb_' + subId);
+      if (!sub || !inp) return;
+      sub.feedback = inp.value.trim() || 'أحسنت وبارك الله فيك!';
+      sub.status = 'graded';
+      saveState();
+      render();
+      showToast('تم حفظ التقييم للطالب');
+    }
+
+    function deleteSubmission(subId) {
+      state.submissions = state.submissions.filter(s => s.id !== subId);
+      saveState();
+      render();
+    }
+
+    /* =====================================================================
+       RANK LADDER & RULES (سُلَّم الألقاب وقوانين تحدّي الحُفّاظ)
+    ===================================================================== */
+    function renderLadderView() {
+      const isTeacher = session.role === 'teacher';
+      const activeStu = getActiveStudent();
+      // In student mode: show ONLY logged-in student (per PDF rule: لا مقارنة بين الصغير والكبير، فكل واحد ينافس نفسه)
+      const list = isTeacher ? state.students : (activeStu ? [activeStu] : []);
+
+      const buckets = { crown: [], gold: [], silver: [], bronze: [], beginner: [] };
+      list.forEach(s => {
+        const st = getStudentStats(s);
+        if (buckets[st.rank.key]) buckets[st.rank.key].push(s.name);
+      });
+
+      const renderPills = arr => arr.length
+        ? arr.map(n => `<span class="name-pill">${esc(n)}</span>`).join('')
+        : `<span style="opacity:0.6; font-size:13px;">—</span>`;
+
+      return `
+        <div class="gold-card">
+          <div style="text-align:center; margin-bottom:14px;">
+            <h2 class="book-font" style="font-size:32px; color:var(--emerald); margin:0;">سُلَّم الألقاب</h2>
+            <p style="color:var(--text-muted); margin:4px 0 0;">
+              يُحسب بمجموع ما حفظه الطالب من الأبيات ${!isTeacher ? '— كل واحد ينافس نفسه فقط!' : ''}
+            </p>
+          </div>
+          <div class="ladder-wrap">
+            <div class="ladder-rung rung-crown">
+              <div class="rung-title">★ تاج الحُفّاظ</div>
+              <div class="rung-req">ختم متون مسارك كلها</div>
+              <div class="rung-names">${renderPills(buckets.crown)}</div>
+            </div>
+            <div class="ladder-rung rung-gold">
+              <div class="rung-title">★ الحافظ الذهبي</div>
+              <div class="rung-req">140 بيتاً</div>
+              <div class="rung-names">${renderPills(buckets.gold)}</div>
+            </div>
+            <div class="ladder-rung rung-silver">
+              <div class="rung-title">★ الحافظ الفضي</div>
+              <div class="rung-req">80 بيتاً</div>
+              <div class="rung-names">${renderPills(buckets.silver)}</div>
+            </div>
+            <div class="ladder-rung rung-bronze">
+              <div class="rung-title">★ الحافظ البرونزي</div>
+              <div class="rung-req">40 بيتاً</div>
+              <div class="rung-names">${renderPills(buckets.bronze)}</div>
+            </div>
+            <div class="ladder-rung rung-beginner">
+              <div class="rung-title">★ الحافظ المبتدئ</div>
+              <div class="rung-req">10 أبيات</div>
+              <div class="rung-names">${renderPills(buckets.beginner)}</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="gold-card">
+          <div style="text-align:center; margin-bottom:16px;">
+            <div style="color:var(--gold); font-size:22px;">★ ★ ★</div>
+            <h2 class="book-font" style="font-size:30px; color:var(--emerald); margin:4px 0 0;">قوانين تحدّي الحُفّاظ</h2>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:10px;">
+            ${OFFICIAL_RULES.map((r, i) => `
+              <div class="rule-item">
+                <span class="rule-num">${i + 1}</span>
+                <span>${esc(r)}</span>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    /* =====================================================================
+       STUDENTS MANAGEMENT (TEACHER FULL ADD / EDIT / DELETE)
+    ===================================================================== */
+    function renderStudentsView() {
+      return `
+        <div class="gold-card">
+          <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:16px;">
+            <div>
+              <h3 class="sec-title" style="margin:0;"><span class="sec-accent"></span>إدارة الطلاب وحسابات الدخول</h3>
+              <p style="margin:4px 0 0; font-size:13.5px; color:var(--text-muted);">يمكنك إضافة طلاب جدد، تعديل الأسماء أو المسارات أو كلمات السر، أو حذف أي طالب.</p>
+            </div>
+            <button class="btn-primary" onclick="openStudentModal()">+ إضافة طالب جديد</button>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>الاسم</th>
+                  <th>رقم الحساب</th>
+                  <th>كلمة السر</th>
+                  <th>المسار والخطة</th>
+                  <th>الورد اليومي</th>
+                  <th>المحفوظ</th>
+                  <th>إجراءات</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${state.students.map(s => {
+                  const st = getStudentStats(s);
+                  return `
+                    <tr>
+                      <td><strong>${esc(s.name)}</strong></td>
+                      <td><span class="badge badge-emerald" style="direction:ltr;">${esc(s.code)}</span></td>
+                      <td><code style="background:#f5efe0; padding:3px 8px; border-radius:6px; font-weight:700;">${esc(s.pin)}</code></td>
+                      <td>
+                        ${s.trackType === 'junior' ? 'الصغار (157 بيتاً)' : `الكبار (${st.trackTotal} بيتاً)`}
+                      </td>
+                      <td>${s.dailyTarget} أبيات</td>
+                      <td>${st.totalVerses} ★</td>
+                      <td>
+                        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                          <button class="btn-soft btn-sm" onclick="copyStudentCreds('${s.id}')">📋 نسخ الدخول</button>
+                          <button class="btn-outline btn-sm" onclick="openStudentModal('${s.id}')">تعديل</button>
+                          <button class="btn-danger btn-sm" onclick="deleteStudent('${s.id}')">حذف</button>
+                        </div>
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function copyStudentCreds(stuId) {
+      const s = state.students.find(x => x.id === stuId);
+      if (!s) return;
+      const msg = `تطبيق ${state.settings.appName}\nاسم الطالب: ${s.name}\nرقم الحساب: ${s.code}\nكلمة السر: ${s.pin}`;
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(msg).then(() => showToast(`تم نسخ بيانات دخول ${s.name}`));
+      } else {
+        prompt('انسخ بيانات الدخول:', msg);
+      }
+    }
+
+    function deleteStudent(stuId) {
+      const s = state.students.find(x => x.id === stuId);
+      if (!s) return;
+      if (!confirm(`هل أنت متأكد من حذف الطالب «${s.name}» وجميع بياناته؟`)) return;
+      state.students = state.students.filter(x => x.id !== stuId);
+      if (selectedStudentId === stuId) selectedStudentId = state.students[0] ? state.students[0].id : null;
+      saveState();
+      render();
+      showToast(`تم حذف الطالب ${s.name}`);
+    }
+
+    /* =====================================================================
+       TEACHER SETTINGS, GAME CARDS, CLOUD SYNC & BACKUP
+    ===================================================================== */
+    function renderSettingsView() {
+      const cfg = state.settings;
+      return `
+        <div class="grid-2">
+          <div class="gold-card">
+            <h3 class="sec-title"><span class="sec-accent"></span>إعدادات التطبيق وحساب المعلم</h3>
+            <form onsubmit="saveGeneralSettings(event)" style="display:flex; flex-direction:column; gap:12px;">
+              <div>
+                <label class="field-label">اسم التطبيق</label>
+                <input id="setAppName" value="${esc(cfg.appName)}" required />
+              </div>
+              <div>
+                <label class="field-label">اسم المعلم / المعيّد (يظهر في الشهادات)</label>
+                <input id="setTeacherName" value="${esc(cfg.teacherName)}" required />
+              </div>
+              <div class="grid-2">
+                <div>
+                  <label class="field-label">رقم حساب المعلم</label>
+                  <input id="setTeacherCode" type="tel" inputmode="numeric" value="${esc(cfg.teacherCode)}" required />
+                </div>
+                <div>
+                  <label class="field-label">كلمة سر المعلم</label>
+                  <input id="setTeacherPin" type="text" inputmode="numeric" value="${esc(cfg.teacherPin)}" required />
+                </div>
+              </div>
+              <div class="grid-3">
+                <div>
+                  <label class="field-label">مكافأة البيت</label>
+                  <input id="setRiyalVerse" type="number" min="1" value="${cfg.riyalPerVerse}" />
+                </div>
+                <div>
+                  <label class="field-label">مضاعف الختم</label>
+                  <input id="setMult" type="number" min="1" value="${cfg.completionMultiplier}" />
+                </div>
+                <div>
+                  <label class="field-label">ريال الحارس</label>
+                  <input id="setGuardRiyal" type="number" min="1" value="${cfg.guardianRiyal}" />
+                </div>
+              </div>
+              <button type="submit" class="btn-primary">💾 حفظ الإعدادات</button>
+            </form>
+          </div>
+
+          <div class="gold-card">
+            <h3 class="sec-title"><span class="sec-accent"></span>المزامنة السحابية بين الآيبادات (Firebase)</h3>
+            <p style="font-size:13.5px; color:var(--text-muted); margin-top:0;">
+              يعمل التطبيق فوراً على جهازك دون إعداد. ولربط جهازك مع آيبادات الطلاب لحظياً عبر الإنترنت، أنشئ مشروعاً مجانياً في Firebase Firestore والصق كائن الإعدادات (JSON) هنا:
+            </p>
+            <textarea id="setFirebaseJson" rows="5" dir="ltr" placeholder='{"apiKey":"...","authDomain":"...","projectId":"..."}'>${esc(cfg.firebaseConfigJson || '')}</textarea>
+            <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap;">
+              <button class="btn-primary btn-sm" onclick="saveFirebaseConfig()">🔗 حفظ وتفعيل المزامنة</button>
+              <span class="badge ${cloudConnected ? 'badge-online' : 'badge-muted'}">
+                ${cloudConnected ? '● متصل بالسحابة' : 'تخزين محلي على هذا الجهاز'}
+              </span>
+            </div>
+
+            <hr style="border:none; border-top:1px solid #eee4cf; margin:18px 0;" />
+            <h4 style="margin:0 0 8px; color:var(--emerald);">النسخ الاحتياطي ونقل البيانات</h4>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button class="btn-outline btn-sm" onclick="exportBackup()">⬇️ تصدير نسخة احتياطية (JSON)</button>
+              <label class="btn btn-soft btn-sm" style="cursor:pointer;">
+                ⬆️ استيراد نسخة احتياطية
+                <input type="file" accept=".json" style="display:none;" onchange="importBackup(event)" />
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div class="gold-card">
+          <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:12px;">
+            <h3 class="sec-title" style="margin:0;"><span class="sec-accent"></span>إدارة بطاقات الألعاب</h3>
+            <button class="btn-outline btn-sm" onclick="addGamePrompt()">+ إضافة بطاقة لعبة</button>
+          </div>
+          <div class="grid-3">
+            ${state.games.map(g => `
+              <div style="border:1.5px solid var(--gold-border); border-radius:12px; padding:12px; background:#fffdf8; display:flex; flex-direction:column; justify-content:space-between; gap:8px;">
+                <div>
+                  <strong style="color:var(--emerald);">${esc(g.title)}</strong>
+                  <p style="margin:4px 0 0; font-size:13.5px; color:var(--text-muted);">${esc(g.desc)}</p>
+                </div>
+                <button class="btn-danger btn-sm" style="align-self:flex-start;" onclick="deleteGame('${g.id}')">حذف البطاقة</button>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function saveGeneralSettings(e) {
+      e.preventDefault();
+      state.settings.appName = document.getElementById('setAppName').value.trim() || 'حرّاس الكنز';
+      state.settings.teacherName = document.getElementById('setTeacherName').value.trim() || 'المعلم';
+      state.settings.teacherCode = normalizeDigits(document.getElementById('setTeacherCode').value) || '1000';
+      state.settings.teacherPin = normalizeDigits(document.getElementById('setTeacherPin').value) || '1234';
+      state.settings.riyalPerVerse = Number(document.getElementById('setRiyalVerse').value) || 1;
+      state.settings.completionMultiplier = Number(document.getElementById('setMult').value) || 2;
+      state.settings.guardianRiyal = Number(document.getElementById('setGuardRiyal').value) || 1;
+      document.title = state.settings.appName;
+      saveState();
+      render();
+      showToast('تم حفظ جميع الإعدادات بنجاح');
+    }
+
+    function saveFirebaseConfig() {
+      const txt = (document.getElementById('setFirebaseJson').value || '').trim();
+      if (txt) {
+        try { JSON.parse(txt); }
+        catch (e) { return showToast('صيغة JSON غير صحيحة، تأكد من الأقواس وعلامات التنصيص.'); }
+      }
+      state.settings.firebaseConfigJson = txt;
+      saveState(true);
+      initCloudSync();
+      render();
+      showToast(txt ? 'تم حفظ إعدادات المزامنة السحابية' : 'تم العودة للتخزين المحلي');
+    }
+
+    function exportBackup() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `hurras-alkanz-backup-${new Date().toISOString().slice(0,10)}.json`;
+      a.click();
+      showToast('تم تنزيل النسخة الاحتياطية');
+    }
+
+    function importBackup(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (!parsed.students || !parsed.settings) throw new Error();
+          state = parsed;
+          saveState();
+          render();
+          showToast('تم استيراد النسخة الاحتياطية بنجاح');
+        } catch (err) {
+          showToast('الملف غير صالح للنسخ الاحتياطي');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function addGamePrompt() {
+      const title = prompt('اسم اللعبة:');
+      if (!title) return;
+      const desc = prompt('وصف وطريقة اللعبة:') || '';
+      state.games.push({ id: 'g_' + Date.now(), title: title.trim(), desc: desc.trim() });
+      saveState();
+      render();
+      showToast('تمت إضافة بطاقة اللعبة');
+    }
+
+    function deleteGame(id) {
+      state.games = state.games.filter(g => g.id !== id);
+      saveState();
+      render();
+    }
+
+    /* =====================================================================
+       MODALS: ADD/EDIT STUDENT, EDIT TEXT, LOGIN LOGS, CERTIFICATE
+    ===================================================================== */
+    function openModal(html) {
+      const m = document.getElementById('globalModal');
+      document.getElementById('globalModalContent').innerHTML = html;
+      m.classList.add('open');
+    }
+
+    function closeModal() {
+      const m = document.getElementById('globalModal');
+      if (m) m.classList.remove('open');
+    }
+
+    function openStudentModal(stuId = null) {
+      const s = stuId ? state.students.find(x => x.id === stuId) : null;
+      const nextCode = s ? s.code : String(Math.max(100, ...state.students.map(x => Number(x.code) || 100)) + 1);
+      const track = s ? s.trackType : 'junior';
+      const seerah = s ? s.seerahChoice : 'munirah';
+      const aqeedah = s ? s.aqeedahChoice : 'lamiyah';
+
+      openModal(`
+        <div class="modal-head">
+          <h3 class="sec-title" style="margin:0;">${s ? `تعديل بيانات: ${esc(s.name)}` : 'إضافة طالب جديد'}</h3>
+          <button class="btn-soft btn-sm" onclick="closeModal()">✕</button>
+        </div>
+        <form onsubmit="saveStudentForm(event, '${s ? s.id : ''}')" style="display:flex; flex-direction:column; gap:12px;">
+          <div>
+            <label class="field-label">اسم الطالب</label>
+            <input id="stuName" value="${esc(s ? s.name : '')}" required placeholder="مثال: عبد الله" />
+          </div>
+          <div class="grid-2">
+            <div>
+              <label class="field-label">رقم الحساب (للدخول)</label>
+              <input id="stuCode" type="tel" inputmode="numeric" value="${esc(nextCode)}" required />
+            </div>
+            <div>
+              <label class="field-label">كلمة السر</label>
+              <input id="stuPin" type="text" inputmode="numeric" value="${esc(s ? s.pin : String(Math.floor(1000 + Math.random()*9000)))}" required />
+            </div>
+          </div>
+          <div class="grid-2">
+            <div>
+              <label class="field-label">المسار</label>
+              <select id="stuTrack" onchange="document.getElementById('seniorChoices').style.display=this.value==='senior'?'block':'none'">
+                <option value="junior" ${track === 'junior' ? 'selected' : ''}>مسار الصغار (8 سنوات فما دون — 157 بيتاً)</option>
+                <option value="senior" ${track === 'senior' ? 'selected' : ''}>مسار الكبار (9 سنوات فما فوق)</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-label">المقدار اليومي (1 إلى 5 أبيات)</label>
+              <select id="stuDaily">
+                ${[1,2,3,4,5].map(n => `<option value="${n}" ${(s ? s.dailyTarget : 2) == n ? 'selected' : ''}>${n} ${n === 1 ? 'بيت' : 'أبيات'} يومياً</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          <div id="seniorChoices" style="display:${track === 'senior' ? 'block' : 'none'}; background:#f9f5ea; padding:12px; border-radius:12px; border:1px solid var(--gold-border);">
+            <div style="font-weight:700; color:var(--emerald); margin-bottom:8px;">اختيارات مسار الكبار:</div>
+            <div class="grid-2">
+              <div>
+                <label class="field-label">متن السيرة</label>
+                <select id="stuSeerah">
+                  <option value="munirah" ${seerah === 'munirah' ? 'selected' : ''}>المنيرة (20 بيتاً)</option>
+                  <option value="miiyah" ${seerah === 'miiyah' ? 'selected' : ''}>الأرجوزة الميئية (100 بيت)</option>
+                </select>
+              </div>
+              <div>
+                <label class="field-label">متن العقيدة</label>
+                <select id="stuAqeedah">
+                  <option value="lamiyah" ${aqeedah === 'lamiyah' ? 'selected' : ''}>اللامية (16 بيتاً)</option>
+                  <option value="haiyah" ${aqeedah === 'haiyah' ? 'selected' : ''}>الحائية (33 بيتاً)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+          <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:6px;">
+            <button type="button" class="btn-soft" onclick="closeModal()">إلغاء</button>
+            <button type="submit" class="btn-primary">حفظ الطالب</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function saveStudentForm(e, stuId) {
+      e.preventDefault();
+      const name = document.getElementById('stuName').value.trim();
+      const code = normalizeDigits(document.getElementById('stuCode').value);
+      const pin = normalizeDigits(document.getElementById('stuPin').value);
+      const trackType = document.getElementById('stuTrack').value;
+      const dailyTarget = Number(document.getElementById('stuDaily').value) || 2;
+      const seerahChoice = document.getElementById('stuSeerah').value;
+      const aqeedahChoice = document.getElementById('stuAqeedah').value;
+
+      if (code === String(state.settings.teacherCode)) {
+        return showToast('لا يمكن استخدام رقم حساب المعلم لطالب.');
+      }
+      const dup = state.students.find(x => String(x.code) === code && x.id !== stuId);
+      if (dup) return showToast(`رقم الحساب ${code} مستخدم بالفعل للطالب ${dup.name}`);
+
+      if (stuId) {
+        const s = state.students.find(x => x.id === stuId);
+        if (s) {
+          s.name = name; s.code = code; s.pin = pin;
+          s.trackType = trackType; s.dailyTarget = dailyTarget;
+          s.seerahChoice = seerahChoice; s.aqeedahChoice = aqeedahChoice;
+        }
+      } else {
+        const ns = createEmptyStudent(code, name, pin, trackType, seerahChoice, aqeedahChoice, dailyTarget);
+        state.students.push(ns);
+        selectedStudentId = ns.id;
+      }
+      saveState();
+      closeModal();
+      render();
+      showToast(stuId ? 'تم تحديث بيانات الطالب' : `تمت إضافة الطالب ${name}`);
+    }
+
+    function openTextModal(textId = null) {
+      const t = textId ? getTextById(textId) : null;
+      openModal(`
+        <div class="modal-head">
+          <h3 class="sec-title" style="margin:0;">${t ? `تعديل: ${esc(t.title)}` : 'إضافة متن / درس جديد'}</h3>
+          <button class="btn-soft btn-sm" onclick="closeModal()">✕</button>
+        </div>
+        <form onsubmit="saveTextForm(event, '${t ? t.id : ''}')" style="display:flex; flex-direction:column; gap:12px;">
+          <div>
+            <label class="field-label">اسم المنظومة / الدرس</label>
+            <input id="txTitle" value="${esc(t ? t.title : '')}" required />
+          </div>
+          <div class="grid-3">
+            <div>
+              <label class="field-label">الناظم</label>
+              <input id="txAuthor" value="${esc(t ? t.author : '')}" />
+            </div>
+            <div>
+              <label class="field-label">البحر</label>
+              <input id="txMeter" value="${esc(t ? t.meter : 'الرجز')}" />
+            </div>
+            <div>
+              <label class="field-label">عدد الأبيات</label>
+              <input id="txVerses" type="number" min="1" value="${t ? t.verses : 20}" required />
+            </div>
+          </div>
+          <div>
+            <label class="field-label">نص الأبيات أو الشرح</label>
+            <textarea id="txContent" rows="6" class="book-font" style="font-size:19px;">${esc(t ? t.content : '')}</textarea>
+          </div>
+          <div class="grid-2">
+            <div>
+              <label class="field-label">رابط صوتي أو فيديو (اختياري)</label>
+              <input id="txAudio" dir="ltr" placeholder="https://..." value="${esc(t ? t.audioUrl : '')}" />
+            </div>
+            <div>
+              <label class="field-label">رابط ملف PDF (اختياري)</label>
+              <input id="txPdf" dir="ltr" placeholder="https://..." value="${esc(t ? t.pdfUrl : '')}" />
+            </div>
+          </div>
+          <div style="display:flex; gap:8px; justify-content:flex-end;">
+            <button type="button" class="btn-soft" onclick="closeModal()">إلغاء</button>
+            <button type="submit" class="btn-primary">حفظ المحتوى</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function saveTextForm(e, textId) {
+      e.preventDefault();
+      const title = document.getElementById('txTitle').value.trim();
+      const author = document.getElementById('txAuthor').value.trim();
+      const meter = document.getElementById('txMeter').value.trim();
+      const verses = Number(document.getElementById('txVerses').value) || 10;
+      const content = document.getElementById('txContent').value;
+      const audioUrl = document.getElementById('txAudio').value.trim();
+      const pdfUrl = document.getElementById('txPdf').value.trim();
+
+      if (textId) {
+        const t = getTextById(textId);
+        if (t) Object.assign(t, { title, shortTitle: t.shortTitle || title, author, meter, verses, content, audioUrl, pdfUrl });
+      } else {
+        state.texts.push({
+          id: 'tx_' + Date.now(),
+          title, shortTitle: title, author, meter, verses,
+          audience: 'إضافي', category: 'عام', halfRecite: verses > 50,
+          content, audioUrl, pdfUrl
+        });
+      }
+      saveState();
+      closeModal();
+      render();
+      showToast('تم حفظ محتوى المتن بنجاح');
+    }
+
+    function openNotificationsModal() {
+      state.loginLogs.forEach(l => l.read = true);
+      saveState();
+      openModal(`
+        <div class="modal-head">
+          <h3 class="sec-title" style="margin:0;">🔔 سجل دخول الطلاب</h3>
+          <button class="btn-soft btn-sm" onclick="closeModal(); render();">✕</button>
+        </div>
+        ${!state.loginLogs.length ? '<p style="color:var(--text-muted);">لم يسجل أي طالب دخوله بعد.</p>' : `
+          <div style="display:flex; flex-direction:column; gap:8px;">
+            ${state.loginLogs.slice(0, 25).map(l => `
+              <div style="display:flex; justify-content:space-between; align-items:center; padding:10px 12px; border-radius:10px; background:#f9f5ea; border:1px solid #e6d7b4;">
+                <div>
+                  <strong>${esc(l.name)}</strong> <span style="font-size:12.5px; color:var(--text-muted);">(رقم ${esc(l.code)})</span>
+                </div>
+                <span style="font-size:13px; color:var(--emerald); font-weight:700;">${formatDateTime(l.time)}</span>
+              </div>
+            `).join('')}
+          </div>
+          <button class="btn-soft btn-sm" style="margin-top:12px;" onclick="state.loginLogs=[];saveState();closeModal();render();">مسح السجل</button>
+        `}
+      `);
+    }
+
+    function openCertificate(stuId, textId) {
+      const stu = state.students.find(s => s.id === stuId);
+      const tx = getTextById(textId);
+      if (!stu || !tx) return;
+      const compDate = (stu.completedTexts && stu.completedTexts[textId] && stu.completedTexts[textId].date) || new Date().toLocaleDateString('ar-QA');
+      openModal(`
+        <div class="modal-head no-print">
+          <h3 class="sec-title" style="margin:0;">شهادة تقدير وختم منظومة</h3>
+          <button class="btn-soft btn-sm" onclick="closeModal()">✕</button>
+        </div>
+        <div id="certPrintArea" class="cert-preview">
+          <div style="width:90px; margin:0 auto 6px;">${LOGO_SVG_SMALL}</div>
+          <div style="color:var(--gold); font-weight:800; letter-spacing:1px;">${esc(state.settings.appName)}</div>
+          <h2 class="book-font" style="font-size:36px; color:var(--emerald); margin:8px 0;">شهادة تقدير وإتقان</h2>
+          <p style="font-size:17px; margin:8px 0;">يشهد ${esc(state.settings.teacherName)} بأن الحافظ المجدّ:</p>
+          <div class="book-font" style="font-size:34px; font-weight:700; color:#8c620b; margin:10px 0;">${esc(stu.name)}</div>
+          <p style="font-size:17px; line-height:1.8;">
+            قد أتمّ حفظ منظومة <strong>«${esc(tx.title)}»</strong> (${tx.verses} بيتاً)،
+            وأكمل أسبوع التثبيت وسمّعها كاملة في مجلس العرض بإتقان، فاستحق المكافأة المضاعفة وهذه الشهادة.
+          </p>
+          <div style="display:flex; justify-content:space-between; margin-top:26px; padding-top:14px; border-top:1px solid #e6d7b4; font-size:14px; color:var(--text-muted);">
+            <span>التاريخ: ${esc(compDate)}</span>
+            <span>المعيّد: ${esc(state.settings.teacherName)}</span>
+          </div>
+        </div>
+        <div class="no-print" style="display:flex; justify-content:center; gap:10px; margin-top:16px;">
+          <button class="btn-primary" onclick="window.print()">🖨️ طباعة / حفظ PDF</button>
+          <button class="btn-soft" onclick="closeModal()">إغلاق</button>
+        </div>
+      `);
+    }
+
+    /* =====================================================================
+       MAIN SHELL RENDERER
+    ===================================================================== */
+    function setTab(id) {
+      activeTab = id;
+      sidebarOpen = false;
+      render();
+    }
+
+    function render() {
+      const root = document.getElementById('appRoot');
+      document.title = `${state.settings.appName} — رحلة الحافظ`;
+
+      if (!session) {
+        root.innerHTML = renderLogin();
+        return;
+      }
+
+      // Validate student still exists
+      if (session.role === 'student' && !state.students.find(s => s.id === session.studentId)) {
+        saveSession(null);
+        root.innerHTML = renderLogin();
+        return;
+      }
+
+      const navItems = getNavItems();
+      const currentNav = navItems.find(n => n.id === activeTab) || navItems[0];
+      activeTab = currentNav.id;
+
+      let bodyHtml = '';
+      if (activeTab === 'dashboard' && session.role === 'teacher') bodyHtml = renderTeacherDashboard();
+      else if (activeTab === 'map') bodyHtml = renderMapView();
+      else if (activeTab === 'guard') bodyHtml = renderGuardView();
+      else if (activeTab === 'session' && session.role === 'teacher') bodyHtml = renderSessionView();
+      else if (activeTab === 'plan') bodyHtml = renderPlanView();
+      else if (activeTab === 'lessons') bodyHtml = renderLessonsView();
+      else if (activeTab === 'ladder') bodyHtml = renderLadderView();
+      else if (activeTab === 'students' && session.role === 'teacher') bodyHtml = renderStudentsView();
+      else if (activeTab === 'settings' && session.role === 'teacher') bodyHtml = renderSettingsView();
+
+      const unreadLogs = state.loginLogs.filter(l => !l.read).length;
+      const stu = session.role === 'student' ? getActiveStudent() : null;
+
+      root.innerHTML = `
+        <div class="shell">
+          <div class="sidebar-overlay ${sidebarOpen ? 'open' : ''}" onclick="sidebarOpen=false;render();"></div>
+          <aside class="sidebar ${sidebarOpen ? 'open' : ''}">
+            <div class="brand-bar">
+              <div class="brand-icon">${LOGO_SVG_SMALL}</div>
+              <div>
+                <div class="brand-name">${esc(state.settings.appName)}</div>
+                <div class="brand-role">
+                  ${session.role === 'teacher' ? esc(state.settings.teacherName) : `الطالب: ${esc(stu ? stu.name : '')}`}
+                </div>
+              </div>
+            </div>
+            <nav class="nav-list">
+              ${navItems.map(item => `
+                <button class="nav-item ${item.id === activeTab ? 'active' : ''}" onclick="setTab('${item.id}')">
+                  <span>${item.icon}</span>
+                  <span>${esc(item.label)}</span>
+                  ${item.badge ? `<span class="nav-badge">${item.badge}</span>` : ''}
+                </button>
+              `).join('')}
+            </nav>
+            <div style="padding-top:12px; border-top:1px solid rgba(255,255,255,0.16);">
+              <button class="nav-item" style="color:#ffdcdc;" onclick="logout()">
+                <span>🚪</span><span>تسجيل الخروج</span>
+              </button>
+            </div>
+          </aside>
+
+          <div class="main-area">
+            <header class="topbar">
+              <div class="topbar-left">
+                <button class="menu-toggle" onclick="sidebarOpen=true;render();" aria-label="القائمة">☰</button>
+                <h1 class="page-heading">${esc(currentNav.label)}</h1>
+              </div>
+              <div class="topbar-actions">
+                <span class="sync-pill ${cloudConnected ? 'cloud' : ''}">
+                  <span class="sync-dot"></span>
+                  ${cloudConnected ? 'متزامن سحابياً' : 'محفوظ بالجهاز'}
+                </span>
+                ${session.role === 'teacher' ? `
+                  <button class="notif-btn" onclick="openNotificationsModal()" title="سجل دخول الطلاب">
+                    🔔
+                    ${unreadLogs ? `<span class="notif-count">${unreadLogs}</span>` : ''}
+                  </button>
+                ` : ''}
+              </div>
+            </header>
+
+            <main class="content">
+              ${bodyHtml}
+            </main>
+          </div>
+        </div>
+
+        <div class="modal-backdrop" id="globalModal" onclick="if(event.target===this)closeModal()">
+          <div class="modal-box" id="globalModalContent"></div>
+        </div>
+      `;
+    }
+
+    // Boot
+    initCloudSync();
+    render();
+  </script>
+</body>
+</html>
