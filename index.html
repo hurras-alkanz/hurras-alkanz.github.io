@@ -2,18 +2,31 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="color-scheme" content="light only" />
+  <meta name="supported-color-schemes" content="light" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="حرّاس الكنز" />
+  <meta name="application-name" content="حرّاس الكنز" />
   <meta name="theme-color" content="#1b5e43" />
+  <meta name="format-detection" content="telephone=no" />
   <title>حرّاس الكنز — رحلة الحافظ وحراسة الكنز</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23faf7f0' stroke='%23c89b3c' stroke-width='3'/%3E%3Cpath d='M12 42 Q22 36 32 42 Q42 36 52 42 L52 24 Q42 18 32 24 Q22 18 12 24 Z' fill='%23fffdf8' stroke='%231b5e43' stroke-width='2.6' stroke-linejoin='round'/%3E%3Cline x1='32' y1='24' x2='32' y2='42' stroke='%23c89b3c' stroke-width='2'/%3E%3Ccircle cx='32' cy='15' r='3' fill='%23c89b3c'/%3E%3C/svg%3E" />
+  <meta name="description" content="بوابة حفظ المتون ومتابعة الطلاب: خريطة النجوم، حراسة الكنز، التسميع الصوتي، والمكافآت." />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="حرّاس الكنز — رحلة الحافظ" />
+  <meta property="og:description" content="بوابة حفظ المتون ومتابعة الطلاب اليومية." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2064%2064%27%3E%3Ccircle%20cx%3D%2732%27%20cy%3D%2732%27%20r%3D%2730%27%20fill%3D%27%23faf7f0%27%20stroke%3D%27%23c89b3c%27%20stroke-width%3D%273%27/%3E%3Cpath%20d%3D%27M19%2042%20C19%2033%2C%2024%2029%2C%2032%2029%20C40%2029%2C%2045%2033%2C%2045%2042%20Z%27%20fill%3D%27%231b5e43%27/%3E%3Ccircle%20cx%3D%2732%27%20cy%3D%2721%27%20r%3D%277.5%27%20fill%3D%27%23f6d2b0%27/%3E%3Cpath%20d%3D%27M25%2019%20C26%2013%2C%2038%2013%2C%2039%2019%20C36%2017%2C%2028%2017%2C%2025%2019%20Z%27%20fill%3D%27%23fff%27%20stroke%3D%27%23c89b3c%27%20stroke-width%3D%271%27/%3E%3Cpath%20d%3D%27M11%2037%20Q21%2033%2032%2038%20Q43%2033%2053%2037%20L51%2050%20Q42%2046%2032%2051%20Q22%2046%2013%2050%20Z%27%20fill%3D%27%23fffdf7%27%20stroke%3D%27%231b5e43%27%20stroke-width%3D%272%27%20stroke-linejoin%3D%27round%27/%3E%3Cline%20x1%3D%2732%27%20y1%3D%2738%27%20x2%3D%2732%27%20y2%3D%2751%27%20stroke%3D%27%23c89b3c%27%20stroke-width%3D%271.8%27/%3E%3Ccircle%20cx%3D%2732%27%20cy%3D%279%27%20r%3D%272%27%20fill%3D%27%23c89b3c%27/%3E%3C/svg%3E" />
+  <link rel="icon" type="image/png" sizes="192x192" href="data:image/png;base64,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" />
+  <link rel="apple-touch-icon" sizes="180x180" href="data:image/png;base64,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" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet" />
   <style>
     :root {
+      color-scheme: light only;
+      forced-color-adjust: none;
       --bg-paper: #faf7f0;
       --bg-card: #ffffff;
       --bg-soft: #f5efe0;
@@ -41,7 +54,10 @@
       color: var(--text-main);
       font-family: var(--font-ui);
       min-height: 100vh;
+      min-height: 100dvh;
       overflow-x: hidden;
+      -webkit-text-size-adjust: 100%;
+      text-size-adjust: 100%;
     }
 
     /* Subtle paper pattern */
@@ -92,6 +108,7 @@
       min-height: 44px;
       padding: 10px 18px;
       font-size: 15px;
+      touch-action: manipulation;
     }
     button:active { transform: scale(0.97); }
     .btn-primary {
@@ -154,10 +171,11 @@
     /* Login Screen */
     .login-wrap {
       min-height: 100vh;
+      min-height: 100dvh;
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 24px 16px;
+      padding: calc(24px + env(safe-area-inset-top, 0px)) 16px calc(24px + env(safe-area-inset-bottom, 0px));
     }
     .login-box {
       width: 100%;
@@ -208,6 +226,7 @@
     .shell {
       display: flex;
       min-height: 100vh;
+      min-height: 100dvh;
     }
     .sidebar {
       width: 268px;
@@ -219,7 +238,10 @@
       position: sticky;
       top: 0;
       height: 100vh;
+      height: 100dvh;
       overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px));
       flex-shrink: 0;
       box-shadow: -4px 0 20px rgba(0, 0, 0, 0.08);
     }
@@ -288,6 +310,7 @@
     }
     .topbar {
       background: rgba(255, 255, 255, 0.92);
+      -webkit-backdrop-filter: blur(10px);
       backdrop-filter: blur(10px);
       border-bottom: 1px solid #e7decb;
       padding: 12px 22px;
@@ -299,7 +322,7 @@
       top: 0;
       z-index: 20;
     }
-    .topbar-left { display: flex; align-items: center; gap: 12px; }
+    .topbar-left { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; }
     .menu-toggle {
       display: none;
       background: var(--emerald-light);
@@ -309,12 +332,15 @@
       padding: 0;
     }
     .page-heading {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
       font-family: var(--font-book);
       font-size: 24px;
       color: var(--emerald);
       margin: 0;
     }
-    .topbar-actions { display: flex; align-items: center; gap: 10px; }
+    .topbar-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
     .sync-pill {
       font-size: 12.5px;
       padding: 6px 11px;
@@ -363,6 +389,7 @@
 
     .content {
       padding: 22px;
+      padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px));
       max-width: 1180px;
       width: 100%;
       margin: 0 auto;
@@ -432,6 +459,8 @@
       cursor: pointer;
       transition: all 0.14s ease;
       user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
     }
     .verse-box:hover:not(.readonly) { border-color: var(--emerald); transform: translateY(-1px); }
     .verse-box.done {
@@ -473,7 +502,7 @@
     }
 
     /* Tables */
-    .table-wrap { overflow-x: auto; border-radius: 12px; border: 1px solid var(--gold-border); }
+    .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 12px; border: 1px solid var(--gold-border); }
     table { width: 100%; border-collapse: collapse; background: #fff; font-size: 14.5px; }
     th {
       background: var(--emerald);
@@ -576,6 +605,7 @@
       position: fixed;
       inset: 0;
       background: rgba(19, 44, 33, 0.5);
+      -webkit-backdrop-filter: blur(3px);
       backdrop-filter: blur(3px);
       display: none;
       align-items: center;
@@ -591,7 +621,9 @@
       width: 100%;
       max-width: 580px;
       max-height: 90vh;
+      max-height: 90dvh;
       overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
       padding: 22px;
       box-shadow: 0 20px 50px rgba(0,0,0,0.2);
     }
@@ -607,7 +639,7 @@
     /* Toast */
     .toast {
       position: fixed;
-      bottom: 24px;
+      bottom: calc(24px + env(safe-area-inset-bottom, 0px));
       left: 50%;
       transform: translateX(-50%) translateY(90px);
       background: var(--emerald-dark);
@@ -629,6 +661,7 @@
       display: flex;
       gap: 8px;
       overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
       padding-bottom: 6px;
     }
     .student-tab {
@@ -728,16 +761,60 @@
       .content { padding: 14px; }
       .topbar { padding: 10px 14px; }
       .page-heading { font-size: 20px; }
+      .sync-pill { padding: 8px; }
+      .sync-label { display: none; }
+      .notif-btn, .menu-toggle { width: 40px; height: 40px; min-height: 40px; }
     }
+
+    /* ===== Open everywhere: in-app banner, share dialog, dialogs ===== */
+    a.btn { text-decoration: none; }
+    .open-banner {
+      background: #fff6dc;
+      border-bottom: 1.5px solid var(--gold-border);
+      padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 10px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 12px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #5c4307;
+      position: relative;
+      z-index: 30;
+    }
+    .ob-text { flex: 1 1 240px; line-height: 1.6; }
+    .ob-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .ob-close { background: transparent; color: #8c6b22; min-height: 36px; padding: 4px 10px; }
+    .note-warn {
+      background: #fff8e6;
+      border: 1.5px solid #e6be6a;
+      color: #6d4a05;
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 14px;
+      font-weight: 600;
+      line-height: 1.7;
+      margin-bottom: 12px;
+    }
+    .link-box { display: flex; gap: 8px; align-items: center; }
+    .link-box input { direction: ltr; text-align: left; font-size: 14px; flex: 1; min-width: 0; }
+    .open-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin-top: 12px; }
+    .mini-title { margin: 18px 0 6px; color: var(--emerald); font-size: 16px; }
+    .help-steps { margin: 0; padding-right: 20px; line-height: 1.9; font-size: 14.5px; }
+    .help-steps li { margin-bottom: 4px; }
+    .join-hint { margin: 12px 0 0; font-size: 13px; color: var(--text-muted); line-height: 1.7; }
+    .rules-box { direction: ltr; text-align: left; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; line-height: 1.5; background: #fbf8f0; }
+    .ok-note { background: #e2f7eb; border: 1.5px solid #9fd9b8; color: #115c37; border-radius: 12px; padding: 10px 14px; font-size: 14px; font-weight: 700; line-height: 1.7; margin-bottom: 12px; }
   </style>
 </head>
 <body>
+  <div id="openBanner"></div>
   <div class="app-root" id="appRoot"></div>
   <div class="toast" id="toast"></div>
 
-  <!-- Firebase Compat SDKs (loaded gracefully only when online; app works 100% offline too) -->
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <div class="modal-backdrop" id="globalModal" onclick="if(event.target===this)closeModal()">
+    <div class="modal-box" id="globalModalContent" role="dialog" aria-modal="true"></div>
+  </div>
 
   <script>
     /* =====================================================================
@@ -1054,14 +1131,96 @@
     let isRecording = false;
 
     // Cloud sync state
-    let cloudDb = null;
-    let cloudUnsub = null;
     let cloudConnected = false;
     let isApplyingCloud = false;
 
+    const __memStore = {};
+    let storageRestricted = false;
+
+    function safeStorageGet(key) {
+      try {
+        return window.localStorage.getItem(key);
+      } catch (e) {
+        storageRestricted = true;
+        try { return window.sessionStorage.getItem(key); } catch (e2) {}
+        return Object.prototype.hasOwnProperty.call(__memStore, key) ? __memStore[key] : null;
+      }
+    }
+
+    function safeStorageSet(key, val) {
+      __memStore[key] = val;
+      try {
+        window.localStorage.setItem(key, val);
+        return true;
+      } catch (e) {
+        if (e && (e.name === 'QuotaExceededError' || e.code === 22)) {
+          showToast('تنبيه: مساحة التخزين ممتلئة، احذف بعض التسجيلات الصوتية القديمة.');
+          return false;
+        }
+        storageRestricted = true;
+        try { window.sessionStorage.setItem(key, val); } catch (e2) {}
+        return false;
+      }
+    }
+
+    function safeStorageRemove(key) {
+      delete __memStore[key];
+      try { window.localStorage.removeItem(key); } catch (e) {}
+      try { window.sessionStorage.removeItem(key); } catch (e) {}
+    }
+
+    /* =====================================================================
+       DATA PROTECTION: SECRET CLASS KEY (رمز الحلقة)
+       Data lives at /hurras_alkanz/<classKey>/ and Firebase rules refuse
+       every path whose key is shorter than 32 characters, so only devices
+       that opened the teacher's class link can read or write.
+    ===================================================================== */
+    const CLASS_KEY_STORAGE = 'hurras_alkanz_class_key_v1';
+    const CLASS_KEY_RE = /^[A-Za-z0-9_-]{32,64}$/;
+
+    function getClassKey() {
+      const k = safeStorageGet(CLASS_KEY_STORAGE) || '';
+      return CLASS_KEY_RE.test(k) ? k : '';
+    }
+
+    function setClassKey(k) {
+      if (k) safeStorageSet(CLASS_KEY_STORAGE, k);
+      else safeStorageRemove(CLASS_KEY_STORAGE);
+    }
+
+    function newClassKey() {
+      const abc = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+      const bytes = new Uint8Array(40);
+      crypto.getRandomValues(bytes);
+      return Array.from(bytes, b => abc[b & 63]).join('');
+    }
+
+    // The class link carries the key as #k=... (or ?k=... when handed over to Chrome/Safari)
+    (function captureClassKeyFromUrl() {
+      try {
+        const m = location.hash.match(/[#&]k=([A-Za-z0-9_-]{32,64})/) || location.search.match(/[?&]k=([A-Za-z0-9_-]{32,64})/);
+        if (!m) return;
+        setClassKey(m[1]);
+        history.replaceState(null, '', location.pathname);
+      } catch (e) {}
+    })();
+
+    const FIREBASE_RULES = `{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "hurras_alkanz": {
+      "$classKey": {
+        ".read": "$classKey.length >= 32",
+        ".write": "$classKey.length >= 32"
+      }
+    }
+  }
+}`;
+
     function loadLocalState() {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
+        const raw = safeStorageGet(STORAGE_KEY);
         if (!raw) return getDefaultState();
         const parsed = JSON.parse(raw);
         const def = getDefaultState();
@@ -1080,7 +1239,7 @@
 
     function loadSession() {
       try {
-        const raw = sessionStorage.getItem(SESSION_KEY) || localStorage.getItem(SESSION_KEY);
+        const raw = safeStorageGet(SESSION_KEY);
         return raw ? JSON.parse(raw) : null;
       } catch (e) { return null; }
     }
@@ -1088,58 +1247,95 @@
     function saveSession(sess) {
       session = sess;
       if (sess) {
-        localStorage.setItem(SESSION_KEY, JSON.stringify(sess));
+        safeStorageSet(SESSION_KEY, JSON.stringify(sess));
       } else {
-        localStorage.removeItem(SESSION_KEY);
-        sessionStorage.removeItem(SESSION_KEY);
+        safeStorageRemove(SESSION_KEY);
       }
     }
 
+    const DEFAULT_RTDB_URL = 'https://hiras-alkinz-default-rtdb.firebaseio.com';
+    let lastCloudUpdatedAt = 0;
+    let rtdbPollTimer = null;
+
+    let cloudReady = false; // no upload until this device has read the cloud copy once
+
+    function rtdbBase() {
+      const custom = (state.settings.rtdbUrl || '').trim();
+      return (custom || DEFAULT_RTDB_URL).replace(/\/+$/, '');
+    }
+
+    function endpointForKey(key) {
+      return rtdbBase() + '/hurras_alkanz/' + (key ? key + '/' : '') + 'main_state.json';
+    }
+
+    function getRtdbEndpoint() {
+      return endpointForKey(getClassKey());
+    }
+
     function saveState(skipCloud = false) {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      } catch (e) {
-        showToast('تنبيه: مساحة التخزين ممتلئة، احذف بعض التسجيلات الصوتية القديمة.');
-      }
-      if (!skipCloud && cloudConnected && cloudDb && !isApplyingCloud) {
-        cloudDb.collection('hurras_alkanz').doc('main_state').set({
-          payload: JSON.stringify(state),
-          updatedAt: Date.now()
+      safeStorageSet(STORAGE_KEY, JSON.stringify(state));
+      if (!skipCloud && !isApplyingCloud && cloudReady) {
+        const nowTs = Date.now();
+        lastCloudUpdatedAt = nowTs;
+        fetch(getRtdbEndpoint(), {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            payload: JSON.stringify(state),
+            updatedAt: nowTs
+          })
+        }).then(r => {
+          if (r.ok && !cloudConnected) {
+            cloudConnected = true;
+            updateSyncPill();
+          }
         }).catch(() => {});
       }
     }
 
-    function initCloudSync() {
-      if (cloudUnsub) { try { cloudUnsub(); } catch (e) {} cloudUnsub = null; }
-      cloudConnected = false;
-      const cfgText = (state.settings.firebaseConfigJson || '').trim();
-      if (!cfgText || typeof firebase === 'undefined') return;
-      try {
-        const cfg = JSON.parse(cfgText);
-        if (!cfg.apiKey || !cfg.projectId) return;
-        const appName = 'hurrasCloud_' + cfg.projectId;
-        let fbApp;
-        try { fbApp = firebase.app(appName); }
-        catch (e) { fbApp = firebase.initializeApp(cfg, appName); }
-        cloudDb = fbApp.firestore();
-        cloudConnected = true;
-        cloudUnsub = cloudDb.collection('hurras_alkanz').doc('main_state').onSnapshot((doc) => {
-          if (doc.exists && doc.data().payload) {
-            try {
-              const incoming = JSON.parse(doc.data().payload);
-              isApplyingCloud = true;
-              state = { ...getDefaultState(), ...incoming };
-              localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-              isApplyingCloud = false;
-              render();
-            } catch (e) { isApplyingCloud = false; }
-          } else {
-            saveState(false);
-          }
-        });
-      } catch (e) {
-        cloudConnected = false;
+    function updateSyncPill() {
+      const pill = document.querySelector('.sync-pill');
+      if (!pill) return;
+      if (cloudConnected) {
+        pill.classList.add('cloud');
+        pill.innerHTML = '<span class="sync-dot"></span><span class="sync-label">متزامن سحابياً</span>';
       }
+    }
+
+    async function pullFromRtdb(initial = false) {
+      try {
+        const res = await fetch(getRtdbEndpoint() + '?t=' + Date.now(), { cache: 'no-store' });
+        if (!res.ok) return; // locked rules or no class key: stay local, never upload
+        const data = await res.json();
+        if (!cloudConnected) {
+          cloudConnected = true;
+          updateSyncPill();
+        }
+        if (data && data.payload && data.updatedAt && data.updatedAt > lastCloudUpdatedAt) {
+          const activeEl = document.activeElement;
+          const isTyping = activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || activeEl.tagName === 'SELECT');
+          if (!initial && isTyping) return;
+          const incoming = JSON.parse(data.payload);
+          lastCloudUpdatedAt = data.updatedAt;
+          isApplyingCloud = true;
+          state = { ...getDefaultState(), ...incoming };
+          safeStorageSet(STORAGE_KEY, JSON.stringify(state));
+          isApplyingCloud = false;
+          cloudReady = true;
+          render();
+        } else {
+          cloudReady = true;
+          if (initial && !data) saveState(false);
+        }
+      } catch (e) {
+        // Offline or blocked rules — stay on local storage seamlessly
+      }
+    }
+
+    function initCloudSync() {
+      if (rtdbPollTimer) { clearInterval(rtdbPollTimer); rtdbPollTimer = null; }
+      pullFromRtdb(true);
+      rtdbPollTimer = setInterval(() => pullFromRtdb(false), 5000);
     }
 
     /* =====================================================================
@@ -1286,13 +1482,282 @@
         .replace(/"/g, '&quot;');
     }
 
+
+    /* =====================================================================
+       OPEN EVERYWHERE: GOOGLE CHROME, SAFARI, IN-APP BROWSERS, HOME SCREEN
+    ===================================================================== */
+    const ICON_512 = 'data:image/png;base64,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';
+    const IS_WEB_LINK = /^https?:$/.test(location.protocol);
+
+    const ENV = (function () {
+      const ua = navigator.userAgent || '';
+      const isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      const isAndroid = /Android/i.test(ua);
+      const apps = [
+        [/WhatsApp/i, 'واتساب'],
+        [/Instagram/i, 'إنستغرام'],
+        [/FBAN|FBAV|FB_IAB|FBIOS|Messenger/i, 'فيسبوك'],
+        [/Snapchat/i, 'سناب شات'],
+        [/musical_ly|TikTok|BytedanceWebview|trill_/i, 'تيك توك'],
+        [/Telegram/i, 'تيليجرام'],
+        [/Twitter/i, 'إكس (تويتر)'],
+        [/LinkedInApp/i, 'لينكدإن'],
+        [/\bLine\//, 'لاين']
+      ];
+      let appName = '';
+      for (let i = 0; i < apps.length; i++) {
+        if (apps[i][0].test(ua)) { appName = apps[i][1]; break; }
+      }
+      let standalone = false;
+      try {
+        standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+      } catch (e) {}
+      const androidWebView = isAndroid && /; wv\)/.test(ua);
+      const iosWebView = isIOS && !/Safari\//.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS|GSA\//.test(ua);
+      const inApp = !standalone && (!!appName || androidWebView || iosWebView);
+      return { isIOS, isAndroid, appName, standalone, inApp };
+    })();
+
+    function appUrl() {
+      return location.href.split('#')[0];
+    }
+
+    // Link that also joins the device to the class (key in #hash, never sent to servers)
+    function joinUrl() {
+      const k = getClassKey();
+      return appUrl() + (k ? '#k=' + k : '');
+    }
+
+    // Link used to hand the page to Chrome/Safari from inside another app
+    function handoffUrl() {
+      const k = getClassKey();
+      if (!k) return appUrl();
+      try {
+        const u = new URL(appUrl());
+        u.searchParams.set('k', k);
+        return u.toString();
+      } catch (e) {
+        return appUrl();
+      }
+    }
+
+    // Link that hands the page over to Google Chrome (Android intent / iOS scheme)
+    function chromeUrl() {
+      const u = handoffUrl();
+      if (ENV.isAndroid) {
+        const scheme = location.protocol.replace(':', '');
+        return 'intent://' + u.replace(/^https?:\/\//, '') +
+          '#Intent;scheme=' + scheme + ';package=com.android.chrome;S.browser_fallback_url=' + encodeURIComponent(u) + ';end';
+      }
+      if (ENV.isIOS) return u.replace(/^https:\/\//, 'googlechromes://').replace(/^http:\/\//, 'googlechrome://');
+      return u;
+    }
+
+    function safariUrl() {
+      return 'x-safari-' + handoffUrl();
+    }
+
+    function whatsappShareUrl() {
+      return 'https://wa.me/?text=' + encodeURIComponent('رابط تطبيق ' + state.settings.appName + ':\n' + joinUrl());
+    }
+
+    function openButtonsHtml(small, withCopy) {
+      const sz = small ? ' btn-sm' : '';
+      let html = '';
+      if (IS_WEB_LINK && (ENV.isAndroid || ENV.isIOS)) {
+        html += `<a class="btn btn-primary${sz}" href="${esc(chromeUrl())}">🌐 افتح في Google Chrome</a>`;
+      }
+      if (IS_WEB_LINK && ENV.isIOS) {
+        html += `<a class="btn btn-outline${sz}" href="${esc(safariUrl())}">🧭 افتح في Safari</a>`;
+      }
+      if (withCopy) {
+        html += `<button type="button" class="btn-soft${sz}" onclick="copyText(joinUrl(), 'تم نسخ الرابط — الصقه في Google Chrome أو أي متصفح')">📋 نسخ الرابط</button>`;
+      }
+      return html;
+    }
+
+    let openBannerDismissed = false;
+    function renderOpenBanner() {
+      const el = document.getElementById('openBanner');
+      if (!el) return;
+      if (!ENV.inApp || openBannerDismissed) { el.innerHTML = ''; return; }
+      el.innerHTML = `
+        <div class="open-banner" role="note">
+          <span class="ob-text">🌐 فتحتَ التطبيق داخل ${esc(ENV.appName || 'تطبيق آخر')}. لتعمل كل الميزات (التسجيل الصوتي، الحفظ الدائم، الطباعة) افتحه في المتصفح.</span>
+          <span class="ob-actions">
+            ${openButtonsHtml(true, true)}
+            <button type="button" class="ob-close" onclick="openBannerDismissed=true;renderOpenBanner();" aria-label="إغلاق التنبيه">✕</button>
+          </span>
+        </div>
+      `;
+    }
+
+    function copyText(text, okMsg) {
+      const fallback = () => {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          ta.setSelectionRange(0, text.length);
+          const ok = document.execCommand('copy');
+          document.body.removeChild(ta);
+          if (ok) return showToast(okMsg);
+        } catch (e) {}
+        // Last resort: show the text so the user can copy it manually (no prompt() — blocked in many apps)
+        openModal(`
+          <div class="modal-head">
+            <h3 class="sec-title" style="margin:0;">انسخ النص</h3>
+            <button class="btn-soft btn-sm" onclick="closeModal()" aria-label="إغلاق">✕</button>
+          </div>
+          <p style="margin-top:0; color:var(--text-muted);">اضغط مطوّلاً على النص ثم اختر «نسخ».</p>
+          <textarea id="copyArea" rows="5" readonly dir="auto">${esc(text)}</textarea>
+        `);
+        const area = document.getElementById('copyArea');
+        if (area) { area.focus(); area.select(); }
+      };
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(() => showToast(okMsg)).catch(fallback);
+      } else {
+        fallback();
+      }
+    }
+
+    async function shareAppLink() {
+      const data = { title: state.settings.appName, text: 'رابط تطبيق ' + state.settings.appName, url: joinUrl() };
+      if (navigator.share) {
+        try { await navigator.share(data); return; }
+        catch (e) { if (e && e.name === 'AbortError') return; }
+      }
+      copyText(joinUrl(), 'تم نسخ رابط التطبيق، أرسله لمن تريد');
+    }
+
+    let deferredInstall = null;
+    window.addEventListener('beforeinstallprompt', e => {
+      e.preventDefault();
+      deferredInstall = e;
+    });
+    window.addEventListener('appinstalled', () => {
+      deferredInstall = null;
+      showToast('تم تثبيت التطبيق على جهازك');
+    });
+
+    async function installApp() {
+      if (!deferredInstall) return;
+      const ev = deferredInstall;
+      deferredInstall = null;
+      ev.prompt();
+      try { await ev.userChoice; } catch (e) {}
+      closeModal();
+    }
+
+    // Web app manifest built at runtime so "Add to Home Screen / Install" works from any web link
+    (function setupManifest() {
+      if (!IS_WEB_LINK) return;
+      try {
+        const base = location.href.split('#')[0].split('?')[0];
+        const scope = base.replace(/[^\/]*$/, '');
+        const icon192 = (document.querySelector('link[rel="icon"][sizes="192x192"]') || {}).href || ICON_512;
+        const manifest = {
+          name: 'حرّاس الكنز — رحلة الحافظ',
+          short_name: 'حرّاس الكنز',
+          lang: 'ar',
+          dir: 'rtl',
+          start_url: base,
+          scope: scope,
+          display: 'standalone',
+          orientation: 'any',
+          theme_color: '#1b5e43',
+          background_color: '#faf7f0',
+          icons: [
+            { src: icon192, sizes: '192x192', type: 'image/png', purpose: 'any' },
+            { src: ICON_512, sizes: '512x512', type: 'image/png', purpose: 'any' },
+            { src: ICON_512, sizes: '512x512', type: 'image/png', purpose: 'maskable' }
+          ]
+        };
+        const link = document.createElement('link');
+        link.rel = 'manifest';
+        link.href = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' }));
+        document.head.appendChild(link);
+      } catch (e) {}
+    })();
+
+    function openShareModal() {
+      openModal(`
+        <div class="modal-head">
+          <h3 class="sec-title" style="margin:0;">🌐 فتح التطبيق ومشاركته</h3>
+          <button class="btn-soft btn-sm" onclick="closeModal()" aria-label="إغلاق">✕</button>
+        </div>
+        ${IS_WEB_LINK ? '' : `
+          <div class="note-warn">
+            أنت تفتح ملف التطبيق من جهازك مباشرة، لذلك ليس له رابط يفتحه الآخرون.
+            ارفع الملف (index.html) على استضافة ويب مثل Firebase Hosting أو GitHub Pages لتحصل على رابط يفتح في Google Chrome وكل التطبيقات والأجهزة.
+          </div>
+        `}
+        ${ENV.inApp ? `
+          <div class="note-warn">أنت داخل ${esc(ENV.appName || 'تطبيق آخر')}؛ التسجيل الصوتي والطباعة والتنزيل تعمل في المتصفح فقط.</div>
+        ` : ''}
+        <label class="field-label" for="appLinkInp">${getClassKey() ? 'رابط الحلقة (يربط الجهاز ببيانات الحلقة — لا ترسله لغير طلابك)' : 'رابط التطبيق'}</label>
+        <div class="link-box">
+          <input id="appLinkInp" readonly value="${esc(joinUrl())}" onfocus="this.select()" />
+          <button type="button" class="btn-primary btn-sm" onclick="copyText(joinUrl(), 'تم نسخ الرابط')">📋 نسخ</button>
+        </div>
+        <div class="open-grid">
+          ${openButtonsHtml(false, false)}
+          ${IS_WEB_LINK ? `
+            <button type="button" class="btn-gold" onclick="shareAppLink()">📤 مشاركة الرابط</button>
+            <a class="btn btn-outline" href="${esc(whatsappShareUrl())}" target="_blank" rel="noopener">💬 إرسال عبر واتساب</a>
+          ` : ''}
+        </div>
+
+        <h4 class="mini-title">📲 أضفه كتطبيق على الشاشة الرئيسية</h4>
+        ${deferredInstall ? `<button type="button" class="btn-primary" style="width:100%; margin-bottom:10px;" onclick="installApp()">⬇️ تثبيت التطبيق الآن</button>` : ''}
+        <ul class="help-steps">
+          <li><strong>آيباد وآيفون:</strong> افتح الرابط في Safari ← زر المشاركة ⬆️ ← «إضافة إلى الشاشة الرئيسية».</li>
+          <li><strong>أندرويد:</strong> افتح الرابط في Google Chrome ← القائمة ⋮ ← «إضافة إلى الشاشة الرئيسية» أو «تثبيت التطبيق».</li>
+          <li><strong>الكمبيوتر:</strong> في Google Chrome أو Edge اضغط أيقونة التثبيت في شريط العنوان، أو احفظ الرابط في المفضلة.</li>
+          <li><strong>داخل واتساب أو إنستغرام:</strong> اضغط القائمة (⋯) ثم «فتح في المتصفح».</li>
+        </ul>
+      `);
+    }
+
+    /* In-page confirmation dialog (confirm() is blocked inside many apps) */
+    let pendingConfirm = null;
+    function askConfirm(title, message, yesLabel, onYes) {
+      pendingConfirm = onYes;
+      openModal(`
+        <div class="modal-head">
+          <h3 class="sec-title" style="margin:0;">${esc(title)}</h3>
+          <button class="btn-soft btn-sm" onclick="closeModal()" aria-label="إغلاق">✕</button>
+        </div>
+        <p style="font-size:16px; margin:0 0 18px; line-height:1.8;">${esc(message)}</p>
+        <div style="display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap;">
+          <button type="button" class="btn-soft" onclick="closeModal()">إلغاء</button>
+          <button type="button" class="btn-danger" onclick="runConfirm()">${esc(yesLabel)}</button>
+        </div>
+      `);
+    }
+
+    function runConfirm() {
+      const fn = pendingConfirm;
+      closeModal();
+      if (typeof fn === 'function') fn();
+    }
+
     /* =====================================================================
        AUTH ACTIONS (NO DEMO CREDENTIALS SHOWN ON LOGIN SCREEN)
     ===================================================================== */
-    function handleLoginSubmit(e) {
+    async function handleLoginSubmit(e) {
       e.preventDefault();
       const code = normalizeDigits(document.getElementById('loginCode').value);
       const pin = normalizeDigits(document.getElementById('loginPin').value);
+      if (!cloudReady && navigator.onLine !== false) {
+        showToast('جارٍ تحميل بيانات الحلقة...');
+        await pullFromRtdb(true);
+      }
       const errEl = document.getElementById('loginError');
 
       if (code === String(state.settings.teacherCode) && pin === String(state.settings.teacherPin)) {
@@ -1330,6 +1795,7 @@
 
     function logout() {
       stopTimer();
+      closeModal();
       saveSession(null);
       sidebarOpen = false;
       render();
@@ -1349,16 +1815,20 @@
               <div id="loginError" class="login-error"></div>
               <div>
                 <label class="field-label" for="loginCode">رقم الحساب</label>
-                <input id="loginCode" class="numeric-input" type="tel" inputmode="numeric" autocomplete="off" placeholder="أدخل رقمك" required />
+                <input id="loginCode" class="numeric-input" type="tel" inputmode="numeric" enterkeyhint="next" autocomplete="off" placeholder="أدخل رقمك" required />
               </div>
               <div>
                 <label class="field-label" for="loginPin">كلمة السر</label>
-                <input id="loginPin" class="numeric-input" type="password" inputmode="numeric" autocomplete="off" placeholder="••••" required />
+                <input id="loginPin" class="numeric-input" type="password" inputmode="numeric" enterkeyhint="done" autocomplete="off" placeholder="••••" required />
               </div>
               <button type="submit" class="btn-primary" style="width:100%; font-size:17px; min-height:50px;">
                 دخول إلى الحساب
               </button>
             </form>
+            <button type="button" class="btn-soft" style="width:100%; margin-top:12px;" onclick="openShareModal()">
+              🌐 فتح في Google Chrome ومشاركة الرابط
+            </button>
+            ${getClassKey() ? '' : `<p class="join-hint">إن كنت طالباً فافتح «رابط الحلقة» الذي أرسله لك المعلم ليرتبط جهازك ببيانات الحلقة.</p>`}
           </div>
         </div>
       `;
@@ -1419,6 +1889,12 @@
       const pendingSubs = state.submissions.filter(s => s.status === 'pending').length;
 
       return `
+        ${getClassKey() ? '' : `
+          <div class="note-warn" style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin:0;">
+            <span>⚠️ بيانات الحلقة غير محمية بعد: يستطيع من يعرف رابط قاعدة البيانات قراءتها أو حذفها.</span>
+            <button class="btn-gold btn-sm" onclick="setTab('settings')">🔒 تفعيل الحماية</button>
+          </div>
+        `}
         <div class="gold-card" style="background: linear-gradient(135deg, #1b5e43, #134430); color:#fff; border-color:#c89b3c;">
           <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px;">
             <div>
@@ -2301,16 +2777,23 @@
         return;
       }
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        return showToast('المتصفح لا يدعم التسجيل المباشر هنا، استخدم زر «رفع ملف صوتي»');
+        return showToast(ENV.inApp
+          ? 'التسجيل لا يعمل داخل هذا التطبيق: افتح الرابط في Google Chrome أو Safari، أو استخدم «رفع ملف صوتي»'
+          : 'المتصفح لا يدعم التسجيل المباشر هنا، استخدم زر «رفع ملف صوتي»');
       }
       try {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
         audioChunks = [];
-        mediaRecorder = new MediaRecorder(stream);
+        const preferredTypes = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/ogg'];
+        let chosenMime = '';
+        if (typeof MediaRecorder !== 'undefined' && typeof MediaRecorder.isTypeSupported === 'function') {
+          chosenMime = preferredTypes.find(t => MediaRecorder.isTypeSupported(t)) || '';
+        }
+        mediaRecorder = chosenMime ? new MediaRecorder(stream, { mimeType: chosenMime }) : new MediaRecorder(stream);
         mediaRecorder.ondataavailable = e => { if (e.data.size > 0) audioChunks.push(e.data); };
         mediaRecorder.onstop = () => {
           stream.getTracks().forEach(t => t.stop());
-          const blob = new Blob(audioChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
+          const blob = new Blob(audioChunks, { type: mediaRecorder.mimeType || chosenMime || 'audio/webm' });
           const reader = new FileReader();
           reader.onloadend = () => {
             recordedAudioDataUrl = reader.result;
@@ -2323,7 +2806,9 @@
         isRecording = true;
         render();
       } catch (e) {
-        showToast('تعذّر الوصول للميكروفون، تأكد من السماح أو استخدم رفع ملف صوتي.');
+        showToast(ENV.inApp
+          ? 'الميكروفون لا يعمل داخل هذا التطبيق: افتح الرابط في Google Chrome أو Safari، أو استخدم رفع ملف صوتي.'
+          : 'تعذّر الوصول للميكروفون، اسمح للمتصفح باستخدامه أو استخدم رفع ملف صوتي.');
       }
     }
 
@@ -2519,23 +3004,21 @@
     function copyStudentCreds(stuId) {
       const s = state.students.find(x => x.id === stuId);
       if (!s) return;
-      const msg = `تطبيق ${state.settings.appName}\nاسم الطالب: ${s.name}\nرقم الحساب: ${s.code}\nكلمة السر: ${s.pin}`;
-      if (navigator.clipboard) {
-        navigator.clipboard.writeText(msg).then(() => showToast(`تم نسخ بيانات دخول ${s.name}`));
-      } else {
-        prompt('انسخ بيانات الدخول:', msg);
-      }
+      const link = IS_WEB_LINK ? `\nرابط الدخول: ${joinUrl()}` : '';
+      const msg = `تطبيق ${state.settings.appName}\nاسم الطالب: ${s.name}\nرقم الحساب: ${s.code}\nكلمة السر: ${s.pin}${link}`;
+      copyText(msg, `تم نسخ بيانات دخول ${s.name}`);
     }
 
     function deleteStudent(stuId) {
       const s = state.students.find(x => x.id === stuId);
       if (!s) return;
-      if (!confirm(`هل أنت متأكد من حذف الطالب «${s.name}» وجميع بياناته؟`)) return;
-      state.students = state.students.filter(x => x.id !== stuId);
-      if (selectedStudentId === stuId) selectedStudentId = state.students[0] ? state.students[0].id : null;
-      saveState();
-      render();
-      showToast(`تم حذف الطالب ${s.name}`);
+      askConfirm('حذف طالب', `هل أنت متأكد من حذف الطالب «${s.name}» وجميع بياناته؟ لا يمكن التراجع عن الحذف.`, 'نعم، احذف الطالب', () => {
+        state.students = state.students.filter(x => x.id !== stuId);
+        if (selectedStudentId === stuId) selectedStudentId = state.students[0] ? state.students[0].id : null;
+        saveState();
+        render();
+        showToast(`تم حذف الطالب ${s.name}`);
+      });
     }
 
     /* =====================================================================
@@ -2585,13 +3068,23 @@
           </div>
 
           <div class="gold-card">
-            <h3 class="sec-title"><span class="sec-accent"></span>المزامنة السحابية بين الآيبادات (Firebase)</h3>
+            <h3 class="sec-title"><span class="sec-accent"></span>المزامنة وحماية البيانات</h3>
             <p style="font-size:13.5px; color:var(--text-muted); margin-top:0;">
-              يعمل التطبيق فوراً على جهازك دون إعداد. ولربط جهازك مع آيبادات الطلاب لحظياً عبر الإنترنت، أنشئ مشروعاً مجانياً في Firebase Firestore والصق كائن الإعدادات (JSON) هنا:
+              يحفظ التطبيق البيانات على كل جهاز، ويزامنها تلقائياً عبر Firebase بين جهازك وأجهزة الطلاب المرتبطة برابط الحلقة.
             </p>
-            <textarea id="setFirebaseJson" rows="5" dir="ltr" placeholder='{"apiKey":"...","authDomain":"...","projectId":"..."}'>${esc(cfg.firebaseConfigJson || '')}</textarea>
-            <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap;">
-              <button class="btn-primary btn-sm" onclick="saveFirebaseConfig()">🔗 حفظ وتفعيل المزامنة</button>
+            ${getClassKey() ? `
+              <div class="ok-note">🔒 البيانات محمية برمز الحلقة. تأكد أنك لصقت قواعد الحماية في Firebase.</div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+                <button class="btn-primary btn-sm" onclick="openProtectionModal()">📋 قواعد الحماية ورابط الحلقة</button>
+                <button class="btn-danger btn-sm" onclick="startProtection()">🔁 تغيير رمز الحلقة</button>
+              </div>
+            ` : `
+              <div class="note-warn">⚠️ البيانات غير محمية بعد. التفعيل ينقلها إلى موضع سري ويحذف الموضع القديم المفتوح.</div>
+              <button class="btn-gold" style="width:100%; margin-bottom:10px;" onclick="startProtection()">🔒 تفعيل حماية البيانات</button>
+            `}
+            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+              <button class="btn-outline btn-sm" onclick="initCloudSync(); showToast('جارٍ جلب آخر البيانات من السحابة...')">🔄 مزامنة الآن</button>
+              <button class="btn-soft btn-sm" onclick="openShareModal()">🌐 رابط التطبيق</button>
               <span class="badge ${cloudConnected ? 'badge-online' : 'badge-muted'}">
                 ${cloudConnected ? '● متصل بالسحابة' : 'تخزين محلي على هذا الجهاز'}
               </span>
@@ -2629,6 +3122,115 @@
       `;
     }
 
+    function firebaseRulesConsoleUrl() {
+      try {
+        const host = new URL(rtdbBase()).hostname; // e.g. hiras-alkinz-default-rtdb.firebaseio.com
+        const db = host.split('.')[0];
+        const project = db.replace(/-default-rtdb$/, '');
+        return `https://console.firebase.google.com/project/${encodeURIComponent(project)}/database/${encodeURIComponent(db)}/rules`;
+      } catch (e) {
+        return 'https://console.firebase.google.com/';
+      }
+    }
+
+    function startProtection() {
+      const rotating = !!getClassKey();
+      askConfirm(
+        rotating ? 'تغيير رمز الحلقة' : 'تفعيل حماية البيانات',
+        rotating
+          ? 'سيُنشأ رمز جديد وتُنقل البيانات إليه ويُحذف الموضع السابق، ثم تحتاج أجهزة الطلاب وأجهزتك الأخرى إلى فتح رابط الحلقة الجديد مرة واحدة. هل تريد المتابعة؟'
+          : 'ستُنقل بيانات الحلقة إلى موضع سري لا يصل إليه إلا من يفتح رابط الحلقة، ويُحذف الموضع القديم المفتوح، ثم تلصق قواعد الحماية في Firebase. هل تريد المتابعة؟',
+        rotating ? 'نعم، غيّر الرمز' : 'نعم، فعّل الحماية',
+        activateProtection
+      );
+    }
+
+    async function activateProtection() {
+      const oldEndpoint = getRtdbEndpoint();
+      const newKey = newClassKey();
+      const newEndpoint = endpointForKey(newKey);
+      const nowTs = Date.now();
+      showToast('جارٍ نقل البيانات إلى الموضع المحمي...');
+      try {
+        const put = await fetch(newEndpoint, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ payload: JSON.stringify(state), updatedAt: nowTs })
+        });
+        if (!put.ok) throw new Error('put ' + put.status);
+        const check = await fetch(newEndpoint + '?t=' + Date.now(), { cache: 'no-store' });
+        const got = check.ok ? await check.json() : null;
+        if (!got || got.updatedAt !== nowTs) throw new Error('verify');
+      } catch (e) {
+        openModal(`
+          <div class="modal-head">
+            <h3 class="sec-title" style="margin:0;">تعذّر تفعيل الحماية</h3>
+            <button class="btn-soft btn-sm" onclick="closeModal()" aria-label="إغلاق">✕</button>
+          </div>
+          <p style="line-height:1.8; margin-top:0;">لم تُنقل البيانات، ولم يتغيّر شيء. تأكد من اتصال الإنترنت ثم أعد المحاولة.</p>
+          <p style="line-height:1.8;">إن كانت قاعدة البيانات مقفلة أصلاً فالصق قواعد الحماية في Firebase أولاً ثم أعد المحاولة:</p>
+          <textarea class="rules-box" rows="12" readonly>${esc(FIREBASE_RULES)}</textarea>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
+            <button class="btn-primary btn-sm" onclick="copyText(FIREBASE_RULES, 'تم نسخ قواعد الحماية')">📋 نسخ القواعد</button>
+            <a class="btn btn-outline btn-sm" href="${esc(firebaseRulesConsoleUrl())}" target="_blank" rel="noopener">فتح Firebase</a>
+            <button class="btn-gold btn-sm" onclick="closeModal(); startProtection();">إعادة المحاولة</button>
+          </div>
+        `);
+        return;
+      }
+      setClassKey(newKey);
+      lastCloudUpdatedAt = nowTs;
+      cloudReady = true;
+      cloudConnected = true;
+      let oldDeleted = false;
+      try {
+        const del = await fetch(oldEndpoint, { method: 'DELETE' });
+        oldDeleted = del.ok;
+      } catch (e) {}
+      render();
+      openProtectionModal(true, oldDeleted);
+    }
+
+    function openProtectionModal(justActivated = false, oldDeleted = true) {
+      openModal(`
+        <div class="modal-head">
+          <h3 class="sec-title" style="margin:0;">🔒 حماية بيانات الحلقة</h3>
+          <button class="btn-soft btn-sm" onclick="closeModal()" aria-label="إغلاق">✕</button>
+        </div>
+        ${justActivated ? `
+          <div class="ok-note">
+            تم نقل البيانات إلى موضع سري${oldDeleted ? ' وحُذف الموضع القديم المفتوح.' : '.'}
+          </div>
+          ${oldDeleted ? '' : `<div class="note-warn">لم يُحذف الموضع القديم؛ احذف العنصر main_state من صفحة Data في Firebase.</div>`}
+        ` : ''}
+
+        <h4 class="mini-title" style="margin-top:4px;">الخطوة 1: الصق قواعد الحماية في Firebase</h4>
+        <ol class="help-steps">
+          <li>افتح Firebase بالزر أدناه وادخل بحساب Google الذي أنشأت به المشروع.</li>
+          <li>في Realtime Database افتح تبويب <strong>Rules</strong>.</li>
+          <li>امسح كل ما في المربع، والصق القواعد، ثم اضغط <strong>Publish</strong>.</li>
+        </ol>
+        <textarea class="rules-box" rows="12" readonly>${esc(FIREBASE_RULES)}</textarea>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
+          <button class="btn-primary btn-sm" onclick="copyText(FIREBASE_RULES, 'تم نسخ قواعد الحماية')">📋 نسخ القواعد</button>
+          <a class="btn btn-outline btn-sm" href="${esc(firebaseRulesConsoleUrl())}" target="_blank" rel="noopener">فتح Firebase ←</a>
+        </div>
+        <p style="font-size:13px; color:var(--text-muted); margin:8px 0 0;">إلى أن تضغط Publish تبقى قاعدة البيانات مفتوحة.</p>
+
+        <h4 class="mini-title">الخطوة 2: أرسل «رابط الحلقة» لأجهزة الطلاب</h4>
+        <p style="margin:0 0 8px; line-height:1.8; font-size:14.5px;">
+          يفتحه كل جهاز مرة واحدة فيرتبط بالحلقة، ومن دونه لا تصل البيانات إلى الجهاز.
+          احفظه عندك في مكان آمن، ولا ترسله لغير طلابك وأهلهم.
+        </p>
+        <div class="link-box">
+          <input readonly value="${esc(joinUrl())}" onfocus="this.select()" />
+          <button type="button" class="btn-primary btn-sm" onclick="copyText(joinUrl(), 'تم نسخ رابط الحلقة')">📋 نسخ</button>
+        </div>
+        ${IS_WEB_LINK ? `<a class="btn btn-outline" style="width:100%; margin-top:8px;" href="${esc(whatsappShareUrl())}" target="_blank" rel="noopener">💬 إرسال رابط الحلقة عبر واتساب</a>` : ''}
+        <p style="font-size:13px; color:var(--text-muted); margin:10px 0 0;">وزر «📋 نسخ الدخول» في إدارة الطلاب ينسخ رابط الحلقة مع رقم الطالب وكلمة سره.</p>
+      `);
+    }
+
     function saveGeneralSettings(e) {
       e.preventDefault();
       state.settings.appName = document.getElementById('setAppName').value.trim() || 'حرّاس الكنز';
@@ -2644,26 +3246,24 @@
       showToast('تم حفظ جميع الإعدادات بنجاح');
     }
 
-    function saveFirebaseConfig() {
-      const txt = (document.getElementById('setFirebaseJson').value || '').trim();
-      if (txt) {
-        try { JSON.parse(txt); }
-        catch (e) { return showToast('صيغة JSON غير صحيحة، تأكد من الأقواس وعلامات التنصيص.'); }
-      }
-      state.settings.firebaseConfigJson = txt;
-      saveState(true);
-      initCloudSync();
-      render();
-      showToast(txt ? 'تم حفظ إعدادات المزامنة السحابية' : 'تم العودة للتخزين المحلي');
-    }
-
     function exportBackup() {
-      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `hurras-alkanz-backup-${new Date().toISOString().slice(0,10)}.json`;
-      a.click();
-      showToast('تم تنزيل النسخة الاحتياطية');
+      const json = JSON.stringify(state, null, 2);
+      try {
+        const blob = new Blob([json], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `hurras-alkanz-backup-${new Date().toISOString().slice(0,10)}.json`;
+        a.rel = 'noopener';
+        a.style.display = 'none';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        showToast(ENV.inApp ? 'إن لم يبدأ التنزيل فافتح التطبيق في Google Chrome أو Safari' : 'تم تنزيل النسخة الاحتياطية');
+      } catch (e) {
+        copyText(json, 'تم نسخ النسخة الاحتياطية كنص');
+      }
     }
 
     function importBackup(e) {
@@ -2686,11 +3286,36 @@
     }
 
     function addGamePrompt() {
-      const title = prompt('اسم اللعبة:');
-      if (!title) return;
-      const desc = prompt('وصف وطريقة اللعبة:') || '';
-      state.games.push({ id: 'g_' + Date.now(), title: title.trim(), desc: desc.trim() });
+      openModal(`
+        <div class="modal-head">
+          <h3 class="sec-title" style="margin:0;">إضافة بطاقة لعبة</h3>
+          <button class="btn-soft btn-sm" onclick="closeModal()" aria-label="إغلاق">✕</button>
+        </div>
+        <form onsubmit="saveGameForm(event)" style="display:flex; flex-direction:column; gap:12px;">
+          <div>
+            <label class="field-label" for="gameTitle">اسم اللعبة</label>
+            <input id="gameTitle" required placeholder="مثال: أكمل البيت" />
+          </div>
+          <div>
+            <label class="field-label" for="gameDesc">وصف وطريقة اللعبة</label>
+            <textarea id="gameDesc" rows="3" placeholder="اكتب طريقة اللعب باختصار..."></textarea>
+          </div>
+          <div style="display:flex; gap:8px; justify-content:flex-end;">
+            <button type="button" class="btn-soft" onclick="closeModal()">إلغاء</button>
+            <button type="submit" class="btn-primary">حفظ البطاقة</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function saveGameForm(e) {
+      e.preventDefault();
+      const title = (document.getElementById('gameTitle').value || '').trim();
+      const desc = (document.getElementById('gameDesc').value || '').trim();
+      if (!title) return showToast('اكتب اسم اللعبة');
+      state.games.push({ id: 'g_' + Date.now(), title, desc });
       saveState();
+      closeModal();
       render();
       showToast('تمت إضافة بطاقة اللعبة');
     }
@@ -2706,13 +3331,16 @@
     ===================================================================== */
     function openModal(html) {
       const m = document.getElementById('globalModal');
-      document.getElementById('globalModalContent').innerHTML = html;
+      const box = document.getElementById('globalModalContent');
+      box.innerHTML = html;
+      box.scrollTop = 0;
       m.classList.add('open');
     }
 
     function closeModal() {
       const m = document.getElementById('globalModal');
       if (m) m.classList.remove('open');
+      pendingConfirm = null;
     }
 
     function openStudentModal(stuId = null) {
@@ -2917,6 +3545,12 @@
       `);
     }
 
+    function printCertificate() {
+      if (ENV.inApp) showToast('الطباعة تعمل في المتصفح: افتح الرابط في Google Chrome أو Safari');
+      try { window.print(); }
+      catch (e) { showToast('تعذّرت الطباعة هنا، افتح التطبيق في Google Chrome أو Safari'); }
+    }
+
     function openCertificate(stuId, textId) {
       const stu = state.students.find(s => s.id === stuId);
       const tx = getTextById(textId);
@@ -2943,7 +3577,7 @@
           </div>
         </div>
         <div class="no-print" style="display:flex; justify-content:center; gap:10px; margin-top:16px;">
-          <button class="btn-primary" onclick="window.print()">🖨️ طباعة / حفظ PDF</button>
+          <button class="btn-primary" onclick="printCertificate()">🖨️ طباعة / حفظ PDF</button>
           <button class="btn-soft" onclick="closeModal()">إغلاق</button>
         </div>
       `);
@@ -3015,6 +3649,9 @@
               `).join('')}
             </nav>
             <div style="padding-top:12px; border-top:1px solid rgba(255,255,255,0.16);">
+              <button class="nav-item" onclick="sidebarOpen=false;render();openShareModal();">
+                <span>🌐</span><span>فتح في Google ومشاركة الرابط</span>
+              </button>
               <button class="nav-item" style="color:#ffdcdc;" onclick="logout()">
                 <span>🚪</span><span>تسجيل الخروج</span>
               </button>
@@ -3030,8 +3667,9 @@
               <div class="topbar-actions">
                 <span class="sync-pill ${cloudConnected ? 'cloud' : ''}">
                   <span class="sync-dot"></span>
-                  ${cloudConnected ? 'متزامن سحابياً' : 'محفوظ بالجهاز'}
+                  <span class="sync-label">${cloudConnected ? 'متزامن سحابياً' : (storageRestricted ? 'وضع المعاينة المؤقت' : 'محفوظ بالجهاز')}</span>
                 </span>
+                <button class="notif-btn" onclick="openShareModal()" title="فتح في Google Chrome ومشاركة الرابط" aria-label="فتح في Google Chrome ومشاركة الرابط">🌐</button>
                 ${session.role === 'teacher' ? `
                   <button class="notif-btn" onclick="openNotificationsModal()" title="سجل دخول الطلاب">
                     🔔
@@ -3046,14 +3684,11 @@
             </main>
           </div>
         </div>
-
-        <div class="modal-backdrop" id="globalModal" onclick="if(event.target===this)closeModal()">
-          <div class="modal-box" id="globalModalContent"></div>
-        </div>
       `;
     }
 
     // Boot
+    renderOpenBanner();
     initCloudSync();
     render();
   </script>
