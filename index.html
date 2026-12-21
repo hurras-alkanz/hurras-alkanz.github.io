@@ -821,6 +821,26 @@
     .track-item button { min-height: 34px; padding: 4px 9px; }
     .stu-check { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid #e7decb; border-radius: 10px; background: #fffdf8; cursor: pointer; }
     .stu-check input { width: 20px; height: 20px; flex: none; }
+    /* Home screen: a few big square tiles */
+    .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    @media (min-width: 700px) { .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (min-width: 1000px) { .tiles.t4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+    .tile {
+      aspect-ratio: 1 / 1; border-radius: 24px; border: none; color: #fff; position: relative;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+      font-size: 19px; font-weight: 800; text-align: center; padding: 12px; min-height: 0;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12), inset 0 -6px 0 rgba(0, 0, 0, 0.12);
+    }
+    .tile:hover { filter: brightness(1.05); }
+    .tile .ti { font-size: 54px; line-height: 1; }
+    .tiles.kid .tile { font-size: 24px; }
+    .tiles.kid .tile .ti { font-size: 70px; }
+    .tile .tb { position: absolute; top: 10px; left: 10px; background: #fff; color: var(--danger); border-radius: 99px; min-width: 28px; height: 28px; font-size: 15px; display: flex; align-items: center; justify-content: center; padding: 0 8px; }
+    .home-hello { text-align: center; padding: 6px 4px 2px; }
+    .home-hello .hh-name { font-size: 26px; font-weight: 800; color: var(--emerald-dark); }
+    .home-btn { background: var(--emerald); color: #fff; width: 48px; height: 48px; padding: 0; font-size: 24px; border-radius: 14px; flex-shrink: 0; }
+    .big-btn { min-height: 64px; font-size: 20px; width: 100%; border-radius: 16px; }
+    body[data-role="student"] .teacher-only { display: none !important; }
     .you-tag { display: inline-block; background: #fff; color: var(--emerald); font-size: 13px; font-weight: 800; padding: 2px 10px; border-radius: 99px; margin-top: 6px; }
     .join-hint { margin: 12px 0 0; font-size: 13px; color: var(--text-muted); line-height: 1.7; }
     .rules-box { direction: ltr; text-align: left; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; line-height: 1.5; background: #fbf8f0; }
@@ -1135,15 +1155,15 @@
           createEmptyStudent('103', 'ناصر', '3333', 'senior', 'munirah', 'lamiyah', 2),
           createEmptyStudent('104', 'حمد', '4444', 'junior', 'munirah', 'lamiyah', 2),
           createEmptyStudent('105', 'حسناء', '5555', 'junior', 'munirah', 'lamiyah', 2),
-          createEmptyStudent('106', 'نوف', '6666', 'junior', 'munirah', 'lamiyah', 2),
-          createEmptyStudent('107', 'ريم', '7777', 'junior', 'munirah', 'lamiyah', 1)
+          createEmptyStudent('106', 'نوف', '6666', 'junior', 'munirah', 'lamiyah', 2)
         ],
         submissions: [],       // [{ id, studentId, studentName, textId, verseRange, note, audioId, createdAt, status, feedback }]
         loginLogs: [],         // [{ id, code, name, role, time, read }]
         lessons: [],           // audio lessons: [{ id, textId, from, to, studentIds, audioId, audioName, createdAt }]
         rules: OFFICIAL_RULES.slice(),
         ranks: JSON.parse(JSON.stringify(DEFAULT_RANKS)),
-        tracks: JSON.parse(JSON.stringify(DEFAULT_TRACKS))
+        tracks: JSON.parse(JSON.stringify(DEFAULT_TRACKS)),
+        flags: { reemHidden: true }
       };
     }
 
@@ -1159,6 +1179,13 @@
       if (!out.texts.length) out.texts = def.texts;
       if (!Array.isArray(out.ranks) || out.ranks.length !== DEFAULT_RANKS.length) out.ranks = def.ranks;
       if (!out.tracks || !Array.isArray(out.tracks.junior) || !Array.isArray(out.tracks.senior)) out.tracks = def.tracks;
+      // One-time request (Dec 2026): take ريم off the list for now — kept, hidden, and restorable from the students page
+      const flags = s.flags && typeof s.flags === 'object' ? { ...s.flags } : {};
+      if (!flags.reemHidden) {
+        out.students.forEach(st => { if (String(st.name || '').trim() === 'ريم') st.archived = true; });
+        flags.reemHidden = true;
+      }
+      out.flags = flags;
       // An audio saved on a text by the previous version becomes an audio lesson
       out.texts.forEach(t => {
         if (!t.audioId) return;
@@ -1177,7 +1204,7 @@
 
     let state = loadLocalState();
     let session = loadSession(); // { role: 'teacher'|'student', studentId?: string }
-    let activeTab = 'dashboard';
+    let activeTab = 'home';
     let selectedStudentId = null;
     let sidebarOpen = false;
     let lessonFontSize = 22;
@@ -1381,10 +1408,10 @@
       render();
     }
 
-    function mediaPlayerHtml(id, label) {
-      if (mediaCache[id]) return `<audio controls preload="metadata" src="${esc(mediaCache[id])}" style="width:100%; height:42px;"></audio>`;
+    function mediaPlayerHtml(id, label, big) {
+      if (mediaCache[id]) return `<audio controls preload="metadata" src="${esc(mediaCache[id])}" style="width:100%; height:${big ? 54 : 42}px;"></audio>`;
       if (mediaCache[id] === '') return `<span class="badge badge-muted">الملف الصوتي غير متاح</span>`;
-      return `<button type="button" class="btn-outline btn-sm" onclick="loadMedia('${id}')" ${mediaLoading[id] ? 'disabled' : ''}>
+      return `<button type="button" class="${big ? 'btn-gold big-btn' : 'btn-outline btn-sm'}" onclick="loadMedia('${id}')" ${mediaLoading[id] ? 'disabled' : ''}>
         ${mediaLoading[id] ? '⏳ جارٍ تحميل الصوت...' : '🔊 ' + esc(label)}
       </button>`;
     }
@@ -1942,7 +1969,7 @@
 
       if (code === String(state.settings.teacherCode) && pin === String(state.settings.teacherPin)) {
         saveSession({ role: 'teacher' });
-        activeTab = 'dashboard';
+        activeTab = 'home';
         if (state.students.length && !selectedStudentId) selectedStudentId = state.students[0].id;
         render();
         showToast('أهلاً بك في لوحة المعلم');
@@ -1950,6 +1977,11 @@
       }
 
       const stu = state.students.find(s => String(s.code) === code && String(s.pin) === pin);
+      if (stu && stu.archived) {
+        errEl.textContent = 'هذا الحساب موقوف حالياً، راجع المعلم.';
+        errEl.style.display = 'block';
+        return;
+      }
       if (stu) {
         stu.lastSeen = Date.now();
         state.loginLogs.unshift({
@@ -1963,7 +1995,7 @@
         if (state.loginLogs.length > 60) state.loginLogs = state.loginLogs.slice(0, 60);
         saveState();
         saveSession({ role: 'student', studentId: stu.id });
-        activeTab = 'map';
+        activeTab = 'home';
         render();
         showToast(`أهلاً بك يا ${stu.name}!`);
         return;
@@ -1975,6 +2007,7 @@
 
     function logout() {
       closeModal();
+      activeTab = 'home';
       saveSession(null);
       sidebarOpen = false;
       render();
@@ -2020,30 +2053,36 @@
       const pendingSubs = state.submissions.filter(s => s.status === 'pending').length;
       if (session.role === 'teacher') {
         return [
-          { id: 'dashboard', label: 'لوحة المتابعة والأداء', icon: '📊' },
-          { id: 'map', label: 'خريطة رحلة الحافظ', icon: '🗺️' },
-          { id: 'plan', label: 'خطة المتون والمسارات', icon: '📚' },
-          { id: 'lessons', label: 'الدروس والتسميعات', icon: '🎙️', badge: pendingSubs || '' },
-          { id: 'ladder', label: 'سُلَّم الألقاب والقوانين', icon: '🏆' },
-          { id: 'students', label: 'إدارة الطلاب والحسابات', icon: '👥' },
-          { id: 'settings', label: 'الإعدادات والمزامنة', icon: '⚙️' }
+          { id: 'map', label: 'نجوم الطلاب', icon: '⭐', color: '#c9a227' },
+          { id: 'lessons', label: 'الدروس الصوتية', icon: '🎧', color: '#1b5e43' },
+          { id: 'recite', label: 'التسميعات', icon: '🎙️', color: '#2f7d9a', badge: pendingSubs || '' },
+          { id: 'game', label: 'لعبة', icon: '🎲', color: '#8e5bb5', action: 'drawGameModal()' },
+          { id: 'ladder', label: 'الألقاب والقوانين', icon: '🏆', color: '#b5753a' },
+          { id: 'plan', label: 'المتون والمسارات', icon: '📚', color: '#4d7c5f' },
+          { id: 'students', label: 'الطلاب', icon: '👥', color: '#5d6d7e' },
+          { id: 'settings', label: 'الإعدادات', icon: '⚙️', color: '#7a6a55' }
         ];
       }
       return [
-        { id: 'map', label: 'خريطة رحلتي ونجومي', icon: '🗺️' },
-        { id: 'lessons', label: 'دروسي وتسميعي', icon: '🎙️' },
-        { id: 'plan', label: 'مسار الحفظ والمتون', icon: '📚' },
-        { id: 'ladder', label: 'لقبي وقوانين التحدّي', icon: '🏆' }
+        { id: 'lessons', label: 'درسي', icon: '🎧', color: '#1b5e43' },
+        { id: 'recite', label: 'سمّعني', icon: '🎙️', color: '#2f7d9a' },
+        { id: 'map', label: 'نجومي', icon: '⭐', color: '#c9a227' },
+        { id: 'ladder', label: 'لقبي', icon: '🏆', color: '#b5753a' }
       ];
+    }
+
+    function activeStudents() {
+      return state.students.filter(s => !s.archived);
     }
 
     function getActiveStudent() {
       if (session.role === 'student') {
         return state.students.find(s => s.id === session.studentId) || null;
       }
-      let stu = state.students.find(s => s.id === selectedStudentId);
-      if (!stu && state.students.length) {
-        stu = state.students[0];
+      const list = activeStudents();
+      let stu = list.find(s => s.id === selectedStudentId);
+      if (!stu && list.length) {
+        stu = list[0];
         selectedStudentId = stu.id;
       }
       return stu || null;
@@ -2052,130 +2091,64 @@
     /* =====================================================================
        TEACHER DASHBOARD (NO ATTENDANCE SHEET — PURE PERFORMANCE & PLAN)
     ===================================================================== */
-    function renderTeacherDashboard() {
-      const sched = getTodayScheduleInfo();
-      let totalVersesAll = 0, totalPendingAll = 0, totalCompletedAll = 0, onlineNow = 0;
-      state.students.forEach(s => {
-        const st = getStudentStats(s);
-        totalVersesAll += st.totalVerses;
-        totalPendingAll += st.pendingRiyals;
-        totalCompletedAll += st.completedCount;
-        if (isOnlineRecently(s.lastSeen)) onlineNow++;
-      });
-      const pendingSubs = state.submissions.filter(s => s.status === 'pending').length;
-
+    function renderHome(navItems) {
+      const isTeacher = session.role === 'teacher';
+      const tiles = items => items.map(t => `
+        <button class="tile" style="background:${t.color};" onclick="${t.action || `setTab('${t.id}')`}">
+          <span class="ti">${t.icon}</span>
+          <span>${esc(t.label)}</span>
+          ${t.badge ? `<span class="tb">${t.badge}</span>` : ''}
+        </button>
+      `).join('');
+      if (isTeacher) {
+        const sched = getTodayScheduleInfo();
+        return `
+          ${getClassKey() ? '' : `
+            <div class="note-warn" style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin:0;">
+              <span>⚠️ بيانات الحلقة غير محمية بعد.</span>
+              <button class="btn-gold btn-sm" onclick="setTab('settings')">🔒 تفعيل الحماية</button>
+            </div>
+          `}
+          <div class="home-hello">
+            <div class="hh-name book-font">${esc(sched.title)}</div>
+            <div style="font-size:14px; color:var(--text-muted); margin-top:4px;">${esc(sched.desc)}</div>
+          </div>
+          <div class="tiles t4">${tiles(navItems)}</div>
+        `;
+      }
+      const stu = getActiveStudent();
+      const st = stu ? getStudentStats(stu) : null;
       return `
-        ${getClassKey() ? '' : `
-          <div class="note-warn" style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin:0;">
-            <span>⚠️ بيانات الحلقة غير محمية بعد: يستطيع من يعرف رابط قاعدة البيانات قراءتها أو حذفها.</span>
-            <button class="btn-gold btn-sm" onclick="setTab('settings')">🔒 تفعيل الحماية</button>
-          </div>
-        `}
-        <div class="gold-card" style="background: linear-gradient(135deg, #1b5e43, #134430); color:#fff; border-color:#c89b3c;">
-          <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px;">
-            <div>
-              <span class="badge" style="background:rgba(255,255,255,0.18); color:#f7e2a6;">📅 ${esc(sched.mode)}</span>
-              <h2 class="book-font" style="margin:8px 0 4px; font-size:27px;">${esc(sched.title)}</h2>
-              <p style="margin:0; opacity:0.92; font-size:15px;">${esc(sched.desc)}</p>
+        <div class="home-hello">
+          <div class="hh-name">أهلاً يا ${esc(stu ? stu.name : '')} 👋</div>
+          ${st ? `
+            <div style="display:flex; justify-content:center; gap:8px; flex-wrap:wrap; margin-top:8px;">
+              <span class="badge" style="background:${st.rank.color}; color:#fff; font-size:15px; padding:6px 14px;">${esc(st.rank.title)}</span>
+              <span class="badge badge-gold" style="font-size:15px; padding:6px 14px;">⭐ ${st.stars}</span>
             </div>
-            <div style="display:flex; gap:8px; flex-wrap:wrap;">
-              <button class="btn-soft" onclick="setTab('map')">🗺️ خرائط الطلاب وصندوق الكنز</button>
-            </div>
-          </div>
+          ` : ''}
         </div>
-
-        <div class="grid-4">
-          <div class="stat-card">
-            <span class="stat-label">إجمالي الأبيات المحفوظة</span>
-            <span class="stat-val">${totalVersesAll} ★</span>
-            <span class="stat-sub">بين ${state.students.length} طلاب</span>
-          </div>
-          <div class="stat-card">
-            <span class="stat-label">مستحقات الجمعة المعلّقة</span>
-            <span class="stat-val">${totalPendingAll} ${esc(state.settings.currencyName)}</span>
-            <span class="stat-sub">تُصرف في مجلس العرض</span>
-          </div>
-          <div class="stat-card">
-            <span class="stat-label">المنظومات المختومة (2×)</span>
-            <span class="stat-val">${totalCompletedAll}</span>
-            <span class="stat-sub">مع شهادات التقدير</span>
-          </div>
-          <div class="stat-card">
-            <span class="stat-label">تسميعات بانتظار التقييم</span>
-            <span class="stat-val">${pendingSubs}</span>
-            <span class="stat-sub">متصلون مؤخراً: ${onlineNow}</span>
-          </div>
-        </div>
-
-        <div class="gold-card">
-          <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
-            <h3 class="sec-title" style="margin:0;"><span class="sec-accent"></span>🎲 وقت الألعاب</h3>
-            <button class="btn-gold btn-sm" onclick="drawRandomGame()">🎲 اسحب بطاقة لعبة</button>
-          </div>
-          ${drawnGame ? `
-            <div style="background:var(--emerald-light); border:1.5px solid var(--emerald); border-radius:12px; padding:14px;">
-              <strong style="font-size:18px; color:var(--emerald-dark);">${esc(drawnGame.title)}</strong>
-              <p style="margin:6px 0 0; font-size:14.5px;">${esc(drawnGame.desc)}</p>
-            </div>
-          ` : '<p style="color:var(--text-muted); margin:0;">بعد إتمام الحفظ اسحب بطاقة لعبة عشوائية. تعدّل البطاقات من الإعدادات.</p>'}
-        </div>
-
-        <div class="gold-card">
-          <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
-            <h3 class="sec-title" style="margin:0;"><span class="sec-accent"></span>متابعة أداء الطلاب والخطة</h3>
-            <button class="btn-outline btn-sm" onclick="setTab('students')">+ إضافة / تعديل طالب</button>
-          </div>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>الطالب</th>
-                  <th>المسار</th>
-                  <th>المنظومة الحالية</th>
-                  <th>النجوم (الأبيات)</th>
-                  <th>اللقب</th>
-                  <th>مستحق الجمعة</th>
-                  <th>آخر دخول</th>
-                  <th>إجراء سريع</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${state.students.map(s => {
-                  const st = getStudentStats(s);
-                  const curMem = st.currentText ? ((s.memorized[st.currentText.id] || []).length) : 0;
-                  const curTot = st.currentText ? st.currentText.verses : 0;
-                  const online = isOnlineRecently(s.lastSeen);
-                  return `
-                    <tr>
-                      <td>
-                        <strong>${esc(s.name)}</strong>
-                        <div style="font-size:12px; color:var(--text-muted);">رقم: ${esc(s.code)}</div>
-                      </td>
-                      <td>
-                        <span class="badge ${s.trackType === 'junior' ? 'badge-emerald' : 'badge-gold'}">
-                          ${s.trackType === 'junior' ? 'مسار الصغار' : 'مسار الكبار'}
-                        </span>
-                      </td>
-                      <td>
-                        ${st.currentText ? `<strong>${esc(st.currentText.shortTitle)}</strong> <span style="font-size:12.5px; color:var(--text-muted);">(${curMem}/${curTot})</span>` : '—'}
-                      </td>
-                      <td><strong>${st.totalVerses} ★</strong> <span style="font-size:12px; color:var(--text-muted);">/ ${st.trackTotal}</span></td>
-                      <td><span class="badge" style="background:${st.rank.color}; color:#fff;">${esc(st.rank.title)}</span></td>
-                      <td><strong style="color:var(--emerald);">${st.pendingRiyals} ${esc(state.settings.currencyName)}</strong></td>
-                      <td>
-                        ${online ? '<span class="badge badge-online">● متصل الآن</span>' : `<span style="font-size:12.5px; color:var(--text-muted);">${formatDateTime(s.lastSeen)}</span>`}
-                      </td>
-                      <td>
-                        <button class="btn-primary btn-sm" onclick="openStudentMap('${s.id}')">الخريطة</button>
-                      </td>
-                    </tr>
-                  `;
-                }).join('')}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <div class="tiles kid">${tiles(navItems)}</div>
       `;
+    }
+
+    function drawGameModal() {
+      if (!state.games.length) return showToast('لا توجد بطاقات ألعاب؛ أضفها من الإعدادات');
+      drawnGame = state.games[Math.floor(Math.random() * state.games.length)];
+      openModal(`
+        <div class="modal-head">
+          <h3 class="sec-title" style="margin:0;">🎲 بطاقة لعبة</h3>
+          <button type="button" class="btn-soft btn-sm" onclick="closeModal()" aria-label="إغلاق">✕</button>
+        </div>
+        <div style="background:var(--emerald-light); border:1.5px solid var(--emerald); border-radius:14px; padding:18px; text-align:center;">
+          <div class="book-font" style="font-size:28px; font-weight:700; color:var(--emerald-dark);">${esc(drawnGame.title)}</div>
+          <p style="margin:10px 0 0; font-size:17px; line-height:1.8;">${esc(drawnGame.desc)}</p>
+        </div>
+        <div style="display:flex; gap:8px; justify-content:center; margin-top:14px;">
+          <button type="button" class="btn-gold" onclick="drawGameModal()">🎲 بطاقة أخرى</button>
+          <button type="button" class="btn-soft" onclick="closeModal()">إغلاق</button>
+        </div>
+      `);
     }
 
     function openStudentMap(stuId) {
@@ -2191,7 +2164,7 @@
       if (session.role !== 'teacher') return '';
       return `
         <div class="student-strip">
-          ${state.students.map(s => `
+          ${activeStudents().map(s => `
             <button class="student-tab ${s.id === selectedStudentId ? 'active' : ''}" onclick="selectStudent('${s.id}')">
               ${esc(s.name)} <span style="opacity:0.75; font-size:12px;">(${getStudentStats(s).totalVerses}★)</span>
             </button>
@@ -2225,7 +2198,7 @@
                 </span>
                 <span class="badge" style="background:${st.rank.color}; color:#fff;">${esc(st.rank.title)}</span>
               </div>
-              <p style="margin:6px 0 0; color:var(--text-muted); font-size:14.5px;">
+              <p class="teacher-only" style="margin:6px 0 0; color:var(--text-muted); font-size:14.5px;">
                 كل بيت تحفظه = نجمة في خريطتك = ${state.settings.riyalPerVerse} ${esc(state.settings.currencyName)} في رصيدك (الورد اليومي: ${stu.dailyTarget} أبيات)
               </p>
             </div>
@@ -2238,7 +2211,7 @@
                 <span class="stat-label">رصيد الجمعة</span>
                 <span class="stat-val" style="font-size:22px; color:#a37214;">${st.pendingRiyals} ${esc(state.settings.currencyName)}</span>
               </div>
-              <div class="stat-card" style="padding:10px 16px; min-width:120px;">
+              <div class="stat-card teacher-only" style="padding:10px 16px; min-width:120px;">
                 <span class="stat-label">إجمالي المكسب</span>
                 <span class="stat-val" style="font-size:22px;">${st.totalEarned} ${esc(state.settings.currencyName)}</span>
               </div>
@@ -2265,7 +2238,7 @@
           ` : ''}
         </div>
 
-        ${renderFridayCards(stu, st, isTeacher)}
+        ${isTeacher ? renderFridayCards(stu, st, isTeacher) : ''}
 
         ${st.trackTexts.map(text => {
           const mem = (stu.memorized && stu.memorized[text.id]) || [];
@@ -2314,7 +2287,7 @@
 
               <div class="verse-grid">${boxesHtml}</div>
 
-              <div style="margin-top:16px; padding-top:14px; border-top:1px dashed var(--gold-border);">
+              <div class="teacher-only" style="margin-top:16px; padding-top:14px; border-top:1px dashed var(--gold-border);">
                 <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
                   <div>
                     <strong style="color:var(--emerald);">🛡️ أسبوع التثبيت (7 أيام بعد ختم المنظومة):</strong>
@@ -2709,7 +2682,7 @@
         .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))[0] || null;
     }
 
-    function renderLessonsView() {
+    function renderLessonsView(part = 'lessons') {
       const isTeacher = session.role === 'teacher';
       const stu = getActiveStudent();
       const visibleSubs = isTeacher
@@ -2728,7 +2701,7 @@
             </div>
             <p style="margin:0 0 12px; font-size:14px; color:var(--text-muted);">سجّل أو ارفع صوت الأبيات التي سيحفظها كل طالب بحسب مقداره اليومي، فيسمعه في صفحة «دروسي».</p>
             <div style="display:flex; flex-direction:column; gap:8px;">
-              ${state.students.map(s => {
+              ${activeStudents().map(s => {
                 const p = nextPortion(s);
                 const l = lessonForPortion(s, p);
                 const info = !p ? 'لا توجد متون في مساره'
@@ -2784,7 +2757,7 @@
               : p.done ? `<p style="margin:0;">أتممت حفظ «${esc(p.text.title)}»، ما شاء الله! بانتظار اعتماد المعلم للختم.</p>`
               : `
                 <div class="book-font" style="font-size:24px; font-weight:700; color:var(--emerald-dark); margin-bottom:10px;">${esc(portionLabel(p.text.id, p.from, p.to))}</div>
-                ${l ? mediaPlayerHtml(l.audioId, 'استمع إلى درس وردك') : '<p style="margin:0; color:var(--text-muted);">لم يرفع المعلم صوت هذا الورد بعد.</p>'}
+                ${l ? mediaPlayerHtml(l.audioId, 'استمع إلى درسك', true) : '<p style="margin:0; color:var(--text-muted); font-size:17px;">لم يرفع المعلم صوت هذا الدرس بعد.</p>'}
               `}
           </div>
 
@@ -2806,12 +2779,11 @@
 
       const subTexts = stu && !isTeacher ? getStudentTrackTexts(stu) : state.texts;
       const myNext = stu && !isTeacher ? nextPortion(stu) : null;
+      if (part === 'lessons') return top;
       return `
-        ${top}
-
         ${!isTeacher && stu ? `
           <div class="gold-card">
-            <h3 class="sec-title"><span class="sec-accent"></span>إرسال تسميع صوتي أو نصي للمعلم</h3>
+            <h3 class="sec-title"><span class="sec-accent"></span>🎙️ سمّع للمعلم</h3>
             <div class="grid-2" style="margin-bottom:12px;">
               <div>
                 <label class="field-label" for="subTextId">المنظومة</label>
@@ -2824,15 +2796,11 @@
                 <input id="subRange" type="text" placeholder="${myNext && !myNext.done ? `مثال: الأبيات ${myNext.from} إلى ${myNext.to}` : 'مثال: الأبيات 1 إلى 5'}" />
               </div>
             </div>
-            <div style="margin-bottom:12px;">
-              <label class="field-label" for="subNote">ملاحظة أو كتابة الأبيات (اختياري)</label>
-              <textarea id="subNote" rows="2" placeholder="اكتب ملاحظتك للمعلم أو اكتب الأبيات..."></textarea>
-            </div>
-            <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:12px;">
-              <button type="button" class="btn-${isRecording ? 'danger' : 'outline'}" onclick="toggleRecording()">
-                ${isRecording ? '⏹ إيقاف التسجيل الصوتي' : '🎙️ تسجيل صوتي مباشر'}
+            <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:12px;">
+              <button type="button" class="btn-${isRecording ? 'danger' : 'gold'} big-btn" onclick="toggleRecording()">
+                ${isRecording ? '⏹ أوقف التسجيل' : '🎙️ سجّل صوتك'}
               </button>
-              <label class="btn btn-soft" style="cursor:pointer;">
+              <label class="btn btn-soft" style="cursor:pointer; align-self:center;">
                 📁 رفع ملف صوتي
                 <input type="file" accept="audio/*,.mp3,.m4a,.wav,.aac,.ogg" style="display:none;" onchange="handleAudioUpload(event)" />
               </label>
@@ -2843,8 +2811,8 @@
                 </span>
               ` : ''}
             </div>
-            <button class="btn-primary" onclick="submitRecitation()" ${submittingRecitation ? 'disabled' : ''}>
-              ${submittingRecitation ? '⏳ جارٍ الإرسال...' : 'إرسال التسميع للمعلم ✓'}
+            <button class="btn-primary big-btn" onclick="submitRecitation()" ${submittingRecitation ? 'disabled' : ''}>
+              ${submittingRecitation ? '⏳ جارٍ الإرسال...' : 'أرسل للمعلم ✓'}
             </button>
           </div>
         ` : ''}
@@ -2946,9 +2914,9 @@
       if (!stu) return;
       const textId = document.getElementById('subTextId').value;
       const verseRange = (document.getElementById('subRange').value || '').trim();
-      const note = (document.getElementById('subNote').value || '').trim();
-      if (!verseRange && !note && !recordedAudioDataUrl) {
-        return showToast('أضف تسجيلاً صوتياً أو اكتب الأبيات قبل الإرسال.');
+      const note = ((document.getElementById('subNote') || {}).value || '').trim();
+      if (!recordedAudioDataUrl) {
+        return showToast('سجّل صوتك أولاً 🎙️');
       }
       let audioId = '';
       if (recordedAudioDataUrl) {
@@ -3020,7 +2988,7 @@
       const isTeacher = session.role === 'teacher';
       const activeStu = getActiveStudent();
       // In student mode: show ONLY the logged-in student (كل واحد ينافس نفسه)
-      const list = isTeacher ? state.students : (activeStu ? [activeStu] : []);
+      const list = isTeacher ? activeStudents() : (activeStu ? [activeStu] : []);
       const myStats = !isTeacher && activeStu ? getStudentStats(activeStu) : null;
       const ranks = getRanks();
       const levels = ranks.filter(r => r.key !== 'crown').slice().sort((a, b) => b.min - a.min);
@@ -3211,7 +3179,7 @@
                 </tr>
               </thead>
               <tbody>
-                ${state.students.map(s => {
+                ${activeStudents().map(s => {
                   const st = getStudentStats(s);
                   return `
                     <tr>
@@ -3227,6 +3195,7 @@
                         <div style="display:flex; gap:6px; flex-wrap:wrap;">
                           <button class="btn-soft btn-sm" onclick="copyStudentCreds('${s.id}')">📋 نسخ الدخول</button>
                           <button class="btn-outline btn-sm" onclick="openStudentModal('${s.id}')">تعديل</button>
+                          <button class="btn-soft btn-sm" onclick="setStudentArchived('${s.id}', true)">⏸️ إيقاف مؤقت</button>
                           <button class="btn-danger btn-sm" onclick="deleteStudent('${s.id}')">حذف</button>
                         </div>
                       </td>
@@ -3237,7 +3206,35 @@
             </table>
           </div>
         </div>
+
+        ${state.students.some(s => s.archived) ? `
+          <div class="gold-card">
+            <h3 class="sec-title"><span class="sec-accent"></span>⏸️ طلاب موقوفون حالياً</h3>
+            <p style="margin:0 0 10px; font-size:13.5px; color:var(--text-muted);">لا يظهرون في القوائم ولا يدخلون، وتبقى بياناتهم محفوظة.</p>
+            <div style="display:flex; flex-direction:column; gap:8px;">
+              ${state.students.filter(s => s.archived).map(s => `
+                <div class="lesson-row">
+                  <div class="lr-main"><strong>${esc(s.name)}</strong> <span style="font-size:12.5px; color:var(--text-muted);">(رقم ${esc(s.code)})</span></div>
+                  <div class="lr-actions">
+                    <button class="btn-primary btn-sm" onclick="setStudentArchived('${s.id}', false)">↩️ إعادة</button>
+                    <button class="btn-danger btn-sm" onclick="deleteStudent('${s.id}')">🗑️ حذف نهائي</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        ` : ''}
       `;
+    }
+
+    function setStudentArchived(stuId, on) {
+      const s = state.students.find(x => x.id === stuId);
+      if (!s) return;
+      s.archived = !!on;
+      if (on && selectedStudentId === stuId) selectedStudentId = null;
+      saveState();
+      render();
+      showToast(on ? `أُوقف ${s.name} مؤقتاً` : `أُعيد ${s.name} إلى القائمة`);
     }
 
     function copyStudentCreds(stuId) {
@@ -3819,7 +3816,7 @@
         if (p && !p.done) {
           textId = p.text.id; from = p.from; to = p.to;
           // everyone whose next portion is the same gets this lesson too
-          state.students.forEach(s => {
+          activeStudents().forEach(s => {
             const q = nextPortion(s);
             if (q && !q.done && q.text.id === p.text.id && q.from === p.from && q.to === p.to) picked.add(s.id);
           });
@@ -3854,7 +3851,7 @@
           <div>
             <div class="field-label">لمن هذا الدرس؟</div>
             <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:6px;">
-              ${state.students.map(s => {
+              ${activeStudents().map(s => {
                 const q = nextPortion(s);
                 return `
                   <label class="stu-check">
@@ -4086,7 +4083,6 @@
     ===================================================================== */
     function setTab(id) {
       activeTab = id;
-      sidebarOpen = false;
       render();
     }
 
@@ -4096,6 +4092,7 @@
 
       if (!session) {
         document.body.removeAttribute('data-rank');
+        document.body.removeAttribute('data-role');
         root.innerHTML = renderLogin();
         return;
       }
@@ -4108,14 +4105,16 @@
       }
 
       const navItems = getNavItems();
-      const currentNav = navItems.find(n => n.id === activeTab) || navItems[0];
-      activeTab = currentNav.id;
+      const currentNav = navItems.find(n => n.id === activeTab && !n.action) || null;
+      if (!currentNav) activeTab = 'home';
+      document.body.setAttribute('data-role', session.role);
 
       let bodyHtml = '';
-      if (activeTab === 'dashboard' && session.role === 'teacher') bodyHtml = renderTeacherDashboard();
+      if (activeTab === 'home') bodyHtml = renderHome(navItems);
       else if (activeTab === 'map') bodyHtml = renderMapView();
       else if (activeTab === 'plan') bodyHtml = renderPlanView();
-      else if (activeTab === 'lessons') bodyHtml = renderLessonsView();
+      else if (activeTab === 'lessons') bodyHtml = renderLessonsView('lessons');
+      else if (activeTab === 'recite') bodyHtml = renderLessonsView('recite');
       else if (activeTab === 'ladder') bodyHtml = renderLadderView();
       else if (activeTab === 'students' && session.role === 'teacher') bodyHtml = renderStudentsView();
       else if (activeTab === 'settings' && session.role === 'teacher') bodyHtml = renderSettingsView();
@@ -4123,64 +4122,38 @@
       const unreadLogs = state.loginLogs.filter(l => !l.read).length;
       const stu = session.role === 'student' ? getActiveStudent() : null;
       applyRankTheme(stu);
+      const isHome = activeTab === 'home';
 
       root.innerHTML = `
-        <div class="shell">
-          <div class="sidebar-overlay ${sidebarOpen ? 'open' : ''}" onclick="sidebarOpen=false;render();"></div>
-          <aside class="sidebar ${sidebarOpen ? 'open' : ''}">
-            <div class="brand-bar">
-              <div class="brand-icon">${LOGO_SVG_SMALL}</div>
-              <div>
-                <div class="brand-name">${esc(state.settings.appName)}</div>
-                <div class="brand-role">
-                  ${session.role === 'teacher' ? esc(state.settings.teacherName) : `الطالب: ${esc(stu ? stu.name : '')}`}
-                </div>
-              </div>
+        <div class="main-area">
+          <header class="topbar">
+            <div class="topbar-left">
+              ${isHome
+                ? `<span class="brand-icon" style="width:44px; height:44px;">${LOGO_SVG_SMALL}</span>`
+                : `<button class="home-btn" onclick="setTab('home')" aria-label="الرئيسية" title="الرئيسية">🏠</button>`}
+              <h1 class="page-heading">${isHome ? esc(state.settings.appName) : `${currentNav.icon} ${esc(currentNav.label)}`}</h1>
             </div>
-            <nav class="nav-list">
-              ${navItems.map(item => `
-                <button class="nav-item ${item.id === activeTab ? 'active' : ''}" onclick="setTab('${item.id}')">
-                  <span>${item.icon}</span>
-                  <span>${esc(item.label)}</span>
-                  ${item.badge ? `<span class="nav-badge">${item.badge}</span>` : ''}
-                </button>
-              `).join('')}
-            </nav>
-            <div style="padding-top:12px; border-top:1px solid rgba(255,255,255,0.16);">
-              <button class="nav-item" onclick="sidebarOpen=false;render();openShareModal();">
-                <span>🌐</span><span>فتح في Google ومشاركة الرابط</span>
-              </button>
-              <button class="nav-item" style="color:#ffdcdc;" onclick="logout()">
-                <span>🚪</span><span>تسجيل الخروج</span>
-              </button>
-            </div>
-          </aside>
-
-          <div class="main-area">
-            <header class="topbar">
-              <div class="topbar-left">
-                <button class="menu-toggle" onclick="sidebarOpen=true;render();" aria-label="القائمة">☰</button>
-                <h1 class="page-heading">${esc(currentNav.label)}</h1>
-              </div>
-              <div class="topbar-actions">
+            <div class="topbar-actions">
+              ${session.role === 'teacher' ? `
                 <span class="sync-pill ${cloudConnected ? 'cloud' : ''}">
                   <span class="sync-dot"></span>
                   <span class="sync-label">${cloudConnected ? 'متزامن سحابياً' : (storageRestricted ? 'وضع المعاينة المؤقت' : 'محفوظ بالجهاز')}</span>
                 </span>
-                <button class="notif-btn" onclick="openShareModal()" title="فتح في Google Chrome ومشاركة الرابط" aria-label="فتح في Google Chrome ومشاركة الرابط">🌐</button>
-                ${session.role === 'teacher' ? `
-                  <button class="notif-btn" onclick="openNotificationsModal()" title="سجل دخول الطلاب">
-                    🔔
-                    ${unreadLogs ? `<span class="notif-count">${unreadLogs}</span>` : ''}
-                  </button>
-                ` : ''}
-              </div>
-            </header>
+              ` : ''}
+              <button class="notif-btn" onclick="openShareModal()" title="فتح في Google Chrome ومشاركة الرابط" aria-label="فتح في Google Chrome ومشاركة الرابط">🌐</button>
+              ${session.role === 'teacher' ? `
+                <button class="notif-btn" onclick="openNotificationsModal()" title="سجل دخول الطلاب" aria-label="سجل دخول الطلاب">
+                  🔔
+                  ${unreadLogs ? `<span class="notif-count">${unreadLogs}</span>` : ''}
+                </button>
+              ` : ''}
+              ${isHome ? `<button class="btn-soft btn-sm" onclick="logout()">خروج</button>` : ''}
+            </div>
+          </header>
 
-            <main class="content">
-              ${bodyHtml}
-            </main>
-          </div>
+          <main class="content">
+            ${bodyHtml}
+          </main>
         </div>
       `;
     }
