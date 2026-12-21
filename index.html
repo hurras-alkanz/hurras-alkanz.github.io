@@ -802,6 +802,16 @@
     .mini-title { margin: 18px 0 6px; color: var(--emerald); font-size: 16px; }
     .help-steps { margin: 0; padding-right: 20px; line-height: 1.9; font-size: 14.5px; }
     .help-steps li { margin-bottom: 4px; }
+    .audio-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .audio-row audio { flex: 1 1 220px; height: 40px; min-width: 0; }
+    /* Page colour follows the student's rank on the ladder */
+    body[data-rank="beginner"] { background-color: #e6f3ea; }
+    body[data-rank="bronze"] { background-color: #f5e6d6; }
+    body[data-rank="silver"] { background-color: #e9edf0; }
+    body[data-rank="gold"] { background-color: #f8edc4; }
+    body[data-rank="crown"] { background-color: #d5ebdf; }
+    .ladder-rung.rung-you { outline: 4px solid #f3d27a; outline-offset: 3px; box-shadow: 0 8px 24px rgba(180, 132, 38, 0.35); }
+    .you-tag { display: inline-block; background: #fff; color: var(--emerald); font-size: 13px; font-weight: 800; padding: 2px 10px; border-radius: 99px; margin-top: 6px; }
     .join-hint { margin: 12px 0 0; font-size: 13px; color: var(--text-muted); line-height: 1.7; }
     .rules-box { direction: ltr; text-align: left; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; line-height: 1.5; background: #fbf8f0; }
     .ok-note { background: #e2f7eb; border: 1.5px solid #9fd9b8; color: #115c37; border-radius: 12px; padding: 10px 14px; font-size: 14px; font-weight: 700; line-height: 1.7; margin-bottom: 12px; }
@@ -1064,8 +1074,6 @@
         guardianRiyals: 0,     // total guardian riyals earned (paid or pending tracked separately)
         pendingGuardian: 0,    // unpaid guardian riyals for this Friday
         guardianShields: 0,    // total shields earned in سجل الحراسة
-        wheelIndex: 0,         // index in completed texts or current
-        wheelLastVerse: {},    // { textId: verseNum }
         forgottenNotes: [],    // [{ id, textId, note, date, resolved }]
         payoutHistory: [],     // [{ date, amount, note }]
         teacherNotes: [],      // [{ date, text }]
@@ -1115,13 +1123,6 @@
     let sidebarOpen = false;
     let lessonFontSize = 22;
 
-    // Session runner ephemeral state
-    let timerSeconds = 60;
-    let timerRunning = false;
-    let timerInterval = null;
-    let activeSessionStep = 1;
-    let talqeenCounts = { s2: 0, s3: 0, s4: 0, s5: 0 };
-    let drawnGame = null;
     let drawnTreasure = null;
 
     // Audio recorder ephemeral state
@@ -1270,6 +1271,112 @@
 
     function getRtdbEndpoint() {
       return endpointForKey(getClassKey());
+    }
+
+    /* ---------- Audio files: stored apart from the main data so syncing stays light ---------- */
+    const OFFICIAL_TEXT_IDS = new Set(DEFAULT_TEXTS.map(t => t.id));
+    const mediaCache = {};
+    const mediaLoading = {};
+
+    function mediaEndpointFor(key, id) {
+      return rtdbBase() + '/hurras_alkanz/' + (key ? key + '/' : '') + 'media/' + id + '.json';
+    }
+
+    function mediaEndpoint(id) {
+      return mediaEndpointFor(getClassKey(), id);
+    }
+
+    function newMediaId(prefix) {
+      return prefix + '_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+    }
+
+    async function putMedia(id, media) {
+      try {
+        const res = await fetch(mediaEndpoint(id), {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ data: media.dataUrl, name: media.name || '', type: media.type || '', size: media.size || 0, createdAt: Date.now() })
+        });
+        return res.ok;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function deleteMedia(id) {
+      if (!id) return;
+      delete mediaCache[id];
+      fetch(mediaEndpoint(id), { method: 'DELETE' }).catch(() => {});
+    }
+
+    function isPlayableAudio(d) {
+      return typeof d === 'string' && /^data:(audio|video)\/[A-Za-z0-9.+-]+(;[^,"]*)?,/.test(d);
+    }
+
+    async function loadMedia(id) {
+      if (mediaLoading[id]) return;
+      mediaLoading[id] = true;
+      render();
+      try {
+        const res = await fetch(mediaEndpoint(id) + '?t=' + Date.now(), { cache: 'no-store' });
+        const d = res.ok ? await res.json() : null;
+        if (d && isPlayableAudio(d.data)) mediaCache[id] = d.data;
+        else if (res.ok) mediaCache[id] = '';
+        else showToast('تعذّر تحميل الصوت، تأكد من اتصال الإنترنت.');
+      } catch (e) {
+        showToast('تعذّر تحميل الصوت، تأكد من اتصال الإنترنت.');
+      }
+      mediaLoading[id] = false;
+      render();
+    }
+
+    function mediaPlayerHtml(id, label) {
+      if (mediaCache[id]) return `<audio controls preload="metadata" src="${esc(mediaCache[id])}" style="width:100%; height:42px;"></audio>`;
+      if (mediaCache[id] === '') return `<span class="badge badge-muted">الملف الصوتي غير متاح</span>`;
+      return `<button type="button" class="btn-outline btn-sm" onclick="loadMedia('${id}')" ${mediaLoading[id] ? 'disabled' : ''}>
+        ${mediaLoading[id] ? '⏳ جارٍ تحميل الصوت...' : '🔊 ' + esc(label)}
+      </button>`;
+    }
+
+    function audioTypeFromName(name) {
+      const ext = String(name || '').toLowerCase().split('.').pop();
+      return ({ mp3: 'audio/mpeg', m4a: 'audio/mp4', mp4: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav',
+        ogg: 'audio/ogg', oga: 'audio/ogg', opus: 'audio/ogg', webm: 'audio/webm', amr: 'audio/amr', caf: 'audio/x-caf' })[ext] || '';
+    }
+
+    function readFileAsAudio(file, maxMb, cb) {
+      if (!file) return;
+      if (file.size > maxMb * 1024 * 1024) return showToast(`حجم الملف كبير (الحد ${maxMb} ميجا).`);
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        let dataUrl = String(reader.result || '');
+        if (!/^data:(audio|video)\//.test(dataUrl)) {
+          const type = audioTypeFromName(file.name);
+          if (!type) return showToast('اختر ملفاً صوتياً (mp3 أو m4a أو wav).');
+          dataUrl = dataUrl.replace(/^data:[^;,]*/, 'data:' + type);
+        }
+        cb({ dataUrl, name: file.name, size: file.size, type: (dataUrl.match(/^data:([^;,]+)/) || [])[1] || '' });
+      };
+      reader.onerror = () => showToast('تعذّرت قراءة الملف');
+      reader.readAsDataURL(file);
+    }
+
+    function fmtSize(bytes) {
+      const mb = (Number(bytes) || 0) / (1024 * 1024);
+      return mb >= 1 ? mb.toFixed(1) + ' ميجا' : Math.max(1, Math.round(mb * 1024)) + ' كيلو';
+    }
+
+    function pickRecorderMime() {
+      const types = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/ogg'];
+      if (typeof MediaRecorder === 'undefined' || typeof MediaRecorder.isTypeSupported !== 'function') return '';
+      return types.find(t => MediaRecorder.isTypeSupported(t)) || '';
+    }
+
+    function collectMediaIds() {
+      const ids = new Set();
+      state.texts.forEach(t => { if (t.audioId) ids.add(t.audioId); });
+      state.submissions.forEach(s => { if (s.audioId) ids.add(s.audioId); });
+      return Array.from(ids);
     }
 
     function saveState(skipCloud = false) {
@@ -1794,7 +1901,6 @@
     }
 
     function logout() {
-      stopTimer();
       closeModal();
       saveSession(null);
       sidebarOpen = false;
@@ -1844,7 +1950,6 @@
           { id: 'dashboard', label: 'لوحة المتابعة والأداء', icon: '📊' },
           { id: 'map', label: 'خريطة رحلة الحافظ', icon: '🗺️' },
           { id: 'guard', label: 'حراسة الكنز والمكافآت', icon: '🛡️' },
-          { id: 'session', label: 'مُسيّر الجلسة اليومية', icon: '⏱️' },
           { id: 'plan', label: 'خطة المتون والمسارات', icon: '📚' },
           { id: 'lessons', label: 'الدروس والتسميعات', icon: '🎙️', badge: pendingSubs || '' },
           { id: 'ladder', label: 'سُلَّم الألقاب والقوانين', icon: '🏆' },
@@ -1903,7 +2008,6 @@
               <p style="margin:0; opacity:0.92; font-size:15px;">${esc(sched.desc)}</p>
             </div>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
-              <button class="btn-gold" onclick="setTab('session')">▶ بدء الجلسة اليومية</button>
               <button class="btn-soft" onclick="setTab('guard')">🎁 صندوق الكنز</button>
             </div>
           </div>
@@ -2240,13 +2344,7 @@
       const isTeacher = session.role === 'teacher';
       const sched = getTodayScheduleInfo();
 
-      // Determine Review Wheel texts (completed texts, or current text before first completion)
       const completedList = st.trackTexts.filter(t => stu.completedTexts && stu.completedTexts[t.id] && stu.completedTexts[t.id].doubled);
-      const wheelPool = completedList.length ? completedList : (st.currentText ? [st.currentText] : []);
-      const wheelIdx = wheelPool.length ? ((stu.wheelIndex || 0) % wheelPool.length) : 0;
-      const wheelText = wheelPool[wheelIdx];
-      const wheelVerse = wheelText ? ((stu.wheelLastVerse && stu.wheelLastVerse[wheelText.id]) || 0) : 0;
-      const guardPortion = stu.trackType === 'junior' ? 5 : 10;
 
       return `
         ${renderStudentSelector()}
@@ -2260,33 +2358,6 @@
             <span class="badge badge-gold">🛡️ دروع الحراسة: ${stu.guardianShields || 0}</span>
           </div>
         </div>
-
-        <div class="grid-2">
-          <!-- عجلة المراجعة -->
-          <div class="gold-card">
-            <h3 class="sec-title"><span class="sec-accent"></span>عجلة المراجعة (ورد الحراسة اليومي)</h3>
-            <p style="font-size:14px; color:var(--text-muted); margin-top:0;">
-              المقدار اليومي: <strong>${guardPortion} أبيات</strong> (${stu.trackType === 'junior' ? 'مسار الصغار' : 'مسار الكبار'}) من المحفوظ القديم قبل البيت الجديد.
-            </p>
-            ${wheelText ? `
-              <div style="background:var(--emerald-light); border:1.5px solid #b8d9c9; border-radius:12px; padding:14px; margin-bottom:12px;">
-                <div style="font-size:13px; color:var(--emerald);">المنظومة الحالية في العجلة:</div>
-                <div class="book-font" style="font-size:24px; font-weight:700; color:var(--emerald-dark);">${esc(wheelText.title)}</div>
-                <div style="font-size:14px; margin-top:4px;">
-                  آخر بيت قُرئ: <strong>البيت ${wheelVerse}</strong> من ${wheelText.verses}
-                  ${!completedList.length ? ' <span style="color:var(--text-muted);">(قبل ختم أول منظومة: يقرأ من أول منظومته الحالية)</span>' : ''}
-                </div>
-              </div>
-              ${isTeacher ? `
-                <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-                  <button class="btn-primary btn-sm" onclick="advanceWheelVerse('${stu.id}','${wheelText.id}',${guardPortion},${wheelText.verses})">
-                    ✓ أتمّ ورد اليوم (+${guardPortion} أبيات)
-                  </button>
-                  ${wheelPool.length > 1 ? `<button class="btn-outline btn-sm" onclick="rotateWheel('${stu.id}',${wheelPool.length})">↻ تدوير السهم للمنظومة التالية</button>` : ''}
-                </div>
-              ` : ''}
-            ` : '<p>لا توجد منظومات بعد.</p>'}
-          </div>
 
           <!-- صندوق الكنز وريال الحارس -->
           <div class="gold-card">
@@ -2316,7 +2387,6 @@
               <div class="badge badge-emerald">ريالات الحارس المكتسبة: ${stu.guardianRiyals || 0} ${esc(state.settings.currencyName)}</div>
             `}
           </div>
-        </div>
 
         <!-- صرف مستحقات الجمعة -->
         <div class="gold-card">
@@ -2365,27 +2435,6 @@
           </div>
         ` : ''}
       `;
-    }
-
-    function advanceWheelVerse(stuId, textId, step, maxVerses) {
-      const stu = state.students.find(s => s.id === stuId);
-      if (!stu) return;
-      if (!stu.wheelLastVerse) stu.wheelLastVerse = {};
-      let cur = stu.wheelLastVerse[textId] || 0;
-      cur += step;
-      if (cur >= maxVerses) cur = 0; // loop back to beginning per PDF rule
-      stu.wheelLastVerse[textId] = cur;
-      saveState();
-      render();
-      showToast(cur === 0 ? 'أتمّ المنظومة وعاد إلى أولها!' : `تم تسجيل الوصول إلى البيت ${cur}`);
-    }
-
-    function rotateWheel(stuId, poolLen) {
-      const stu = state.students.find(s => s.id === stuId);
-      if (!stu) return;
-      stu.wheelIndex = ((stu.wheelIndex || 0) + 1) % poolLen;
-      saveState();
-      render();
     }
 
     function drawTreasureCard(stuId) {
@@ -2438,160 +2487,6 @@
       saveState();
       render();
       showToast('أُضيف الموضع لقائمة مراجعة الغد');
-    }
-
-    /* =====================================================================
-       DAILY SESSION RUNNER (مُسيّر الجلسة اليومية 20-25 دقيقة)
-    ===================================================================== */
-    const SESSION_STEPS = [
-      { num: 1, title: 'الافتتاح', mins: 1, desc: 'بسم الله، ثم الدعاء: «اللهم انفعني بما علمتني، وعلمني ما ينفعني، وزدني علماً».' },
-      { num: 2, title: 'مراجعة الأمس', mins: 3, desc: 'يسرد كل طالب ما حفظه بالأمس.' },
-      { num: 3, title: 'حراسة الكنز', mins: 4, desc: 'ورد الحراسة من القديم بعجلة المراجعة: 5 أبيات للصغار، و10 للكبار. وفي أسبوع التثبيت: المنظومة المختومة كاملة.' },
-      { num: 4, title: 'البيت الجديد (التلقين)', mins: 7, desc: 'بطريقة التلقين الخماسية الموضحة أدناه.' },
-      { num: 5, title: 'لعبة', mins: 5, desc: 'اسحب بطاقة واحدة من بطاقات الألعاب بعد إتمام الحفظ.' },
-      { num: 6, title: 'النجوم', mins: 2, desc: 'يلوّن كل طالب خانته في خريطة الرحلة، ويُمدح باسمه.' }
-    ];
-
-    function formatTimer(sec) {
-      const m = Math.floor(sec / 60);
-      const s = sec % 60;
-      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-    }
-
-    function selectSessionStep(num) {
-      stopTimer();
-      activeSessionStep = num;
-      const step = SESSION_STEPS.find(s => s.num === num);
-      timerSeconds = (step ? step.mins : 1) * 60;
-      render();
-    }
-
-    function toggleTimer() {
-      if (timerRunning) {
-        stopTimer();
-        render();
-        return;
-      }
-      timerRunning = true;
-      timerInterval = setInterval(() => {
-        if (timerSeconds > 0) {
-          timerSeconds--;
-          const disp = document.getElementById('timerDisplay');
-          if (disp) disp.textContent = formatTimer(timerSeconds);
-        } else {
-          stopTimer();
-          showToast('انتهى وقت هذه المرحلة! انتقل للمرحلة التالية.');
-          render();
-        }
-      }, 1000);
-      render();
-    }
-
-    function stopTimer() {
-      timerRunning = false;
-      if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
-    }
-
-    function tapTalqeen(key, max) {
-      talqeenCounts[key] = talqeenCounts[key] >= max ? 0 : talqeenCounts[key] + 1;
-      render();
-    }
-
-    function drawRandomGame() {
-      if (!state.games.length) return showToast('لا توجد بطاقات ألعاب حالياً');
-      drawnGame = state.games[Math.floor(Math.random() * state.games.length)];
-      render();
-    }
-
-    function renderSessionView() {
-      const curStep = SESSION_STEPS.find(s => s.num === activeSessionStep) || SESSION_STEPS[0];
-      return `
-        <div class="gold-card" style="text-align:center; background:linear-gradient(180deg, #fffdf8, #f7f1e1);">
-          <div style="font-size:14px; color:var(--text-muted); font-weight:700;">المرحلة الحالية (${curStep.num} من 6)</div>
-          <h2 class="book-font" style="margin:4px 0; font-size:30px; color:var(--emerald);">${esc(curStep.title)}</h2>
-          <p style="margin:0 auto 14px; max-width:560px; color:var(--text-main);">${esc(curStep.desc)}</p>
-          <div id="timerDisplay" style="font-size:48px; font-weight:800; color:var(--emerald-dark); font-variant-numeric:tabular-nums; margin-bottom:14px;">
-            ${formatTimer(timerSeconds)}
-          </div>
-          <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap;">
-            <button class="btn-primary" onclick="toggleTimer()">${timerRunning ? '⏸ إيقاف مؤقت' : '▶ تشغيل المؤقت'}</button>
-            <button class="btn-soft" onclick="selectSessionStep(${curStep.num})">↺ إعادة الوقت</button>
-            ${curStep.num < 6 ? `<button class="btn-gold" onclick="selectSessionStep(${curStep.num + 1})">المرحلة التالية ←</button>` : `<button class="btn-gold" onclick="setTab('map')">🗺️ فتح خرائط النجوم</button>`}
-          </div>
-        </div>
-
-        <div class="grid-2">
-          <div class="gold-card">
-            <h3 class="sec-title"><span class="sec-accent"></span>مراحل الجلسة اليومية (20-25 دقيقة)</h3>
-            ${SESSION_STEPS.map(s => `
-              <div class="session-step ${s.num === activeSessionStep ? 'active-step' : ''}" style="cursor:pointer;" onclick="selectSessionStep(${s.num})">
-                <div class="step-circle">${s.num}</div>
-                <div style="flex:1;">
-                  <div style="display:flex; justify-content:space-between; align-items:center;">
-                    <strong>${esc(s.title)}</strong>
-                    <span class="badge badge-gold">${s.mins} ${s.mins === 1 ? 'دقيقة' : 'دقائق'}</span>
-                  </div>
-                  <div style="font-size:13.5px; color:var(--text-muted); margin-top:3px;">${esc(s.desc)}</div>
-                </div>
-              </div>
-            `).join('')}
-          </div>
-
-          <div style="display:flex; flex-direction:column; gap:16px;">
-            <div class="gold-card">
-              <h3 class="sec-title"><span class="sec-accent"></span>عداد طريقة التلقين للبيت الجديد</h3>
-              <div style="display:flex; flex-direction:column; gap:10px;">
-                <div class="rule-item" style="font-size:14.5px; padding:10px 14px;">
-                  <span class="rule-num" style="width:28px; height:28px; font-size:13px;">1</span>
-                  <span>اقرأ البيت، واشرح معناه بجملة أو قصة قصيرة.</span>
-                </div>
-                <div class="rule-item" style="font-size:14.5px; padding:10px 14px; justify-content:space-between;">
-                  <div style="display:flex; align-items:center; gap:10px;">
-                    <span class="rule-num" style="width:28px; height:28px; font-size:13px;">2</span>
-                    <span>الشطر الأول: جماعة بلحن ثابت (5 مرات)</span>
-                  </div>
-                  <button class="btn-${talqeenCounts.s2 >= 5 ? 'primary' : 'outline'} btn-sm" onclick="tapTalqeen('s2',5)">${talqeenCounts.s2} / 5</button>
-                </div>
-                <div class="rule-item" style="font-size:14.5px; padding:10px 14px; justify-content:space-between;">
-                  <div style="display:flex; align-items:center; gap:10px;">
-                    <span class="rule-num" style="width:28px; height:28px; font-size:13px;">3</span>
-                    <span>الشطر الثاني: خمس مرات كذلك</span>
-                  </div>
-                  <button class="btn-${talqeenCounts.s3 >= 5 ? 'primary' : 'outline'} btn-sm" onclick="tapTalqeen('s3',5)">${talqeenCounts.s3} / 5</button>
-                </div>
-                <div class="rule-item" style="font-size:14.5px; padding:10px 14px; justify-content:space-between;">
-                  <div style="display:flex; align-items:center; gap:10px;">
-                    <span class="rule-num" style="width:28px; height:28px; font-size:13px;">4</span>
-                    <span>البيت كاملاً (5 مرات) ثم يقرؤه كل طالب وحده</span>
-                  </div>
-                  <button class="btn-${talqeenCounts.s4 >= 5 ? 'primary' : 'outline'} btn-sm" onclick="tapTalqeen('s4',5)">${talqeenCounts.s4} / 5</button>
-                </div>
-                <div class="rule-item" style="font-size:14.5px; padding:10px 14px; justify-content:space-between;">
-                  <div style="display:flex; align-items:center; gap:10px;">
-                    <span class="rule-num" style="width:28px; height:28px; font-size:13px;">5</span>
-                    <span>اربطه بالبيت الذي قبله معاً (3 مرات)</span>
-                  </div>
-                  <button class="btn-${talqeenCounts.s5 >= 3 ? 'primary' : 'outline'} btn-sm" onclick="tapTalqeen('s5',3)">${talqeenCounts.s5} / 3</button>
-                </div>
-              </div>
-              <button class="btn-soft btn-sm" style="margin-top:10px;" onclick="talqeenCounts={s2:0,s3:0,s4:0,s5:0};render();">تصفير العداد لبيت جديد</button>
-            </div>
-
-            <div class="gold-card">
-              <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;">
-                <h3 class="sec-title" style="margin:0;"><span class="sec-accent"></span>وقت الألعاب (بطاقات الألعاب)</h3>
-                <button class="btn-gold btn-sm" onclick="drawRandomGame()">🎲 اسحب بطاقة لعبة</button>
-              </div>
-              ${drawnGame ? `
-                <div style="background:var(--emerald-light); border:1.5px solid var(--emerald); border-radius:12px; padding:14px;">
-                  <strong style="font-size:18px; color:var(--emerald-dark);">${esc(drawnGame.title)}</strong>
-                  <p style="margin:6px 0 0; font-size:14.5px;">${esc(drawnGame.desc)}</p>
-                </div>
-              ` : '<p style="color:var(--text-muted); margin:0;">اضغط «اسحب بطاقة لعبة» لاختيار لعبة عشوائية بعد إتمام الحفظ.</p>'}
-            </div>
-          </div>
-        </div>
-      `;
     }
 
     /* =====================================================================
@@ -2661,42 +2556,52 @@
     function renderLessonsView() {
       const isTeacher = session.role === 'teacher';
       const stu = getActiveStudent();
-      const visibleTexts = isTeacher ? state.texts : (stu ? getStudentTrackTexts(stu) : state.texts);
+      // Students see their own track's متون plus every extra lesson the teacher adds
+      const extraLessons = state.texts.filter(t => !OFFICIAL_TEXT_IDS.has(t.id));
+      const visibleTexts = isTeacher ? state.texts : (stu ? getStudentTrackTexts(stu).concat(extraLessons) : state.texts);
       const visibleSubs = isTeacher
         ? state.submissions
         : state.submissions.filter(s => s.studentId === (stu ? stu.id : ''));
+      const isWebUrl = u => /^https?:\/\//i.test(u || '');
 
       return `
         <div class="gold-card">
           <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:14px;">
             <h3 class="sec-title" style="margin:0;"><span class="sec-accent"></span>الدروس ونصوص المتون</h3>
-            <div style="display:flex; gap:8px; align-items:center;">
-              <button class="btn-soft btn-sm" onclick="lessonFontSize=Math.max(16,lessonFontSize-2);render();">أ-</button>
-              <button class="btn-soft btn-sm" onclick="lessonFontSize=Math.min(34,lessonFontSize+2);render();">أ+</button>
-              ${isTeacher ? `<button class="btn-primary btn-sm" onclick="openTextModal()">+ إضافة متن / درس جديد</button>` : ''}
+            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+              <button class="btn-soft btn-sm" onclick="lessonFontSize=Math.max(16,lessonFontSize-2);render();" aria-label="تصغير الخط">أ-</button>
+              <button class="btn-soft btn-sm" onclick="lessonFontSize=Math.min(34,lessonFontSize+2);render();" aria-label="تكبير الخط">أ+</button>
+              ${isTeacher ? `<button class="btn-primary btn-sm" onclick="openTextModal()">+ إضافة درس جديد</button>` : ''}
             </div>
           </div>
 
           <div style="display:flex; flex-direction:column; gap:14px;">
-            ${visibleTexts.map(t => `
+            ${visibleTexts.length ? visibleTexts.map(t => `
               <div style="border:1.5px solid var(--gold-border); border-radius:14px; padding:16px; background:#fffdf8;">
                 <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px;">
                   <div>
                     <strong class="book-font" style="font-size:22px; color:var(--emerald);">${esc(t.title)}</strong>
-                    <span class="badge badge-gold" style="margin-right:6px;">${t.verses} بيتاً</span>
-                    <div style="font-size:13px; color:var(--text-muted);">${esc(t.author)} — بحر ${esc(t.meter)}</div>
+                    ${Number(t.verses) > 0 ? `<span class="badge badge-gold" style="margin-right:6px;">${Number(t.verses)} بيتاً</span>` : ''}
+                    ${OFFICIAL_TEXT_IDS.has(t.id) ? '' : '<span class="badge badge-emerald" style="margin-right:6px;">درس</span>'}
+                    ${(t.author || t.meter) ? `<div style="font-size:13px; color:var(--text-muted);">${esc(t.author || '')}${t.author && t.meter ? ' — ' : ''}${t.meter ? 'بحر ' + esc(t.meter) : ''}</div>` : ''}
                   </div>
                   <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                    ${t.audioUrl ? `<a class="btn btn-outline btn-sm" href="${esc(t.audioUrl)}" target="_blank" rel="noopener">🔊 استماع صوتي</a>` : ''}
-                    ${t.pdfUrl ? `<a class="btn btn-soft btn-sm" href="${esc(t.pdfUrl)}" target="_blank" rel="noopener">📄 ملف PDF</a>` : ''}
-                    ${isTeacher ? `<button class="btn-soft btn-sm" onclick="openTextModal('${t.id}')">✏️ تعديل المحتوى</button>` : ''}
+                    ${isWebUrl(t.audioUrl) ? `<a class="btn btn-outline btn-sm" href="${esc(t.audioUrl)}" target="_blank" rel="noopener">🔗 رابط صوتي</a>` : ''}
+                    ${isWebUrl(t.pdfUrl) ? `<a class="btn btn-soft btn-sm" href="${esc(t.pdfUrl)}" target="_blank" rel="noopener">📄 ملف PDF</a>` : ''}
+                    ${isTeacher ? `
+                      <button class="btn-soft btn-sm" onclick="openTextModal('${t.id}')">✏️ تعديل</button>
+                      <button class="btn-danger btn-sm" onclick="deleteText('${t.id}')">🗑️ حذف</button>
+                    ` : ''}
                   </div>
                 </div>
-                <div class="book-font" style="margin-top:12px; white-space:pre-line; line-height:2; font-size:${lessonFontSize}px; color:#1f2822; background:#fff; padding:14px; border-radius:10px; border:1px solid #eee4cf;">
-                  ${esc(t.content || 'لم يُضف نص الأبيات بعد.')}
-                </div>
+                ${t.audioId ? `<div style="margin-top:12px;">${mediaPlayerHtml(t.audioId, 'استماع لصوت الدرس')}</div>` : ''}
+                ${(t.content || !t.audioId) ? `
+                  <div class="book-font" style="margin-top:12px; white-space:pre-line; line-height:2; font-size:${lessonFontSize}px; color:#1f2822; background:#fff; padding:14px; border-radius:10px; border:1px solid #eee4cf;">
+                    ${esc(t.content || 'لم يُضف نص الدرس بعد.')}
+                  </div>
+                ` : ''}
               </div>
-            `).join('')}
+            `).join('') : '<p style="color:var(--text-muted); margin:0;">لا توجد دروس بعد.</p>'}
           </div>
         </div>
 
@@ -2705,18 +2610,18 @@
             <h3 class="sec-title"><span class="sec-accent"></span>إرسال تسميع صوتي أو نصي للمعلم</h3>
             <div class="grid-2" style="margin-bottom:12px;">
               <div>
-                <label class="field-label">المنظومة</label>
+                <label class="field-label" for="subTextId">الدرس أو المنظومة</label>
                 <select id="subTextId">
                   ${visibleTexts.map(t => `<option value="${t.id}">${esc(t.title)}</option>`).join('')}
                 </select>
               </div>
               <div>
-                <label class="field-label">الأبيات المسمّعة</label>
+                <label class="field-label" for="subRange">الأبيات المسمّعة</label>
                 <input id="subRange" type="text" placeholder="مثال: الأبيات 1 إلى 5" />
               </div>
             </div>
             <div style="margin-bottom:12px;">
-              <label class="field-label">ملاحظة أو كتابة الأبيات (اختياري)</label>
+              <label class="field-label" for="subNote">ملاحظة أو كتابة الأبيات (اختياري)</label>
               <textarea id="subNote" rows="2" placeholder="اكتب ملاحظتك للمعلم أو اكتب الأبيات..."></textarea>
             </div>
             <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:12px;">
@@ -2725,11 +2630,18 @@
               </button>
               <label class="btn btn-soft" style="cursor:pointer;">
                 📁 رفع ملف صوتي
-                <input type="file" accept="audio/*" style="display:none;" onchange="handleAudioUpload(event)" />
+                <input type="file" accept="audio/*,.mp3,.m4a,.wav,.aac,.ogg" style="display:none;" onchange="handleAudioUpload(event)" />
               </label>
-              ${recordedAudioDataUrl ? `<audio controls src="${recordedAudioDataUrl}" style="height:38px;"></audio>` : ''}
+              ${recordedAudioDataUrl ? `
+                <span class="audio-row" style="flex:1 1 260px;">
+                  <audio controls src="${esc(recordedAudioDataUrl)}"></audio>
+                  <button type="button" class="btn-danger btn-sm" onclick="recordedAudioDataUrl='';render();">🗑️ حذف التسجيل</button>
+                </span>
+              ` : ''}
             </div>
-            <button class="btn-primary" onclick="submitRecitation()">إرسال التسميع للمعلم ✓</button>
+            <button class="btn-primary" onclick="submitRecitation()" ${submittingRecitation ? 'disabled' : ''}>
+              ${submittingRecitation ? '⏳ جارٍ الإرسال...' : 'إرسال التسميع للمعلم ✓'}
+            </button>
           </div>
         ` : ''}
 
@@ -2743,7 +2655,7 @@
                   <div style="border:1.5px solid ${sub.status === 'pending' ? '#e6be6a' : '#b7decb'}; border-radius:12px; padding:14px; background:#fffdf9;">
                     <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;">
                       <div>
-                        <strong>${esc(sub.studentName)}</strong> — <span style="color:var(--emerald); font-weight:700;">${esc(tx ? tx.shortTitle : '')}</span>
+                        <strong>${esc(sub.studentName)}</strong> — <span style="color:var(--emerald); font-weight:700;">${esc(tx ? tx.shortTitle : 'درس محذوف')}</span>
                         ${sub.verseRange ? ` (${esc(sub.verseRange)})` : ''}
                         <div style="font-size:12px; color:var(--text-muted);">${formatDateTime(sub.createdAt)}</div>
                       </div>
@@ -2752,13 +2664,14 @@
                       </span>
                     </div>
                     ${sub.note ? `<p style="margin:8px 0; white-space:pre-line;">${esc(sub.note)}</p>` : ''}
-                    ${sub.audioData ? `<audio controls src="${sub.audioData}" style="width:100%; margin:8px 0;"></audio>` : ''}
+                    ${isPlayableAudio(sub.audioData) ? `<audio controls src="${esc(sub.audioData)}" style="width:100%; margin:8px 0;"></audio>` : ''}
+                    ${sub.audioId ? `<div style="margin:8px 0;">${mediaPlayerHtml(sub.audioId, 'استماع للتسميع')}</div>` : ''}
                     ${sub.feedback ? `<div style="background:var(--emerald-light); padding:10px 12px; border-radius:10px; margin-top:8px;"><strong>تقييم المعلم:</strong> ${esc(sub.feedback)}</div>` : ''}
                     ${isTeacher ? `
                       <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap;">
                         <input id="fb_${sub.id}" type="text" value="${esc(sub.feedback || '')}" placeholder="اكتب تقييمك وتشجيعك للطالب..." style="flex:1; min-width:200px;" />
                         <button class="btn-primary btn-sm" onclick="gradeSubmission('${sub.id}')">حفظ التقييم</button>
-                        <button class="btn-danger btn-sm" onclick="deleteSubmission('${sub.id}')">حذف</button>
+                        <button class="btn-danger btn-sm" onclick="deleteSubmission('${sub.id}')">🗑️ حذف</button>
                       </div>
                     ` : ''}
                   </div>
@@ -2814,20 +2727,17 @@
 
     function handleAudioUpload(e) {
       const file = e.target.files[0];
-      if (!file) return;
-      if (file.size > 2.5 * 1024 * 1024) {
-        return showToast('حجم الملف كبير (الحد 2.5 ميجا).');
-      }
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        recordedAudioDataUrl = reader.result;
+      e.target.value = '';
+      readFileAsAudio(file, 15, media => {
+        recordedAudioDataUrl = media.dataUrl;
         render();
         showToast('تم إرفاق الملف الصوتي');
-      };
-      reader.readAsDataURL(file);
+      });
     }
 
-    function submitRecitation() {
+    let submittingRecitation = false;
+    async function submitRecitation() {
+      if (submittingRecitation) return;
       const stu = getActiveStudent();
       if (!stu) return;
       const textId = document.getElementById('subTextId').value;
@@ -2836,6 +2746,25 @@
       if (!verseRange && !note && !recordedAudioDataUrl) {
         return showToast('أضف تسجيلاً صوتياً أو اكتب الأبيات قبل الإرسال.');
       }
+      let audioId = '';
+      if (recordedAudioDataUrl) {
+        submittingRecitation = true;
+        render();
+        audioId = newMediaId('su');
+        const audio = recordedAudioDataUrl;
+        const ok = await putMedia(audioId, {
+          dataUrl: audio,
+          name: 'تسميع ' + stu.name,
+          size: Math.round(audio.length * 0.75),
+          type: (audio.match(/^data:([^;,]+)/) || [])[1] || ''
+        });
+        submittingRecitation = false;
+        if (!ok) {
+          render();
+          return showToast('تعذّر رفع التسجيل، تأكد من اتصال الإنترنت ثم أعد الإرسال.');
+        }
+        mediaCache[audioId] = audio;
+      }
       state.submissions.unshift({
         id: 'sub_' + Date.now(),
         studentId: stu.id,
@@ -2843,7 +2772,7 @@
         textId,
         verseRange,
         note,
-        audioData: recordedAudioDataUrl,
+        audioId,
         createdAt: Date.now(),
         status: 'pending',
         feedback: ''
@@ -2866,19 +2795,35 @@
     }
 
     function deleteSubmission(subId) {
-      state.submissions = state.submissions.filter(s => s.id !== subId);
-      saveState();
-      render();
+      const sub = state.submissions.find(s => s.id === subId);
+      if (!sub) return;
+      askConfirm('حذف تسميع', `هل تريد حذف تسميع ${sub.studentName}${(sub.audioId || sub.audioData) ? ' مع تسجيله الصوتي' : ''}؟ لا يمكن التراجع.`, 'نعم، احذف', () => {
+        state.submissions = state.submissions.filter(s => s.id !== subId);
+        if (sub.audioId) deleteMedia(sub.audioId);
+        saveState();
+        render();
+        showToast('تم حذف التسميع');
+      });
     }
 
     /* =====================================================================
        RANK LADDER & RULES (سُلَّم الألقاب وقوانين تحدّي الحُفّاظ)
     ===================================================================== */
+    const RANK_LEVELS = [
+      { key: 'crown', cls: 'rung-crown', title: 'تاج الحُفّاظ', req: 'ختم متون مسارك كلها' },
+      { key: 'gold', cls: 'rung-gold', title: 'الحافظ الذهبي', req: '140 بيتاً' },
+      { key: 'silver', cls: 'rung-silver', title: 'الحافظ الفضي', req: '80 بيتاً' },
+      { key: 'bronze', cls: 'rung-bronze', title: 'الحافظ البرونزي', req: '40 بيتاً' },
+      { key: 'beginner', cls: 'rung-beginner', title: 'الحافظ المبتدئ', req: '10 أبيات' }
+    ];
+    const RANK_ORDER = ['none', 'beginner', 'bronze', 'silver', 'gold', 'crown'];
+
     function renderLadderView() {
       const isTeacher = session.role === 'teacher';
       const activeStu = getActiveStudent();
-      // In student mode: show ONLY logged-in student (per PDF rule: لا مقارنة بين الصغير والكبير، فكل واحد ينافس نفسه)
+      // In student mode: show ONLY the logged-in student (كل واحد ينافس نفسه)
       const list = isTeacher ? state.students : (activeStu ? [activeStu] : []);
+      const myStats = !isTeacher && activeStu ? getStudentStats(activeStu) : null;
 
       const buckets = { crown: [], gold: [], silver: [], bronze: [], beginner: [] };
       list.forEach(s => {
@@ -2897,33 +2842,26 @@
             <p style="color:var(--text-muted); margin:4px 0 0;">
               يُحسب بمجموع ما حفظه الطالب من الأبيات ${!isTeacher ? '— كل واحد ينافس نفسه فقط!' : ''}
             </p>
+            ${myStats ? `
+              <div class="badge" style="background:${myStats.rank.color}; color:#fff; font-size:15px; padding:7px 16px; margin-top:10px;">
+                ${myStats.rank.key === 'none'
+                  ? `معك ${myStats.totalVerses} ★ — احفظ ${Math.max(0, 10 - myStats.totalVerses)} أبيات أخرى لتصل إلى «الحافظ المبتدئ»`
+                  : `لقبك الآن: ${esc(myStats.rank.title)}`}
+              </div>
+            ` : ''}
           </div>
           <div class="ladder-wrap">
-            <div class="ladder-rung rung-crown">
-              <div class="rung-title">★ تاج الحُفّاظ</div>
-              <div class="rung-req">ختم متون مسارك كلها</div>
-              <div class="rung-names">${renderPills(buckets.crown)}</div>
-            </div>
-            <div class="ladder-rung rung-gold">
-              <div class="rung-title">★ الحافظ الذهبي</div>
-              <div class="rung-req">140 بيتاً</div>
-              <div class="rung-names">${renderPills(buckets.gold)}</div>
-            </div>
-            <div class="ladder-rung rung-silver">
-              <div class="rung-title">★ الحافظ الفضي</div>
-              <div class="rung-req">80 بيتاً</div>
-              <div class="rung-names">${renderPills(buckets.silver)}</div>
-            </div>
-            <div class="ladder-rung rung-bronze">
-              <div class="rung-title">★ الحافظ البرونزي</div>
-              <div class="rung-req">40 بيتاً</div>
-              <div class="rung-names">${renderPills(buckets.bronze)}</div>
-            </div>
-            <div class="ladder-rung rung-beginner">
-              <div class="rung-title">★ الحافظ المبتدئ</div>
-              <div class="rung-req">10 أبيات</div>
-              <div class="rung-names">${renderPills(buckets.beginner)}</div>
-            </div>
+            ${RANK_LEVELS.map(lv => {
+              const mine = myStats && myStats.rank.key === lv.key;
+              return `
+                <div class="ladder-rung ${lv.cls} ${mine ? 'rung-you' : ''}">
+                  <div class="rung-title">★ ${lv.title}</div>
+                  <div class="rung-req">${lv.req}</div>
+                  <div class="rung-names">${renderPills(buckets[lv.key])}</div>
+                  ${mine ? '<div class="you-tag">⬅ أنت هنا</div>' : ''}
+                </div>
+              `;
+            }).join('')}
           </div>
         </div>
 
@@ -2942,6 +2880,20 @@
           </div>
         </div>
       `;
+    }
+
+    // Student's page colour follows the ladder; celebrate when a new level is reached
+    function applyRankTheme(stu) {
+      if (!stu) { document.body.removeAttribute('data-rank'); return; }
+      const rank = getStudentStats(stu).rank;
+      document.body.setAttribute('data-rank', rank.key);
+      const k = 'hurras_rank_seen_' + stu.id;
+      const seen = safeStorageGet(k);
+      if (seen === rank.key) return;
+      safeStorageSet(k, rank.key);
+      if (rank.key !== 'none' && RANK_ORDER.indexOf(rank.key) > RANK_ORDER.indexOf(seen || 'none')) {
+        setTimeout(() => showToast(`🎉 مبارك! وصلتَ إلى «${rank.title}»`), 2200);
+      }
     }
 
     /* =====================================================================
@@ -3146,12 +3098,26 @@
     }
 
     async function activateProtection() {
+      const oldKey = getClassKey();
       const oldEndpoint = getRtdbEndpoint();
       const newKey = newClassKey();
       const newEndpoint = endpointForKey(newKey);
+      const mediaIds = collectMediaIds();
       const nowTs = Date.now();
       showToast('جارٍ نقل البيانات إلى الموضع المحمي...');
       try {
+        for (const id of mediaIds) {
+          const r = await fetch(mediaEndpointFor(oldKey, id) + '?t=' + Date.now(), { cache: 'no-store' });
+          if (!r.ok) throw new Error('media get');
+          const m = await r.json();
+          if (!m) continue;
+          const w = await fetch(mediaEndpointFor(newKey, id), {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(m)
+          });
+          if (!w.ok) throw new Error('media put');
+        }
         const put = await fetch(newEndpoint, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
@@ -3187,6 +3153,7 @@
         const del = await fetch(oldEndpoint, { method: 'DELETE' });
         oldDeleted = del.ok;
       } catch (e) {}
+      mediaIds.forEach(id => { fetch(mediaEndpointFor(oldKey, id), { method: 'DELETE' }).catch(() => {}); });
       render();
       openProtectionModal(true, oldDeleted);
     }
@@ -3341,6 +3308,10 @@
       const m = document.getElementById('globalModal');
       if (m) m.classList.remove('open');
       pendingConfirm = null;
+      if (lessonRec) {
+        lessonRec.cancelled = true;
+        try { lessonRec.recorder.stop(); } catch (e) {}
+      }
     }
 
     function openStudentModal(stuId = null) {
@@ -3446,79 +3417,235 @@
       showToast(stuId ? 'تم تحديث بيانات الطالب' : `تمت إضافة الطالب ${name}`);
     }
 
+    let lessonDraft = { textId: '', pendingAudio: null, removeAudio: false };
+    let lessonRec = null;
+    let savingLesson = false;
+
     function openTextModal(textId = null) {
       const t = textId ? getTextById(textId) : null;
+      const official = !!(t && OFFICIAL_TEXT_IDS.has(t.id));
+      lessonDraft = { textId: t ? t.id : '', pendingAudio: null, removeAudio: false };
       openModal(`
         <div class="modal-head">
-          <h3 class="sec-title" style="margin:0;">${t ? `تعديل: ${esc(t.title)}` : 'إضافة متن / درس جديد'}</h3>
-          <button class="btn-soft btn-sm" onclick="closeModal()">✕</button>
+          <h3 class="sec-title" style="margin:0;">${t ? `تعديل: ${esc(t.title)}` : 'إضافة درس جديد'}</h3>
+          <button type="button" class="btn-soft btn-sm" onclick="closeModal()" aria-label="إغلاق">✕</button>
         </div>
         <form onsubmit="saveTextForm(event, '${t ? t.id : ''}')" style="display:flex; flex-direction:column; gap:12px;">
           <div>
-            <label class="field-label">اسم المنظومة / الدرس</label>
+            <label class="field-label" for="txTitle">اسم الدرس أو المنظومة</label>
             <input id="txTitle" value="${esc(t ? t.title : '')}" required />
           </div>
           <div class="grid-3">
             <div>
-              <label class="field-label">الناظم</label>
+              <label class="field-label" for="txAuthor">الناظم أو الشيخ</label>
               <input id="txAuthor" value="${esc(t ? t.author : '')}" />
             </div>
             <div>
-              <label class="field-label">البحر</label>
-              <input id="txMeter" value="${esc(t ? t.meter : 'الرجز')}" />
+              <label class="field-label" for="txMeter">البحر</label>
+              <input id="txMeter" value="${esc(t ? t.meter : '')}" />
             </div>
             <div>
-              <label class="field-label">عدد الأبيات</label>
-              <input id="txVerses" type="number" min="1" value="${t ? t.verses : 20}" required />
+              <label class="field-label" for="txVerses">عدد الأبيات${official ? '' : ' (اختياري)'}</label>
+              <input id="txVerses" type="number" inputmode="numeric" min="${official ? 1 : 0}" value="${t && Number(t.verses) > 0 ? Number(t.verses) : ''}" ${official ? 'required' : ''} />
             </div>
           </div>
           <div>
-            <label class="field-label">نص الأبيات أو الشرح</label>
+            <label class="field-label">🔊 صوت الدرس</label>
+            <div id="lessonAudioBox" style="border:1.5px dashed var(--gold-border); border-radius:12px; padding:12px; background:#fffdf8; display:flex; flex-direction:column; gap:10px;"></div>
+          </div>
+          <div>
+            <label class="field-label" for="txContent">نص الأبيات أو الشرح</label>
             <textarea id="txContent" rows="6" class="book-font" style="font-size:19px;">${esc(t ? t.content : '')}</textarea>
           </div>
           <div class="grid-2">
             <div>
-              <label class="field-label">رابط صوتي أو فيديو (اختياري)</label>
+              <label class="field-label" for="txAudio">رابط صوتي أو فيديو (اختياري)</label>
               <input id="txAudio" dir="ltr" placeholder="https://..." value="${esc(t ? t.audioUrl : '')}" />
             </div>
             <div>
-              <label class="field-label">رابط ملف PDF (اختياري)</label>
+              <label class="field-label" for="txPdf">رابط ملف PDF (اختياري)</label>
               <input id="txPdf" dir="ltr" placeholder="https://..." value="${esc(t ? t.pdfUrl : '')}" />
             </div>
           </div>
           <div style="display:flex; gap:8px; justify-content:flex-end;">
             <button type="button" class="btn-soft" onclick="closeModal()">إلغاء</button>
-            <button type="submit" class="btn-primary">حفظ المحتوى</button>
+            <button type="submit" class="btn-primary" id="txSaveBtn">حفظ الدرس</button>
           </div>
         </form>
       `);
+      renderLessonAudioBox();
     }
 
-    function saveTextForm(e, textId) {
+    function renderLessonAudioBox() {
+      const box = document.getElementById('lessonAudioBox');
+      if (!box) return;
+      const t = lessonDraft.textId ? getTextById(lessonDraft.textId) : null;
+      let html = '';
+      if (lessonRec) {
+        html = `<div class="note-warn" style="margin:0;">🔴 جارٍ التسجيل... اضغط «إيقاف التسجيل» عند الانتهاء.</div>`;
+      } else if (lessonDraft.pendingAudio) {
+        const a = lessonDraft.pendingAudio;
+        html = `
+          <div style="font-size:14px; font-weight:700; color:var(--emerald);">🆕 ${esc(a.name)} (${fmtSize(a.size)}) — يُرفع عند الحفظ</div>
+          <div class="audio-row">
+            <audio controls src="${esc(a.dataUrl)}"></audio>
+            <button type="button" class="btn-soft btn-sm" onclick="lessonDraft.pendingAudio=null;renderLessonAudioBox();">إلغاء</button>
+          </div>`;
+      } else if (t && t.audioId && !lessonDraft.removeAudio) {
+        html = `
+          <div class="audio-row">
+            <span style="font-size:14px; font-weight:700; color:var(--emerald); flex:1;">🔊 ${esc(t.audioName || 'صوت الدرس')}</span>
+            <button type="button" class="btn-danger btn-sm" onclick="lessonDraft.removeAudio=true;renderLessonAudioBox();">🗑️ حذف الصوت</button>
+          </div>`;
+      } else if (lessonDraft.removeAudio) {
+        html = `
+          <div class="audio-row">
+            <span style="font-size:14px; color:var(--danger); font-weight:700; flex:1;">سيُحذف صوت الدرس عند الحفظ.</span>
+            <button type="button" class="btn-soft btn-sm" onclick="lessonDraft.removeAudio=false;renderLessonAudioBox();">تراجع</button>
+          </div>`;
+      } else {
+        html = `<span style="font-size:13.5px; color:var(--text-muted);">لا يوجد صوت لهذا الدرس. سجّل صوتك أو ارفع ملفاً صوتياً.</span>`;
+      }
+      html += `
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="btn-${lessonRec ? 'danger' : 'outline'} btn-sm" onclick="toggleLessonRecording()">
+            ${lessonRec ? '⏹ إيقاف التسجيل' : '🎙️ تسجيل صوت'}
+          </button>
+          ${lessonRec ? '' : `
+            <label class="btn btn-soft btn-sm" style="cursor:pointer;">
+              📁 رفع ملف صوتي
+              <input type="file" accept="audio/*,.mp3,.m4a,.wav,.aac,.ogg" style="display:none;" onchange="handleLessonAudioFile(event)" />
+            </label>
+          `}
+        </div>`;
+      box.innerHTML = html;
+    }
+
+    function handleLessonAudioFile(e) {
+      const file = e.target.files[0];
+      e.target.value = '';
+      readFileAsAudio(file, 25, media => {
+        lessonDraft.pendingAudio = media;
+        lessonDraft.removeAudio = false;
+        renderLessonAudioBox();
+      });
+    }
+
+    async function toggleLessonRecording() {
+      if (lessonRec) {
+        try { lessonRec.recorder.stop(); } catch (e) {}
+        return;
+      }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+        return showToast(ENV.inApp
+          ? 'التسجيل لا يعمل داخل هذا التطبيق: افتح الرابط في Google Chrome أو Safari، أو ارفع ملفاً صوتياً.'
+          : 'المتصفح لا يدعم التسجيل هنا، ارفع ملفاً صوتياً بدلاً منه.');
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const mime = pickRecorderMime();
+        const recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+        const chunks = [];
+        const rec = { recorder, cancelled: false };
+        recorder.ondataavailable = ev => { if (ev.data && ev.data.size) chunks.push(ev.data); };
+        recorder.onstop = () => {
+          stream.getTracks().forEach(tr => tr.stop());
+          lessonRec = null;
+          if (rec.cancelled) return;
+          const type = (recorder.mimeType || mime || 'audio/webm').split(';')[0];
+          const blob = new Blob(chunks, { type });
+          const reader = new FileReader();
+          reader.onloadend = () => {
+            lessonDraft.pendingAudio = {
+              dataUrl: String(reader.result || ''),
+              name: 'تسجيل ' + new Date().toLocaleDateString('ar-QA'),
+              size: blob.size,
+              type
+            };
+            lessonDraft.removeAudio = false;
+            renderLessonAudioBox();
+          };
+          reader.readAsDataURL(blob);
+        };
+        lessonRec = rec;
+        recorder.start();
+        renderLessonAudioBox();
+      } catch (e) {
+        lessonRec = null;
+        renderLessonAudioBox();
+        showToast(ENV.inApp
+          ? 'الميكروفون لا يعمل داخل هذا التطبيق: افتح الرابط في Google Chrome أو Safari.'
+          : 'تعذّر الوصول للميكروفون، اسمح للمتصفح باستخدامه أو ارفع ملفاً صوتياً.');
+      }
+    }
+
+    async function saveTextForm(e, textId) {
       e.preventDefault();
+      if (savingLesson) return;
+      if (lessonRec) return showToast('أوقف التسجيل أولاً ثم احفظ.');
+      const t = textId ? getTextById(textId) : null;
+      const official = !!(t && OFFICIAL_TEXT_IDS.has(t.id));
       const title = document.getElementById('txTitle').value.trim();
       const author = document.getElementById('txAuthor').value.trim();
       const meter = document.getElementById('txMeter').value.trim();
-      const verses = Number(document.getElementById('txVerses').value) || 10;
+      const versesRaw = Number(normalizeDigits(document.getElementById('txVerses').value)) || 0;
+      const verses = official ? Math.max(1, versesRaw || Number(t.verses) || 1) : Math.max(0, versesRaw);
       const content = document.getElementById('txContent').value;
       const audioUrl = document.getElementById('txAudio').value.trim();
       const pdfUrl = document.getElementById('txPdf').value.trim();
+      if (!title) return showToast('اكتب اسم الدرس');
 
-      if (textId) {
-        const t = getTextById(textId);
-        if (t) Object.assign(t, { title, shortTitle: t.shortTitle || title, author, meter, verses, content, audioUrl, pdfUrl });
+      let audioId = t ? (t.audioId || '') : '';
+      let audioName = t ? (t.audioName || '') : '';
+      const oldAudioId = audioId;
+      if (lessonDraft.pendingAudio) {
+        savingLesson = true;
+        const btn = document.getElementById('txSaveBtn');
+        if (btn) { btn.disabled = true; btn.textContent = '⏳ جارٍ رفع الصوت...'; }
+        const newId = newMediaId('au');
+        const ok = await putMedia(newId, lessonDraft.pendingAudio);
+        savingLesson = false;
+        if (btn) { btn.disabled = false; btn.textContent = 'حفظ الدرس'; }
+        if (!ok) return showToast('تعذّر رفع الصوت، تأكد من اتصال الإنترنت ثم أعد الحفظ.');
+        mediaCache[newId] = lessonDraft.pendingAudio.dataUrl;
+        audioId = newId;
+        audioName = lessonDraft.pendingAudio.name;
+      } else if (lessonDraft.removeAudio) {
+        audioId = '';
+        audioName = '';
+      }
+      if (oldAudioId && oldAudioId !== audioId) deleteMedia(oldAudioId);
+
+      if (t) {
+        Object.assign(t, { title, shortTitle: official ? (t.shortTitle || title) : title, author, meter, verses, content, audioUrl, pdfUrl, audioId, audioName });
       } else {
         state.texts.push({
           id: 'tx_' + Date.now(),
           title, shortTitle: title, author, meter, verses,
-          audience: 'إضافي', category: 'عام', halfRecite: verses > 50,
-          content, audioUrl, pdfUrl
+          audience: 'درس إضافي', category: 'درس', halfRecite: verses > 50,
+          content, audioUrl, pdfUrl, audioId, audioName
         });
       }
       saveState();
       closeModal();
       render();
-      showToast('تم حفظ محتوى المتن بنجاح');
+      showToast(t ? 'تم حفظ التعديلات' : 'تمت إضافة الدرس');
+    }
+
+    function deleteText(textId) {
+      const t = getTextById(textId);
+      if (!t) return;
+      const inTrack = state.students.some(s => buildTrackIds(s.trackType, s.seerahChoice, s.aqeedahChoice).includes(textId));
+      const msg = inTrack
+        ? `«${t.title}» منظومة في مسار حفظ الطلاب؛ حذفها يزيلها من خرائطهم ومن حساب النجوم والرصيد. هل تريد حذفها نهائياً؟`
+        : `هل تريد حذف «${t.title}»${t.audioId ? ' مع صوته' : ''}؟ لا يمكن التراجع.`;
+      askConfirm('حذف درس', msg, 'نعم، احذف', () => {
+        state.texts = state.texts.filter(x => x.id !== textId);
+        if (t.audioId) deleteMedia(t.audioId);
+        saveState();
+        render();
+        showToast('تم حذف الدرس');
+      });
     }
 
     function openNotificationsModal() {
@@ -3597,6 +3724,7 @@
       document.title = `${state.settings.appName} — رحلة الحافظ`;
 
       if (!session) {
+        document.body.removeAttribute('data-rank');
         root.innerHTML = renderLogin();
         return;
       }
@@ -3616,7 +3744,6 @@
       if (activeTab === 'dashboard' && session.role === 'teacher') bodyHtml = renderTeacherDashboard();
       else if (activeTab === 'map') bodyHtml = renderMapView();
       else if (activeTab === 'guard') bodyHtml = renderGuardView();
-      else if (activeTab === 'session' && session.role === 'teacher') bodyHtml = renderSessionView();
       else if (activeTab === 'plan') bodyHtml = renderPlanView();
       else if (activeTab === 'lessons') bodyHtml = renderLessonsView();
       else if (activeTab === 'ladder') bodyHtml = renderLadderView();
@@ -3625,6 +3752,7 @@
 
       const unreadLogs = state.loginLogs.filter(l => !l.read).length;
       const stu = session.role === 'student' ? getActiveStudent() : null;
+      applyRankTheme(stu);
 
       root.innerHTML = `
         <div class="shell">
