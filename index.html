@@ -832,6 +832,16 @@
     .rank-row { display: grid; grid-template-columns: 16px minmax(0, 1fr) 84px 40px; gap: 8px; align-items: center; }
     .rank-dot { width: 16px; height: 16px; border-radius: 50%; }
 
+    /* Edit-anything mode */
+    #editBar { position: fixed; bottom: 0; left: 0; right: 0; z-index: 310; background: var(--emerald-dark); color: #fff; padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px)); box-shadow: 0 -6px 20px rgba(0,0,0,0.25); }
+    #editBar .eb-row { display: flex; justify-content: center; gap: 6px; margin-bottom: 6px; }
+    #editBar .eb-hint { text-align: center; font-size: 13px; }
+    body.text-editing .app-root, body.text-editing #globalModal { cursor: text; }
+    body.text-editing .tile { outline: 3px dashed #fff; outline-offset: -8px; }
+    body:has(#editBar .eb-row) .toast { bottom: 150px; z-index: 330; }
+    body:has(#editBar .eb-row) #globalModal { padding-bottom: 130px; }
+    body:has(#editBar .eb-row) #globalModal .modal-box { max-height: calc(100dvh - 160px); }
+
     /* Teacher's balance editor */
     .bal-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid #f0e8d6; }
     .bal-label { font-weight: 700; font-size: 15px; min-width: 0; }
@@ -871,6 +881,8 @@
   <div id="openBanner"></div>
   <div class="app-root" id="appRoot"></div>
   <div class="toast" id="toast"></div>
+  <div id="editBar" data-noedit style="display:none;"></div>
+  <div class="modal-backdrop" id="textBox" data-noedit style="z-index:320;"></div>
 
   <div class="modal-backdrop" id="globalModal" onclick="if(event.target===this)closeModal()">
     <div class="modal-box" id="globalModalContent" role="dialog" aria-modal="true"></div>
@@ -1700,7 +1712,12 @@
     }
 
     function getTodayScheduleInfo() {
-      const d = new Date().getDay(); // 0 Sun, 4 Thu, 5 Fri, 6 Sat
+      return scheduleFor(new Date().getDay());
+    }
+
+    function scheduleFor(d, original = false) { // 0 Sun, 4 Thu, 5 Fri, 6 Sat
+      const mine = !original && state.week && state.week[d];
+      if (mine) return { dayName: '', mode: '', title: mine.title, desc: mine.desc };
       const names = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
       if (d === 4) {
         return {
@@ -2035,6 +2052,7 @@
     ===================================================================== */
     async function handleLoginSubmit(e) {
       e.preventDefault();
+      stopTextEdit(true);
       const code = normalizeDigits(document.getElementById('loginCode').value);
       const pin = normalizeDigits(document.getElementById('loginPin').value);
       if (!cloudReady && navigator.onLine !== false) {
@@ -2082,6 +2100,7 @@
     }
 
     function logout() {
+      stopTextEdit(true);
       closeModal();
       activeTab = 'home';
       saveSession(null);
@@ -2128,7 +2147,7 @@
     function getNavItems() {
       const pendingSubs = state.submissions.filter(s => s.status === 'pending').length;
       if (session.role === 'teacher') {
-        return [
+        return editedTiles('teacher', [
           { id: 'map', label: 'نجوم الطلاب', icon: '⭐', color: '#c9a227' },
           { id: 'lessons', label: 'الدروس الصوتية', icon: '🎧', color: '#1b5e43' },
           { id: 'recite', label: 'التسميعات', icon: '🎙️', color: '#2f7d9a', badge: pendingSubs || '' },
@@ -2137,14 +2156,24 @@
           { id: 'plan', label: 'المتون والمسارات', icon: '📚', color: '#4d7c5f' },
           { id: 'students', label: 'الطلاب', icon: '👥', color: '#5d6d7e' },
           { id: 'settings', label: 'الإعدادات', icon: '⚙️', color: '#7a6a55' }
-        ];
+        ]);
       }
-      return [
+      return editedTiles('student', [
         { id: 'lessons', label: 'درسي', icon: '🎧', color: '#1b5e43' },
         { id: 'recite', label: 'سمّعني', icon: '🎙️', color: '#2f7d9a' },
         { id: 'map', label: 'نجومي', icon: '⭐', color: '#c9a227' },
         { id: 'ladder', label: 'لقبي', icon: '🏆', color: '#b5753a' }
-      ];
+      ]);
+    }
+
+    // The teacher's own names, pictures, colours and order for the home tiles
+    function editedTiles(role, items) {
+      const mine = (state.tiles || {})[role] || {}, order = (state.tileOrder || {})[role] || [];
+      const at = t => { const i = order.indexOf(t.id); return i < 0 ? 100 : i; };
+      return items.map(t => {
+        const m = mine[t.id] || {};
+        return { ...t, label: m.label || t.label, icon: m.icon || t.icon, color: /^#[0-9a-f]{6}$/i.test(m.color || '') ? m.color : t.color, hidden: !!m.hidden && t.id !== 'settings' };
+      }).sort((a, b) => at(a) - at(b));
     }
 
     function activeStudents() {
@@ -2169,9 +2198,9 @@
     ===================================================================== */
     function renderHome(navItems) {
       const isTeacher = session.role === 'teacher';
-      const tiles = items => items.map(t => `
-        <button class="tile" style="background:${t.color};" onclick="${t.action || `setTab('${t.id}')`}">
-          <span class="ti">${t.icon}</span>
+      const tiles = items => items.filter(t => !t.hidden || textEdit).map(t => `
+        <button class="tile" data-tile="${t.id}" style="background:${t.color};${t.hidden ? ' opacity:0.4;' : ''}" onclick="${t.action || `setTab('${t.id}')`}">
+          <span class="ti">${esc(t.icon)}</span>
           <span>${esc(t.label)}</span>
           ${t.badge ? `<span class="tb">${t.badge}</span>` : ''}
         </button>
@@ -3563,7 +3592,21 @@
     ===================================================================== */
     function renderSettingsView() {
       const cfg = state.settings;
+      const edits = Object.keys(state.textEdits || {}).length;
       return `
+        <div class="gold-card" data-noedit style="background:#fff9eb;">
+          <h3 class="sec-title"><span class="sec-accent"></span>✏️ تعديل كل ما في التطبيق</h3>
+          <p style="margin:0 0 12px; font-size:14.5px; color:var(--text-muted);">شغّل وضع التعديل، ثم المس أي نص أو مربع في أي شاشة لتغيّره، ومنها شاشة الطالب وشاشة الدخول.</p>
+          <button class="btn-gold big-btn" style="width:100%;" onclick="startTextEdit()">✏️ تشغيل وضع التعديل</button>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
+            <button class="btn-outline btn-sm" onclick="openWeekModal()">📅 برنامج الأسبوع</button>
+            <button class="btn-outline btn-sm" onclick="openRanksModal()">🏆 الألقاب</button>
+            <button class="btn-outline btn-sm" onclick="openRulesModal()">📜 القوانين</button>
+            <button class="btn-outline btn-sm" onclick="setTab('plan')">📚 المتون والمسارات</button>
+            ${edits || state.tiles || state.tileOrder ? `<button class="btn-danger btn-sm" onclick="resetAllTexts()">↺ إرجاع النصوص والمربعات الأصلية</button>` : ''}
+          </div>
+        </div>
+
         <div class="grid-2">
           <div class="gold-card">
             <h3 class="sec-title"><span class="sec-accent"></span>إعدادات التطبيق وحساب المعلم</h3>
@@ -3599,6 +3642,10 @@
                   <label class="field-label">ريال الحارس</label>
                   <input id="setGuardRiyal" type="number" min="1" value="${cfg.guardianRiyal}" />
                 </div>
+              </div>
+              <div>
+                <label class="field-label" for="setCurrency">اسم العملة</label>
+                <input id="setCurrency" value="${esc(cfg.currencyName)}" />
               </div>
               <button type="submit" class="btn-primary">💾 حفظ الإعدادات</button>
             </form>
@@ -3795,6 +3842,7 @@
       state.settings.riyalPerVerse = Number(document.getElementById('setRiyalVerse').value) || 1;
       state.settings.completionMultiplier = Number(document.getElementById('setMult').value) || 2;
       state.settings.guardianRiyal = Number(document.getElementById('setGuardRiyal').value) || 1;
+      state.settings.currencyName = document.getElementById('setCurrency').value.trim() || 'ريال';
       document.title = state.settings.appName;
       saveState();
       render();
@@ -5611,7 +5659,7 @@
               ${isHome
                 ? `<span class="brand-icon" style="width:44px; height:44px;">${LOGO_SVG_SMALL}</span>`
                 : `<button class="home-btn" onclick="setTab('home')" aria-label="الرئيسية" title="الرئيسية">🏠</button>`}
-              <h1 class="page-heading">${isHome ? esc(state.settings.appName) : `${currentNav.icon} ${esc(currentNav.label)}`}</h1>
+              <h1 class="page-heading">${isHome ? esc(state.settings.appName) : `${esc(currentNav.icon)} ${esc(currentNav.label)}`}</h1>
             </div>
             <div class="topbar-actions">
               ${session.role === 'teacher' ? `
@@ -5636,6 +5684,330 @@
           </main>
         </div>
       `;
+    }
+
+    /* =====================================================================
+       EDIT ANYTHING: the teacher taps a text or a tile on any screen and changes it.
+       state.textEdits = { original text: new text }; numbers and names inside a text
+       are kept as ⟦1⟧, ⟦2⟧... so they go on changing by themselves.
+    ===================================================================== */
+    let textEdit = null; // { on: tapping edits, view: 'teacher'|'student'|'login', back: teacher session }
+    const textSeen = new WeakMap(); // text node -> { orig, shown }
+    const TEXT_SKIP = 'script,style,textarea,[data-noedit]';
+
+    // Names and titles that come from the data, with the place where each one is edited
+    function dataNames() {
+      const out = [], add = (text, open) => { const v = String(text || '').replace(/\s+/g, ' ').trim(); if (v.length > 1) out.push({ text: v, open }); };
+      state.students.forEach(x => add(x.name, () => openStudentModal(x.id)));
+      state.texts.forEach(t => [t.title, t.shortTitle, t.author].forEach(v => add(v, () => openTextModal(t.id))));
+      getRanks().forEach(k => add(k.title, () => openRanksModal()));
+      Object.keys(state.recitations || {}).forEach(id => recitationsOf(id).forEach(v => add(v.voice, () => openRenameVoice(id, v.id))));
+      add(state.settings.appName, () => goSettings());
+      add(state.settings.teacherName, () => goSettings());
+      return out.sort((a, b) => b.text.length - a.text.length);
+    }
+
+    function goSettings() {
+      if (textEdit) setEditView('teacher');
+      closeModal();
+      setTab('settings');
+      showToast('غيّره من «إعدادات التطبيق وحساب المعلم»');
+    }
+
+    let namesCache = null; // rebuilt for each pass over the page
+    function textKey(str) {
+      const vals = [];
+      const put = v => { vals.push(v); return '⟦' + vals.length + '⟧'; };
+      const names = namesCache || dataNames();
+      // no look-behind here: older iPads do not support it
+      const re = new RegExp((names.length ? '(^|[^\\p{L}\\p{M}])(' + names.map(n => n.text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')(?![\\p{L}\\p{M}])|' : '(\\u0000)(\\u0000)|') + '[0-9\\u0660-\\u0669]+', 'gu');
+      return { key: str.replace(/\s+/g, ' ').trim().replace(re, (m, before, name) => name ? before + put(name) : put(m)), vals };
+    }
+
+    function fillText(tpl, vals) {
+      return tpl.replace(/⟦(\d+)⟧/g, (m, n) => vals[n - 1] === undefined ? '' : vals[n - 1]);
+    }
+
+    function hasLetters(key) { return /\p{L}/u.test(key.replace(/⟦\d+⟧/g, '')); }
+
+    function editedText(str) { // null when the teacher did not change this text
+      const edits = state.textEdits || {};
+      if (!/\p{L}/u.test(str)) return null;
+      const { key, vals } = textKey(str);
+      return Object.prototype.hasOwnProperty.call(edits, key) ? fillText(String(edits[key]), vals) : null;
+    }
+
+    function originalOf(node) {
+      const seen = textSeen.get(node);
+      return seen && seen.shown === node.data ? seen.orig : node.data;
+    }
+
+    function paintTexts(root) {
+      if (!Object.keys(state.textEdits || {}).length && !paintTexts.used) return;
+      paintTexts.used = true;
+      namesCache = dataNames();
+      try {
+        const one = node => {
+          if (!node.parentElement || node.parentElement.closest(TEXT_SKIP)) return;
+          const orig = originalOf(node), to = editedText(orig);
+          const shown = to === null ? orig : /^\s*/.exec(orig)[0] + (to || (textEdit ? '⬚ محذوف' : '')) + /\s*$/.exec(orig)[0];
+          if (node.data !== shown) node.data = shown;
+          textSeen.set(node, { orig, shown });
+          const btn = node.parentElement.closest('button, a.btn');
+          if (btn && to === '') btn.style.display = btn.textContent.trim() ? '' : 'none';
+        };
+        if (root.nodeType === 3) return one(root);
+        if (root.nodeType !== 1) return;
+        const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), nodes = [];
+        while (walk.nextNode()) if (walk.currentNode.data.trim()) nodes.push(walk.currentNode);
+        nodes.forEach(one);
+        [root, ...root.querySelectorAll('[placeholder]')].forEach(el => {
+          if (!el.placeholder || el.closest('[data-noedit]')) return;
+          if (el.dataset.ph === undefined) el.dataset.ph = el.placeholder;
+          const to = editedText(el.dataset.ph);
+          el.placeholder = to === null ? el.dataset.ph : to;
+        });
+      } finally { namesCache = null; }
+    }
+
+    new MutationObserver(list => {
+      list.forEach(m => m.addedNodes.forEach(n => { if (n.isConnected) paintTexts(n); }));
+    }).observe(document.body, { childList: true, subtree: true });
+
+    function startTextEdit() {
+      if (!session || session.role !== 'teacher') return;
+      closeModal();
+      textEdit = { on: true, view: 'teacher', back: session };
+      setTab('home');
+      paintTexts(document.body);
+      renderEditBar();
+    }
+
+    function stopTextEdit(quiet = false) {
+      if (!textEdit) return;
+      session = textEdit.back;
+      textEdit = null;
+      closeTextBox();
+      renderEditBar();
+      if (quiet) return;
+      closeModal();
+      setTab('settings');
+      paintTexts(document.body);
+      showToast('انتهى وضع التعديل');
+    }
+
+    // Look at the student's screen or the login screen without leaving the teacher's account
+    function setEditView(v) {
+      if (!textEdit || textEdit.view === v) return;
+      const stu = getPreviewStudent();
+      if (v === 'student' && !stu) return showToast('أضف طالباً أولاً لترى شاشته.');
+      closeModal();
+      textEdit.view = v;
+      session = v === 'teacher' ? textEdit.back : v === 'student' ? { role: 'student', studentId: stu.id } : null;
+      activeTab = 'home';
+      render();
+      renderEditBar();
+      window.scrollTo(0, 0);
+    }
+
+    function getPreviewStudent() {
+      return activeStudents().find(x => x.id === selectedStudentId) || activeStudents()[0];
+    }
+
+    function setEditOn(on) { if (textEdit) { textEdit.on = on; renderEditBar(); } }
+
+    function renderEditBar() {
+      const bar = document.getElementById('editBar');
+      document.body.classList.toggle('text-editing', !!(textEdit && textEdit.on));
+      document.body.style.paddingBottom = textEdit ? '130px' : '';
+      if (!textEdit) { bar.innerHTML = ''; bar.style.display = 'none'; return; }
+      const b = (on, call, label) => `<button type="button" class="${on ? 'btn-gold' : 'btn-soft'} btn-sm" aria-pressed="${on}" onclick="${call}">${label}</button>`;
+      bar.style.display = 'block';
+      bar.innerHTML = `
+        <div class="eb-row">${b(textEdit.on, 'setEditOn(true)', '✏️ عدّل')}${b(!textEdit.on, 'setEditOn(false)', '👆 تنقّل')}<button type="button" class="btn-primary btn-sm" style="border:1px solid #fff;" onclick="stopTextEdit()">✓ إنهاء</button></div>
+        <div class="eb-row">${b(textEdit.view === 'teacher', "setEditView('teacher')", 'شاشة المعلم')}${b(textEdit.view === 'student', "setEditView('student')", 'شاشة الطالب')}${b(textEdit.view === 'login', "setEditView('login')", 'شاشة الدخول')}</div>
+        <div class="eb-hint">${textEdit.on ? 'المس أي نص أو مربع لتغييره' : 'تنقّل بين الصفحات، ثم ارجع إلى «عدّل»'}</div>`;
+    }
+
+    ['mousedown', 'pointerdown', 'submit', 'change', 'click'].forEach(type => document.addEventListener(type, e => {
+      if (!textEdit || !textEdit.on || !e.target.closest || e.target.closest('#editBar, #textBox')) return;
+      e.stopImmediatePropagation();
+      if (type !== 'pointerdown') e.preventDefault();
+      if (type === 'click') pickText(e);
+    }, true));
+
+    function pickText(e) {
+      const tile = e.target.closest('[data-tile]');
+      if (tile) return openTileBox(tile.dataset.tile);
+      if (e.target.closest('[data-noedit]')) return showToast('هذه البطاقة لا تُعدّل. لفتح ما فيها اختر «تنقّل».');
+      if (e.target.dataset && e.target.dataset.ph !== undefined || e.target.placeholder) return openTextBox(e.target.dataset.ph || e.target.placeholder);
+      const walk = document.createTreeWalker(e.target, NodeFilter.SHOW_TEXT);
+      let best = null, bestD = 16;
+      while (walk.nextNode()) {
+        const n = walk.currentNode;
+        if (!/\p{L}|\d/u.test(originalOf(n)) || n.parentElement.closest(TEXT_SKIP)) continue;
+        const range = document.createRange();
+        range.selectNodeContents(n);
+        Array.from(range.getClientRects()).forEach(q => {
+          const d = Math.hypot(Math.max(q.left - e.clientX, 0, e.clientX - q.right), Math.max(q.top - e.clientY, 0, e.clientY - q.bottom));
+          if (d < bestD) { bestD = d; best = n; }
+        });
+      }
+      if (best) openTextBox(originalOf(best));
+    }
+
+    // A text that belongs to the data opens in its own editor
+    function openOwner(str) {
+      const t = str.replace(/\s+/g, ' ').trim(), same = v => String(v || '').replace(/\s+/g, ' ').trim() === t;
+      const game = state.games.find(g => same(g.title) || same(g.desc)), today = getTodayScheduleInfo();
+      let open = state.rules.some(same) ? openRulesModal : game ? () => addGamePrompt(game.id) : same(today.title) || same(today.desc) ? openWeekModal : null;
+      const { key, vals } = textKey(str);
+      if (!open && !hasLetters(key)) {
+        const own = dataNames().find(n => vals.includes(n.text));
+        if (!own) { showToast('هذا رقم يحسبه التطبيق؛ تغيّره من صفحة الطالب أو الإعدادات.'); return true; }
+        open = own.open;
+      }
+      if (!open) return false;
+      setEditOn(false);
+      open();
+      return true;
+    }
+
+    function openTextBox(orig) {
+      if (openOwner(orig)) return;
+      const { key, vals } = textKey(orig);
+      const edited = editedText(orig), now = edited === null ? orig.replace(/\s+/g, ' ').trim() : edited;
+      textEdit.box = { key, vals };
+      showTextBox(`
+        <h3 class="sec-title" style="margin:0 0 10px;">✏️ تغيير النص</h3>
+        <textarea id="tbText" rows="3" aria-label="النص">${esc(now)}</textarea>
+        ${vals.length ? '<p style="margin:6px 0 0; font-size:13px; color:var(--text-muted);">الأرقام والأسماء الموجودة هنا تتغير تلقائياً، فاتركها كما هي في مكانها.</p>' : ''}
+        <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:12px;">
+          <button type="button" class="btn-primary" style="flex:1;" onclick="saveText(document.getElementById('tbText').value)">💾 حفظ</button>
+          <button type="button" class="btn-soft" onclick="closeTextBox()">إلغاء</button>
+          <button type="button" class="btn-danger" onclick="saveText('')">🗑️ حذف النص</button>
+          ${edited === null ? '' : '<button type="button" class="btn-outline" onclick="saveText(null)">↺ الأصلي</button>'}
+        </div>`);
+    }
+
+    function saveText(value) {
+      const { key, vals } = textEdit.box, edits = { ...(state.textEdits || {}) };
+      if (value === null) delete edits[key];
+      else {
+        // put the marks back in place of the numbers and names that were left as they are
+        const left = vals.slice();
+        const tpl = textKey(value.replace(/[⟦⟧]/g, ''));
+        const out = fillText(tpl.key, tpl.vals.map(v => {
+          const i = left.indexOf(v);
+          if (i < 0) return v;
+          left[i] = null;
+          return '⟦' + (i + 1) + '⟧';
+        }));
+        if (out === key) delete edits[key]; else edits[key] = out;
+      }
+      state.textEdits = edits;
+      finishBox(value === null ? 'عاد النص الأصلي' : value.trim() ? 'تغيّر النص' : 'حُذف النص، ويمكنك إرجاعه من وضع التعديل');
+    }
+
+    function finishBox(msg) {
+      paintTexts.used = true;
+      saveState();
+      closeTextBox();
+      render();
+      paintTexts(document.body);
+      showToast(msg);
+    }
+
+    function openTileBox(id) {
+      const role = session.role, items = getNavItems(), t = items.find(x => x.id === id);
+      if (!t) return;
+      showTextBox(`
+        <h3 class="sec-title" style="margin:0 0 10px;">✏️ تعديل المربع</h3>
+        <div style="display:grid; grid-template-columns:1fr 84px 64px; gap:8px; align-items:end;">
+          <div><label class="field-label" for="tlLabel">الاسم</label><input id="tlLabel" value="${esc(t.label)}" /></div>
+          <div><label class="field-label" for="tlIcon">الصورة</label><input id="tlIcon" value="${esc(t.icon)}" style="text-align:center; font-size:24px; padding:6px;" /></div>
+          <div><label class="field-label" for="tlColor">اللون</label><input id="tlColor" type="color" value="${t.color}" style="height:48px; padding:4px;" /></div>
+        </div>
+        <p style="margin:6px 0 0; font-size:13px; color:var(--text-muted);">اختر الصورة من رموز لوحة المفاتيح 😀</p>
+        ${id === 'settings' ? '' : `<label style="display:flex; align-items:center; gap:8px; margin-top:12px; font-weight:700;"><input id="tlHide" type="checkbox" style="width:22px; height:22px;" ${t.hidden ? 'checked' : ''} /> إخفاء هذا المربع</label>`}
+        <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:12px;">
+          <button type="button" class="btn-primary" style="flex:1;" onclick="saveTile('${role}','${id}')">💾 حفظ</button>
+          <button type="button" class="btn-soft" onclick="closeTextBox()">إلغاء</button>
+          <button type="button" class="btn-soft" ${items[0].id === id ? 'disabled' : ''} onclick="moveTile('${role}','${id}',-1)">تقديم →</button>
+          <button type="button" class="btn-soft" ${items[items.length - 1].id === id ? 'disabled' : ''} onclick="moveTile('${role}','${id}',1)">← تأخير</button>
+          <button type="button" class="btn-outline" onclick="saveTile('${role}','${id}',true)">↺ الأصلي</button>
+        </div>`);
+    }
+
+    function saveTile(role, id, original = false) {
+      const all = { ...(state.tiles || {}) }, mine = { ...(all[role] || {}) }, val = x => document.getElementById(x).value.trim();
+      if (original) delete mine[id];
+      else mine[id] = { label: val('tlLabel'), icon: val('tlIcon'), color: val('tlColor'), hidden: !!(document.getElementById('tlHide') || {}).checked };
+      all[role] = mine;
+      state.tiles = all;
+      finishBox('تغيّر المربع');
+    }
+
+    function moveTile(role, id, d) {
+      const ids = getNavItems().map(t => t.id), i = ids.indexOf(id);
+      ids.splice(i + d, 0, ids.splice(i, 1)[0]);
+      state.tileOrder = { ...(state.tileOrder || {}), [role]: ids };
+      finishBox('تغيّر ترتيب المربعات');
+    }
+
+    function showTextBox(html) {
+      const box = document.getElementById('textBox');
+      box.innerHTML = `<div class="modal-box">${html}</div>`;
+      box.classList.add('open');
+    }
+
+    function closeTextBox() {
+      const box = document.getElementById('textBox');
+      box.classList.remove('open');
+      box.innerHTML = '';
+    }
+
+    function resetAllTexts() {
+      askConfirm('إرجاع النصوص الأصلية', 'ستعود كل النصوص والمربعات التي غيّرتها إلى أصلها. ولا يتأثر شيء من بيانات الطلاب والمتون والألقاب والقوانين. هل تريد ذلك؟', 'نعم، أرجعها', () => {
+        state.textEdits = {};
+        delete state.tiles;
+        delete state.tileOrder;
+        finishBox('عادت النصوص الأصلية');
+      });
+    }
+
+    function openWeekModal() {
+      const names = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+      openModal(`
+        <div class="modal-head">
+          <h3 class="sec-title" style="margin:0;">📅 برنامج الأسبوع</h3>
+          <button type="button" class="btn-soft btn-sm" onclick="closeModal()" aria-label="إغلاق">✕</button>
+        </div>
+        <p style="margin:0 0 10px; font-size:14px; color:var(--text-muted);">يظهر برنامج اليوم في أعلى شاشتك الرئيسية.</p>
+        <form onsubmit="saveWeek(event)" style="display:flex; flex-direction:column; gap:14px;">
+          ${[6, 0, 1, 2, 3, 4, 5].map(d => { const w = scheduleFor(d); return `
+            <div>
+              <label class="field-label" for="wk_t_${d}">${names[d]}</label>
+              <input id="wk_t_${d}" value="${esc(w.title)}" style="margin-bottom:6px;" />
+              <textarea id="wk_d_${d}" rows="2" aria-label="تفصيل ${names[d]}">${esc(w.desc)}</textarea>
+            </div>`; }).join('')}
+          <button type="submit" class="btn-primary">💾 حفظ البرنامج</button>
+          <button type="button" class="btn-soft" onclick="delete state.week;saveState();closeModal();render();showToast('عاد البرنامج الأصلي');">↺ البرنامج الأصلي</button>
+        </form>`);
+    }
+
+    function saveWeek(e) {
+      e.preventDefault();
+      const week = {};
+      for (let d = 0; d < 7; d++) {
+        const o = scheduleFor(d, true), title = document.getElementById('wk_t_' + d).value.trim(), desc = document.getElementById('wk_d_' + d).value.trim();
+        if (title !== o.title || desc !== o.desc) week[d] = { title, desc };
+      }
+      state.week = week;
+      saveState();
+      closeModal();
+      render();
+      showToast('تم حفظ برنامج الأسبوع');
     }
 
     // Boot
