@@ -829,6 +829,15 @@
     .track-item button { min-height: 34px; padding: 4px 9px; }
     .stu-check { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid #e7decb; border-radius: 10px; background: #fffdf8; cursor: pointer; }
     .stu-check input { width: 20px; height: 20px; flex: none; }
+    /* Teacher's balance editor */
+    .bal-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid #f0e8d6; }
+    .bal-label { font-weight: 700; font-size: 15px; min-width: 0; }
+    .bal-label small { color: var(--text-muted); font-weight: 500; }
+    .bal-ctl { display: flex; gap: 5px; flex-shrink: 0; }
+    .bal-btn { width: 40px; min-height: 42px; padding: 0; font-size: 19px; }
+    .bal-inp { width: 58px; padding: 6px 4px; text-align: center; font-weight: 800; font-size: 17px; }
+    button:disabled { opacity: 0.4; cursor: default; }
+
     /* Home screen: a few big square tiles */
     .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
     @media (min-width: 700px) { .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
@@ -1148,6 +1157,7 @@
         guardianShields: 0,    // total shields earned in سجل الحراسة
         forgottenNotes: [],    // [{ id, textId, note, date, resolved }]
         payoutHistory: [],     // [{ date, amount, note }]
+        adjustRiyals: 0,       // teacher's manual correction of the total (+/-)
         teacherNotes: [],      // [{ date, text }]
         lastSeen: null
       };
@@ -1596,7 +1606,8 @@
 
       const verseRiyals = totalVerses * riyalRate;
       const guardianEarned = Number(stu.guardianRiyals || 0);
-      const totalEarned = verseRiyals + completionBonusRiyals + guardianEarned;
+      const baseEarned = verseRiyals + completionBonusRiyals + guardianEarned;
+      const totalEarned = Math.max(0, baseEarned + Number(stu.adjustRiyals || 0));
       const paid = Number(stu.paidRiyals || 0);
       const pendingRiyals = Math.max(0, totalEarned - paid);
       const trackTotal = getStudentTrackTotalVerses(stu);
@@ -1635,6 +1646,7 @@
         verseRiyals,
         completionBonusRiyals,
         guardianEarned,
+        baseEarned,
         totalEarned,
         paid,
         pendingRiyals,
@@ -2256,6 +2268,7 @@
               </div>
             </div>
           </div>
+          ${isTeacher ? `<button type="button" class="btn-primary" style="width:100%; margin-top:14px;" onclick="openBalanceModal('${stu.id}')">✏️ تعديل النجوم والرصيد والدروع</button>` : ''}
 
           ${activeForgotten.length ? `
             <div style="margin-top:14px; background:#fff8e6; border:1.5px solid #e6be6a; border-radius:12px; padding:12px 14px;">
@@ -2364,7 +2377,7 @@
           <div class="gold-card">
             <h3 class="sec-title"><span class="sec-accent"></span>💵 صرف مستحقات الجمعة</h3>
             <p style="margin:0 0 10px; font-size:14px; color:var(--text-muted);">
-              لا خصم من الرصيد أبداً • إجمالي المكسب: <strong>${st.totalEarned} ${cur}</strong> • صُرف سابقاً: <strong>${st.paid} ${cur}</strong>
+              إجمالي المكسب: <strong>${st.totalEarned} ${cur}</strong> • صُرف سابقاً: <strong>${st.paid} ${cur}</strong>
             </p>
             <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
               <div style="background:#fbf1d6; border:1.5px solid var(--gold); padding:8px 16px; border-radius:12px; text-align:center;">
@@ -2372,6 +2385,7 @@
                 <div style="font-size:22px; font-weight:800; color:var(--emerald);">${st.pendingRiyals} ${cur}</div>
               </div>
               ${isTeacher && st.pendingRiyals > 0 ? `<button class="btn-primary" onclick="payoutFriday('${stu.id}', ${st.pendingRiyals})">💵 اعتماد صرف المستحق</button>` : ''}
+              ${isTeacher ? `<button type="button" class="btn-outline btn-sm" onclick="openBalanceModal('${stu.id}')">✏️ تعديل الصرف أو حذفه</button>` : ''}
             </div>
             ${(stu.payoutHistory && stu.payoutHistory.length) ? `
               <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:12px;">
@@ -2433,6 +2447,7 @@
       const idx = stu.memorized[textId].indexOf(verseNum);
       if (idx >= 0) {
         stu.memorized[textId].splice(idx, 1);
+        clampAdjust(stu);
       } else {
         stu.memorized[textId].push(verseNum);
         stu.memorized[textId].sort((a, b) => a - b);
@@ -2479,6 +2494,7 @@
       if (!stu.completedTexts) stu.completedTexts = {};
       if (stu.completedTexts[textId] && stu.completedTexts[textId].doubled) {
         delete stu.completedTexts[textId];
+        clampAdjust(stu);
         showToast('تم إلغاء علامة الختم');
       } else {
         // Fill all verses if teacher confirms completion
@@ -2549,6 +2565,199 @@
       saveState();
       render();
       showToast(`تم تسجيل صرف ${amount} ${state.settings.currencyName} لـ ${stu.name}`);
+    }
+
+    /* ---------- Teacher control of a student's stars, money and shields ---------- */
+    const BALANCE_FIELDS = ['memorized', 'consolidation', 'completedTexts', 'paidRiyals', 'guardianRiyals',
+      'pendingGuardian', 'guardianShields', 'payoutHistory', 'adjustRiyals'];
+    const balanceUndo = {}; // { studentId: [snapshots] } — until the page is closed
+
+    function clampAdjust(stu) {
+      stu.adjustRiyals = Math.max(Number(stu.adjustRiyals || 0), -getStudentStats(stu).baseEarned);
+    }
+
+    function balanceSnapshot(stu) {
+      return JSON.stringify(BALANCE_FIELDS.map(k => [k, stu[k] === undefined ? null : stu[k]]));
+    }
+
+    // Undo only while nothing else changed since (stars tapped on the map, another device), so it never wipes newer work
+    function canUndoBalance(stu) {
+      const list = balanceUndo[stu.id] || [];
+      return list.length > 0 && list[list.length - 1].after === balanceSnapshot(stu);
+    }
+
+    function balanceEdit(stuId, change) {
+      if (!session || session.role !== 'teacher') return;
+      const stu = state.students.find(s => s.id === stuId);
+      if (!stu) return;
+      const before = balanceSnapshot(stu);
+      change(stu, getStudentStats(stu));
+      clampAdjust(stu);
+      const list = balanceUndo[stuId] || (balanceUndo[stuId] = []);
+      list.push({ before, after: balanceSnapshot(stu) });
+      if (list.length > 50) list.shift();
+      saveState();
+      render();
+      openBalanceModal(stuId, true);
+    }
+
+    function undoBalance(stuId) {
+      const stu = state.students.find(s => s.id === stuId);
+      if (!session || session.role !== 'teacher' || !stu || !canUndoBalance(stu)) return;
+      JSON.parse(balanceUndo[stuId].pop().before).forEach(([k, v]) => { if (v === null) delete stu[k]; else stu[k] = v; });
+      saveState();
+      render();
+      openBalanceModal(stuId, true);
+      showToast('تم التراجع عن آخر تعديل');
+    }
+
+    function balanceNumber(v) {
+      const n = Math.floor(Number(normalizeDigits(v)));
+      return String(v).trim() !== '' && Number.isFinite(n) && n >= 0 ? n : null;
+    }
+
+    function setBalance(stuId, field, value) {
+      const n = balanceNumber(value);
+      if (n === null) { openBalanceModal(stuId, true); return showToast('اكتب رقماً صحيحاً، صفراً أو أكثر'); }
+      balanceEdit(stuId, (stu, st) => {
+        if (field === 'total') stu.adjustRiyals = n - st.baseEarned;
+        else if (field === 'pending') stu.adjustRiyals = Number(stu.paidRiyals || 0) + n - st.baseEarned;
+        else if (field === 'guardian') stu.guardianRiyals = n;
+        else if (field === 'shields') stu.guardianShields = n;
+      });
+    }
+
+    function setStars(stuId, textId, value) {
+      const text = getTextById(textId);
+      const n = balanceNumber(value);
+      if (!text || n === null) { openBalanceModal(stuId, true); return showToast('اكتب رقماً صحيحاً، صفراً أو أكثر'); }
+      const want = Math.min(n, Number(text.verses) || 0);
+      balanceEdit(stuId, stu => {
+        if (!stu.memorized) stu.memorized = {};
+        const arr = (stu.memorized[textId] || []).slice().sort((a, b) => a - b);
+        while (arr.length > want) arr.pop();
+        for (let i = 1; arr.length < want; i++) if (!arr.includes(i)) arr.push(i);
+        stu.memorized[textId] = arr.sort((a, b) => a - b);
+        if (want < text.verses && stu.completedTexts && stu.completedTexts[textId]) {
+          delete stu.completedTexts[textId];
+          showToast(`أُلغي ختم «${text.shortTitle}» ومكافأته لأن نجومه نقصت`);
+        }
+      });
+    }
+
+    function clearAllStars(stuId) {
+      balanceEdit(stuId, stu => { stu.memorized = {}; stu.completedTexts = {}; stu.consolidation = {}; });
+      showToast('حُذفت كل النجوم');
+    }
+
+    function setPayout(stuId, i, value) {
+      const n = balanceNumber(value);
+      if (n === null) { openBalanceModal(stuId, true); return showToast('اكتب رقماً صحيحاً، صفراً أو أكثر'); }
+      if (n === 0) return removePayout(stuId, i);
+      balanceEdit(stuId, stu => {
+        const p = (stu.payoutHistory || [])[i];
+        if (!p) return;
+        stu.paidRiyals = Math.max(0, Number(stu.paidRiyals || 0) + n - (Number(p.amount) || 0));
+        p.amount = n;
+      });
+    }
+
+    function removePayout(stuId, i) {
+      balanceEdit(stuId, stu => {
+        const p = (stu.payoutHistory || []).splice(i, 1)[0];
+        if (p) stu.paidRiyals = stu.payoutHistory.length ? Math.max(0, Number(stu.paidRiyals || 0) - (Number(p.amount) || 0)) : 0;
+      });
+      showToast('حُذف الصرف وعاد مبلغه إلى المستحق');
+    }
+
+    function clearPayouts(stuId) {
+      balanceEdit(stuId, stu => { stu.payoutHistory = []; stu.paidRiyals = 0; });
+      showToast('حُذف سجل الصرف وعاد مبلغه إلى المستحق');
+    }
+
+    function addPayout(stuId) {
+      const n = balanceNumber(document.getElementById('newPayout').value);
+      if (!n) return showToast('اكتب مبلغ الصرف');
+      balanceEdit(stuId, stu => {
+        stu.paidRiyals = Number(stu.paidRiyals || 0) + n;
+        stu.payoutHistory = [{ date: new Date().toLocaleDateString('ar-QA'), amount: n }, ...(stu.payoutHistory || [])];
+      });
+    }
+
+    function resetStudentCounters(stuId) {
+      const stu = state.students.find(s => s.id === stuId);
+      if (!stu) return;
+      askConfirm('تصفير عدّاد الطالب',
+        `سيعود «${stu.name}» إلى الصفر: النجوم، وعلامات الختم، وأسبوع التثبيت، والمكسب، والمستحقات، وسجل الصرف، ودروع الحراسة. ويبقى حسابه ودروسه وتسميعاته كما هي.`,
+        'نعم، صفّر العدّاد', () => {
+          balanceEdit(stuId, x => {
+            x.memorized = {}; x.consolidation = {}; x.completedTexts = {}; x.payoutHistory = [];
+            x.paidRiyals = 0; x.guardianRiyals = 0; x.pendingGuardian = 0; x.guardianShields = 0; x.adjustRiyals = 0;
+          });
+          showToast(`صُفّر عدّاد ${stu.name}`);
+        });
+    }
+
+    function openBalanceModal(stuId, keepScroll = false) {
+      if (!session || session.role !== 'teacher') return;
+      const stu = state.students.find(s => s.id === stuId);
+      if (!stu) return;
+      const st = getStudentStats(stu);
+      const cur = esc(state.settings.currencyName);
+      const box = document.getElementById('globalModalContent');
+      const top = keepScroll ? box.scrollTop : 0;
+      const over = st.paid - st.totalEarned;
+      const row = (label, val, call, max) => `
+        <div class="bal-row">
+          <div class="bal-label">${label}</div>
+          <div class="bal-ctl">
+            <button type="button" class="btn-soft bal-btn" aria-label="إنقاص" ${val <= 0 ? 'disabled' : ''} onclick="${call(val - 1)}">−</button>
+            <input class="bal-inp" type="text" inputmode="numeric" value="${val}" aria-label="العدد" onfocus="this.select()" onchange="${call('this.value')}" />
+            <button type="button" class="btn-soft bal-btn" aria-label="زيادة" ${max !== undefined && val >= max ? 'disabled' : ''} onclick="${call(val + 1)}">+</button>
+            <button type="button" class="btn-danger bal-btn" aria-label="حذف الكل" title="تصفير" ${val <= 0 ? 'disabled' : ''} onclick="${call(0)}">🗑️</button>
+          </div>
+        </div>`;
+      const f = name => v => `setBalance('${stu.id}','${name}',${v})`;
+      const history = stu.payoutHistory || [];
+      openModal(`
+        <div class="modal-head">
+          <h3 class="sec-title" style="margin:0;">✏️ رصيد ${esc(stu.name)}</h3>
+          <button class="btn-soft btn-sm" onclick="closeModal()" aria-label="إغلاق">✕</button>
+        </div>
+        <p style="margin:0 0 10px; font-size:14px; color:var(--text-muted);">زد أو أنقص بالزرين، أو اكتب الرقم، أو احذفه بالسلة. يُحفظ كل تغيير فوراً.</p>
+        <button type="button" class="btn-outline" style="width:100%;" ${canUndoBalance(stu) ? '' : 'disabled'} onclick="undoBalance('${stu.id}')">↩️ تراجع عن آخر تعديل</button>
+
+        <h4 class="mini-title">💰 الرصيد والدروع</h4>
+        ${row(`إجمالي المكسب (${cur})`, st.totalEarned, f('total'))}
+        ${row(`المستحق للصرف الآن (${cur})`, st.pendingRiyals, f('pending'))}
+        ${row(`ريالات الحارس (${cur})`, Number(stu.guardianRiyals) || 0, f('guardian'))}
+        ${row('دروع الحراسة 🛡️', Number(stu.guardianShields) || 0, f('shields'))}
+        ${over > 0 ? `<div class="note-warn" style="margin-top:10px;">المصروف له أكثر من مكسبه بـ ${over} ${cur}، فلن يظهر له مستحق جديد حتى يكسب أكثر منها. إن أردت البدء من جديد فاحذف الصرف القديم من الأسفل.</div>` : ''}
+
+        <h4 class="mini-title">★ النجوم (${st.stars})</h4>
+        ${st.trackTexts.map(t => row(`${esc(t.shortTitle || t.title)} <small>من ${Number(t.verses) || 0}</small>`,
+          ((stu.memorized && stu.memorized[t.id]) || []).length, v => `setStars('${stu.id}','${t.id}',${v})`, Number(t.verses) || 0)).join('')}
+        <button type="button" class="btn-danger btn-sm" style="margin-top:10px;" ${st.stars ? '' : 'disabled'} onclick="clearAllStars('${stu.id}')">🗑️ حذف كل النجوم</button>
+
+        <h4 class="mini-title">💵 سجل الصرف (${st.paid} ${cur})</h4>
+        ${history.length ? history.map((p, i) => `
+          <div class="bal-row">
+            <div class="bal-label">${esc(p.date)}</div>
+            <div class="bal-ctl">
+              <input class="bal-inp" type="text" inputmode="numeric" value="${Number(p.amount) || 0}" aria-label="مبلغ الصرف" onfocus="this.select()" onchange="setPayout('${stu.id}',${i},this.value)" />
+              <button type="button" class="btn-danger bal-btn" aria-label="حذف هذا الصرف" onclick="removePayout('${stu.id}',${i})">🗑️</button>
+            </div>
+          </div>`).join('') : '<p style="margin:0 0 8px; font-size:14px; color:var(--text-muted);">لم يُصرف له شيء.</p>'}
+        <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap;">
+          <input id="newPayout" class="bal-inp" style="width:110px;" type="text" inputmode="numeric" placeholder="المبلغ" aria-label="مبلغ صرف جديد" />
+          <button type="button" class="btn-soft btn-sm" onclick="addPayout('${stu.id}')">+ إضافة صرف</button>
+          ${st.paid > 0 ? `<button type="button" class="btn-danger btn-sm" onclick="clearPayouts('${stu.id}')">🗑️ حذف كل الصرف</button>` : ''}
+        </div>
+
+        <hr style="border:none; border-top:1px solid #eee4cf; margin:20px 0 14px;" />
+        <button type="button" class="btn-danger" style="width:100%;" onclick="resetStudentCounters('${stu.id}')">🔄 تصفير عدّاد الطالب كله</button>
+      `);
+      box.scrollTop = top;
     }
 
     function addForgottenNote(stuId) {
@@ -3232,6 +3441,7 @@
                         <div style="display:flex; gap:6px; flex-wrap:wrap;">
                           <button class="btn-soft btn-sm" onclick="copyStudentCreds('${s.id}')">📋 نسخ الدخول</button>
                           <button class="btn-outline btn-sm" onclick="openStudentModal('${s.id}')">تعديل</button>
+                          <button class="btn-outline btn-sm" onclick="openBalanceModal('${s.id}')">⭐ النجوم والرصيد</button>
                           <button class="btn-soft btn-sm" onclick="setStudentArchived('${s.id}', true)">⏸️ إيقاف مؤقت</button>
                           <button class="btn-danger btn-sm" onclick="deleteStudent('${s.id}')">حذف</button>
                         </div>
