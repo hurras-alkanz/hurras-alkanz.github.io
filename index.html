@@ -536,11 +536,7 @@
       box-shadow: 0 5px 14px rgba(0,0,0,0.09);
       transition: transform 0.15s;
     }
-    .rung-crown { background: #1b5e43; width: 64%; }
-    .rung-gold { background: #c9a227; width: 73%; }
-    .rung-silver { background: #949fa6; width: 82%; }
-    .rung-bronze { background: #b5753a; width: 91%; }
-    .rung-beginner { background: #78b08a; width: 100%; }
+    .ladder-rung { width: var(--w, 100%); }
     .rung-stars { font-size: 24px; line-height: 1.2; letter-spacing: 5px; margin-right: 5px; color: #ffe79a; text-shadow: 0 1px 2px rgba(0,0,0,0.35); }
     .rung-crown .rung-stars { font-size: 42px; letter-spacing: 0; margin-right: 0; }
     .rung-title { font-family: var(--font-book); font-size: 24px; font-weight: 700; margin: 0; }
@@ -755,7 +751,7 @@
       .grid-4 { grid-template-columns: repeat(2, 1fr); }
       .grid-3 { grid-template-columns: 1fr; }
       .grid-2 { grid-template-columns: 1fr; }
-      .rung-crown, .rung-gold, .rung-silver, .rung-bronze, .rung-beginner { width: 100%; }
+      .ladder-rung { width: 100%; }
     }
     @media (max-width: 560px) {
       .verse-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
@@ -832,6 +828,9 @@
     .stu-check { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid #e7decb; border-radius: 10px; background: #fffdf8; cursor: pointer; }
     .stu-check input { width: 20px; height: 20px; flex: none; }
     .seg-more { width: 100%; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; background: #f5efe0; border-radius: 10px; padding: 8px; }
+
+    .rank-row { display: grid; grid-template-columns: 16px minmax(0, 1fr) 84px 40px; gap: 8px; align-items: center; }
+    .rank-dot { width: 16px; height: 16px; border-radius: 50%; }
 
     /* Teacher's balance editor */
     .bal-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid #f0e8d6; }
@@ -1105,7 +1104,7 @@
     const OFFICIAL_RULES = [
       'كل بيت تحفظه = نجمة في خريطتك = ريال في رصيدك.',
       'إذا سمّعتَ محفوظ أسبوعك متصلاً يوم الجمعة استلمتَ رصيدك.',
-      'مراحلك بعدد نجومك: الحافظ المبتدئ (10)، فالبرونزي (40)، فالفضي (80)، فالذهبي (140)، فتاج الحُفّاظ (ختم مسارك).',
+      'مراحلك بعدد نجومك: الحافظ المبتدئ (10)، فالمجتهد (25)، فالبرونزي (40)، فالفضي (80)، فالذهبي (140)، فتاج الحُفّاظ (ختم مسارك).',
       'نحرس كنزنا: نراجع القديم قبل الجديد كل يوم، ونسرد منظومتنا يوم الخميس.',
       'كل جمعة نفتح صندوق الكنز، فمن أتقن أخذ «ريال الحارس».',
       'إذا ختمتَ منظومة، فراجعتَها أسبوع التثبيت، ثم سمّعتَها كاملةً، فلك رصيدُها مضاعفاً، ولك شهادة تقدير.',
@@ -1117,11 +1116,14 @@
     /* Teacher-editable ladder levels and tracks */
     const DEFAULT_RANKS = [
       { key: 'beginner', title: 'الحافظ المبتدئ', min: 10 },
+      { key: 'mujtahid', title: 'الحافظ المجتهد', min: 25, color: '#2f8f9d' },
       { key: 'bronze', title: 'الحافظ البرونزي', min: 40 },
       { key: 'silver', title: 'الحافظ الفضي', min: 80 },
       { key: 'gold', title: 'الحافظ الذهبي', min: 140 },
       { key: 'crown', title: 'تاج الحُفّاظ', min: 0 }
     ];
+    const DEFAULT_CROWN = DEFAULT_RANKS.find(r => r.key === 'crown');
+    const NEW_RANK_COLORS = ['#2f8f9d', '#8e5bb5', '#c0605a', '#4a78b5', '#5f7f3a', '#a0527e'];
     const RANK_COLORS = { none: '#616d65', beginner: '#78b08a', bronze: '#b5753a', silver: '#949fa6', gold: '#c9a227', crown: '#1b5e43' };
     const DEFAULT_TRACKS = {
       junior: ['munirah', 'lamiyah', 'akhlaq', 'tawheed', 'tuhfah'],
@@ -1217,7 +1219,7 @@
       });
       if (!out.texts.length) out.texts = def.texts;
       if (!out.recitations || typeof out.recitations !== 'object' || Array.isArray(out.recitations)) out.recitations = {};
-      if (!Array.isArray(out.ranks) || out.ranks.length !== DEFAULT_RANKS.length) out.ranks = def.ranks;
+      if (!validRanks(out.ranks)) out.ranks = def.ranks;
       if (!out.tracks || !Array.isArray(out.tracks.junior) || !Array.isArray(out.tracks.senior)) out.tracks = def.tracks;
       // One-time request (Dec 2026): take ريم off the list for now — kept, hidden, and restorable from the students page
       const flags = s.flags && typeof s.flags === 'object' ? { ...s.flags } : {};
@@ -1232,6 +1234,17 @@
           if (rawh) out.texts.push(JSON.parse(JSON.stringify(rawh)));
         }
         flags.rawhAdded = true;
+      }
+      // One-time addition (Dec 2026): a new title before «البرونزي»; once added, deleting it sticks
+      if (!flags.mujtahidAdded) {
+        const br = out.ranks.find(x => x.key === 'bronze');
+        if (br && !out.ranks.some(x => x.key === 'mujtahid')) {
+          const below = Math.max(0, ...out.ranks.filter(x => x.key !== 'crown' && x.min < br.min).map(x => Number(x.min) || 0));
+          const min = below < 25 && br.min > 25 ? 25 : Math.round((below + br.min) / 2);
+          if (min > below && min < br.min) out.ranks = [...out.ranks, { ...DEFAULT_RANKS.find(x => x.key === 'mujtahid'), min }].sort(rankSort);
+          if (min === 25) out.rules = out.rules.map(x => String(x).replace('(10)، فالبرونزي (40)', '(10)، فالمجتهد (25)، فالبرونزي (40)'));
+        }
+        flags.mujtahidAdded = true;
       }
       out.flags = flags;
       // An audio saved on a text by the previous version becomes an audio lesson
@@ -1620,7 +1633,7 @@
       // Rank calculation from the teacher's ladder (سُلَّم الألقاب)
       const ranks = getRanks();
       const levels = ranks.filter(r => r.key !== 'crown').slice().sort((a, b) => a.min - b.min);
-      const crown = ranks.find(r => r.key === 'crown') || DEFAULT_RANKS[4];
+      const crown = ranks.find(r => r.key === 'crown') || DEFAULT_CROWN;
       let rank = {
         key: 'none', title: 'بداية الرحلة', color: RANK_COLORS.none,
         nextTitle: levels[0] ? levels[0].title : crown.title, nextAt: levels[0] ? levels[0].min : trackTotal
@@ -1632,7 +1645,7 @@
           if (totalVerses >= levels[i].min) {
             const nx = levels[i + 1];
             rank = {
-              key: levels[i].key, title: levels[i].title, color: RANK_COLORS[levels[i].key],
+              key: levels[i].key, title: levels[i].title, color: rankColor(levels[i]),
               nextTitle: nx ? `${nx.title} (${nx.min} بيتاً)` : `${crown.title} (ختم المسار)`,
               nextAt: nx ? nx.min : trackTotal
             };
@@ -1664,7 +1677,19 @@
     }
 
     function getRanks() {
-      return Array.isArray(state.ranks) && state.ranks.length === DEFAULT_RANKS.length ? state.ranks : DEFAULT_RANKS;
+      return validRanks(state.ranks) ? state.ranks : DEFAULT_RANKS;
+    }
+
+    function validRanks(list) {
+      return Array.isArray(list) && list.length > 1 && list.every(r => r && r.key) && list.some(r => r.key === 'crown');
+    }
+
+    function rankSort(a, b) { // lowest first, the crown last
+      return (a.key === 'crown') - (b.key === 'crown') || a.min - b.min;
+    }
+
+    function rankColor(r) {
+      return RANK_COLORS[r.key] || (/^#[0-9a-f]{6}$/i.test(r.color || '') ? r.color : NEW_RANK_COLORS[0]);
     }
 
     function trackTotalFor(trackType) {
@@ -3231,8 +3256,6 @@
     /* =====================================================================
        RANK LADDER & RULES (سُلَّم الألقاب وقوانين تحدّي الحُفّاظ)
     ===================================================================== */
-    const RANK_ORDER = ['none', 'beginner', 'bronze', 'silver', 'gold', 'crown'];
-    const RANK_CLASSES = { crown: 'rung-crown', gold: 'rung-gold', silver: 'rung-silver', bronze: 'rung-bronze', beginner: 'rung-beginner' };
 
     function renderLadderView() {
       const isTeacher = session.role === 'teacher';
@@ -3242,10 +3265,11 @@
       const myStats = !isTeacher && activeStu ? getStudentStats(activeStu) : null;
       const ranks = getRanks();
       const levels = ranks.filter(r => r.key !== 'crown').slice().sort((a, b) => b.min - a.min);
-      const crown = ranks.find(r => r.key === 'crown') || DEFAULT_RANKS[4];
+      const crown = ranks.find(r => r.key === 'crown') || DEFAULT_CROWN;
       const firstLevel = levels[levels.length - 1];
 
-      const buckets = { crown: [], gold: [], silver: [], bronze: [], beginner: [] };
+      const buckets = {};
+      ranks.forEach(r => { buckets[r.key] = []; });
       list.forEach(s => {
         const st = getStudentStats(s);
         if (buckets[st.rank.key]) buckets[st.rank.key].push(s.name);
@@ -3254,8 +3278,8 @@
       const renderPills = arr => arr.length
         ? arr.map(n => `<span class="name-pill">${esc(n)}</span>`).join('')
         : `<span style="opacity:0.6; font-size:13px;">—</span>`;
-      const rungs = [{ key: 'crown', title: crown.title, req: 'ختم متون مسارك كلها' }]
-        .concat(levels.map(lv => ({ key: lv.key, title: lv.title, req: `${lv.min} ${lv.min <= 10 ? 'أبيات' : 'بيتاً'}` })));
+      const rungs = [{ key: 'crown', title: crown.title, color: RANK_COLORS.crown, req: 'ختم متون مسارك كلها' }]
+        .concat(levels.map(lv => ({ key: lv.key, title: lv.title, color: rankColor(lv), req: `${lv.min} ${lv.min <= 10 ? 'أبيات' : 'بيتاً'}` })));
 
       return `
         <div class="gold-card">
@@ -3277,7 +3301,7 @@
             ${rungs.map((lv, i) => {
               const mine = myStats && myStats.rank.key === lv.key;
               return `
-                <div class="ladder-rung ${RANK_CLASSES[lv.key]} ${mine ? 'rung-you' : ''}">
+                <div class="ladder-rung ${lv.key === 'crown' ? 'rung-crown' : ''} ${mine ? 'rung-you' : ''}" style="background:${lv.color}; --w:${Math.round(64 + 36 * i / Math.max(1, rungs.length - 1))}%;">
                   <div class="rung-stars" aria-hidden="true">${lv.key === 'crown' ? '👑' : '★'.repeat(rungs.length - i)}</div>
                   <div class="rung-title">${esc(lv.title)}</div>
                   <div class="rung-req">${lv.req}</div>
@@ -3336,30 +3360,34 @@
       showToast('تم حفظ القوانين');
     }
 
-    function openRanksModal() {
-      const ranks = getRanks();
-      const row = r => `
-        <div class="grid-2" style="align-items:end;">
-          <div>
-            <label class="field-label" for="rk_t_${r.key}">${r.key === 'crown' ? 'اللقب الأعلى (عند ختم المسار كله)' : 'اسم اللقب'}</label>
-            <input id="rk_t_${r.key}" value="${esc(r.title)}" required />
-          </div>
-          ${r.key === 'crown' ? '<div style="font-size:13px; color:var(--text-muted); padding-bottom:12px;">يُنال بختم كل متون المسار</div>' : `
-            <div>
-              <label class="field-label" for="rk_m_${r.key}">عدد الأبيات للوصول إليه</label>
-              <input id="rk_m_${r.key}" type="number" inputmode="numeric" min="1" value="${Number(r.min) || 1}" required />
-            </div>
-          `}
-        </div>`;
+    let ranksDraft = null; // the ladder while it is being edited; nothing changes until it is saved
+
+    function openRanksModal(draft = null) {
+      ranksDraft = JSON.parse(JSON.stringify(draft || getRanks())).sort(rankSort);
+      const levels = ranksDraft.filter(r => r.key !== 'crown');
+      const crown = ranksDraft.find(r => r.key === 'crown');
       openModal(`
         <div class="modal-head">
           <h3 class="sec-title" style="margin:0;">✏️ تعديل سُلَّم الألقاب</h3>
           <button type="button" class="btn-soft btn-sm" onclick="closeModal()" aria-label="إغلاق">✕</button>
         </div>
-        <form onsubmit="saveRanksForm(event)" style="display:flex; flex-direction:column; gap:12px;">
-          ${['beginner', 'bronze', 'silver', 'gold', 'crown'].map(k => row(ranks.find(r => r.key === k) || DEFAULT_RANKS.find(r => r.key === k))).join('')}
+        <form onsubmit="saveRanksForm(event)" style="display:flex; flex-direction:column; gap:10px;">
+          <div class="rank-row" style="font-weight:700; font-size:14px; color:var(--emerald);"><span></span><span>اللقب</span><span>عدد الأبيات</span><span></span></div>
+          ${levels.map(r => `
+            <div class="rank-row">
+              <span class="rank-dot" style="background:${rankColor(r)};"></span>
+              <input id="rk_t_${esc(r.key)}" value="${esc(r.title)}" placeholder="اسم اللقب" aria-label="اسم اللقب" />
+              <input id="rk_m_${esc(r.key)}" type="text" inputmode="numeric" value="${Number(r.min) || ''}" aria-label="عدد الأبيات" style="text-align:center;" />
+              <button type="button" class="btn-danger bal-btn" aria-label="حذف اللقب" ${levels.length < 2 ? 'disabled' : ''} onclick="removeRank('${esc(r.key)}')">🗑️</button>
+            </div>`).join('')}
+          <button type="button" class="btn-gold" onclick="addRank()">➕ إضافة لقب</button>
+          <div>
+            <label class="field-label" for="rk_t_crown">👑 اللقب الأعلى (عند ختم المسار كله)</label>
+            <input id="rk_t_crown" value="${esc(crown.title)}" />
+          </div>
+          <p style="margin:0; font-size:13.5px; color:var(--text-muted);">يُرتَّب السلم بعدد الأبيات تلقائياً، ولا يتغير شيء حتى تحفظ.</p>
           <div style="display:flex; gap:8px; justify-content:space-between; flex-wrap:wrap;">
-            <button type="button" class="btn-soft btn-sm" onclick="state.ranks=JSON.parse(JSON.stringify(DEFAULT_RANKS));openRanksModal();">↺ السلم الأصلي</button>
+            <button type="button" class="btn-soft btn-sm" onclick="openRanksModal(DEFAULT_RANKS)">↺ السلم الأصلي</button>
             <div style="display:flex; gap:8px;">
               <button type="button" class="btn-soft" onclick="closeModal()">إلغاء</button>
               <button type="submit" class="btn-primary">حفظ السلم</button>
@@ -3369,18 +3397,33 @@
       `);
     }
 
+    function readRanksForm() {
+      return ranksDraft.map(r => {
+        const m = document.getElementById('rk_m_' + r.key);
+        return { ...r, title: document.getElementById('rk_t_' + r.key).value.trim(), min: r.key === 'crown' ? 0 : Math.floor(Number(normalizeDigits(m.value))) || 0 };
+      });
+    }
+
+    function addRank() {
+      const list = readRanksForm(), top = Math.max(0, ...list.map(r => r.min));
+      const used = list.map(r => r.color), key = 'rk' + Date.now().toString(36);
+      list.push({ key, title: '', min: top + 10, color: NEW_RANK_COLORS.find(c => !used.includes(c)) || NEW_RANK_COLORS[list.length % NEW_RANK_COLORS.length] });
+      openRanksModal(list);
+      const el = document.getElementById('rk_t_' + key);
+      el.scrollIntoView({ block: 'center' });
+      el.focus();
+    }
+
+    function removeRank(key) {
+      openRanksModal(readRanksForm().filter(r => r.key !== key));
+    }
+
     function saveRanksForm(e) {
       e.preventDefault();
-      const keys = ['beginner', 'bronze', 'silver', 'gold'];
-      const next = keys.map(k => ({
-        key: k,
-        title: document.getElementById('rk_t_' + k).value.trim() || DEFAULT_RANKS.find(r => r.key === k).title,
-        min: Math.max(1, Number(normalizeDigits(document.getElementById('rk_m_' + k).value)) || 1)
-      }));
-      for (let i = 1; i < next.length; i++) {
-        if (next[i].min <= next[i - 1].min) return showToast('يجب أن يكون عدد أبيات كل لقب أكبر من الذي قبله.');
-      }
-      next.push({ key: 'crown', title: document.getElementById('rk_t_crown').value.trim() || DEFAULT_RANKS[4].title, min: 0 });
+      const next = readRanksForm().sort(rankSort), levels = next.filter(r => r.key !== 'crown');
+      if (next.some(r => !r.title)) return showToast('اكتب اسم كل لقب.');
+      if (levels.some(r => r.min < 1)) return showToast('اكتب عدد الأبيات لكل لقب.');
+      if (levels.some((r, i) => i && r.min === levels[i - 1].min)) return showToast('لا يصح أن يكون للقبين عدد الأبيات نفسه.');
       state.ranks = next;
       saveState();
       closeModal();
@@ -3390,14 +3433,20 @@
 
     // Student's page colour follows the ladder; celebrate when a new level is reached
     function applyRankTheme(stu) {
+      document.body.style.backgroundColor = '';
       if (!stu) { document.body.removeAttribute('data-rank'); return; }
       const rank = getStudentStats(stu).rank;
       document.body.setAttribute('data-rank', rank.key);
+      if (!RANK_COLORS[rank.key]) { // an added title: a light tint of its colour
+        document.body.style.backgroundColor = 'rgb(' + [1, 3, 5].map(i => Math.round(255 - (255 - parseInt(rank.color.slice(i, i + 2), 16)) * 0.15)).join(',') + ')';
+      }
       const k = 'hurras_rank_seen_' + stu.id;
       const seen = safeStorageGet(k);
       if (seen === rank.key) return;
       safeStorageSet(k, rank.key);
-      if (rank.key !== 'none' && RANK_ORDER.indexOf(rank.key) > RANK_ORDER.indexOf(seen || 'none')) {
+      const order = ['none', ...getRanks().slice().sort(rankSort).map(r => r.key)];
+      const was = order.indexOf(seen || 'none');
+      if (was >= 0 && order.indexOf(rank.key) > was) {
         setTimeout(() => showToast(`🎉 مبارك! وصلتَ إلى «${rank.title}»`), 2200);
       }
     }
@@ -5522,6 +5571,7 @@
 
       if (!session) {
         document.body.removeAttribute('data-rank');
+        document.body.style.backgroundColor = '';
         document.body.removeAttribute('data-role');
         root.innerHTML = renderLogin();
         return;
