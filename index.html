@@ -842,6 +842,11 @@
     body:has(#editBar .eb-row) #globalModal { padding-bottom: 130px; }
     body:has(#editBar .eb-row) #globalModal .modal-box { max-height: calc(100dvh - 160px); }
 
+    .chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+    .msg-bell { font-size: 64px; line-height: 1.1; animation: bellRing 0.9s ease 2; transform-origin: 50% 10%; }
+    @keyframes bellRing { 0%, 100% { transform: rotate(0); } 20%, 60% { transform: rotate(14deg); } 40%, 80% { transform: rotate(-14deg); } }
+    @media (prefers-reduced-motion: reduce) { .msg-bell { animation: none; } }
+
     /* Teacher's balance editor */
     .bal-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid #f0e8d6; }
     .bal-label { font-weight: 700; font-size: 15px; min-width: 0; }
@@ -1529,6 +1534,7 @@
       state.submissions.forEach(s => { if (s.audioId) ids.add(s.audioId); });
       (state.lessons || []).forEach(l => { if (l.audioId) ids.add(l.audioId); });
       Object.values(state.recitations || {}).forEach(list => (Array.isArray(list) ? list : []).forEach(r => { if (r && r.audioId) ids.add(r.audioId); }));
+      msgs.forEach(m => { if (m.audioId) ids.add(m.audioId); });
       return Array.from(ids);
     }
 
@@ -1595,7 +1601,8 @@
     function initCloudSync() {
       if (rtdbPollTimer) { clearInterval(rtdbPollTimer); rtdbPollTimer = null; }
       pullFromRtdb(true);
-      rtdbPollTimer = setInterval(() => pullFromRtdb(false), 5000);
+      pullMessages();
+      rtdbPollTimer = setInterval(() => { pullFromRtdb(false); pullMessages(); }, 5000);
     }
 
     /* =====================================================================
@@ -2151,6 +2158,7 @@
           { id: 'map', label: 'نجوم الطلاب', icon: '⭐', color: '#c9a227' },
           { id: 'lessons', label: 'الدروس الصوتية', icon: '🎧', color: '#1b5e43' },
           { id: 'recite', label: 'التسميعات', icon: '🎙️', color: '#2f7d9a', badge: pendingSubs || '' },
+          { id: 'msgs', label: 'تنبيه الطلاب', icon: '📣', color: '#c0605a' },
           { id: 'game', label: 'لعبة', icon: '🧩', color: '#8e5bb5', action: 'drawGameModal()' },
           { id: 'ladder', label: 'الألقاب والقوانين', icon: '🏆', color: '#b5753a' },
           { id: 'plan', label: 'المتون والمسارات', icon: '📚', color: '#4d7c5f' },
@@ -3123,6 +3131,11 @@
 
         <div class="gold-card">
           <h3 class="sec-title"><span class="sec-accent"></span>${isTeacher ? 'صندوق التسميعات والتقييم' : 'تسميعاتي وتقييم المعلم'}</h3>
+          ${isTeacher && notRecitedToday().length ? `
+            <div class="note-warn" style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px;">
+              <span>لم يسمّع اليوم: ${notRecitedToday().map(x => esc(x.name)).join('، ')}</span>
+              <button class="btn-gold btn-sm" onclick="startReminder()">🔔 نبّههم الآن</button>
+            </div>` : ''}
           ${!visibleSubs.length ? '<p style="color:var(--text-muted); margin:0;">لا توجد تسميعات مرسلة حتى الآن.</p>' : `
             <div style="display:flex; flex-direction:column; gap:12px;">
               ${visibleSubs.map(sub => {
@@ -3778,6 +3791,12 @@
           </div>
         `);
         return;
+      }
+      for (const m of msgs) { // messages move with the rest of the data
+        try {
+          await fetch(rtdbBase() + '/hurras_alkanz/' + newKey + '/messages/' + m.id + '.json', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(m) });
+          fetch(msgEndpoint(m.id), { method: 'DELETE' }).catch(() => {});
+        } catch (e) {}
       }
       setClassKey(newKey);
       lastCloudUpdatedAt = nowTs;
@@ -5632,6 +5651,7 @@
         return;
       }
 
+      if (activeTab !== 'msgs' && msgRec) cancelMsgRec();
       const navItems = getNavItems();
       const currentNav = navItems.find(n => n.id === activeTab && !n.action) || null;
       if (!currentNav) activeTab = 'home';
@@ -5644,6 +5664,7 @@
       else if (activeTab === 'lessons') bodyHtml = renderLessonsView('lessons');
       else if (activeTab === 'recite') bodyHtml = renderLessonsView('recite');
       else if (activeTab === 'ladder') bodyHtml = renderLadderView();
+      else if (activeTab === 'msgs' && session.role === 'teacher') bodyHtml = renderMsgsView();
       else if (activeTab === 'students' && session.role === 'teacher') bodyHtml = renderStudentsView();
       else if (activeTab === 'settings' && session.role === 'teacher') bodyHtml = renderSettingsView();
 
@@ -5668,6 +5689,12 @@
                   <span class="sync-label">${cloudConnected ? 'متزامن سحابياً' : (storageRestricted ? 'وضع المعاينة المؤقت' : 'محفوظ بالجهاز')}</span>
                 </span>
               ` : ''}
+              ${session.role === 'student' ? `
+                <button class="notif-btn" onclick="openMyMessages()" title="رسائل المعلم" aria-label="رسائل المعلم">
+                  🔔
+                  ${unreadFor(session.studentId).length ? `<span class="notif-count">${unreadFor(session.studentId).length}</span>` : ''}
+                </button>
+              ` : ''}
               <button class="notif-btn" onclick="openShareModal()" title="فتح في Google Chrome ومشاركة الرابط" aria-label="فتح في Google Chrome ومشاركة الرابط">🌐</button>
               ${session.role === 'teacher' ? `
                 <button class="notif-btn" onclick="openNotificationsModal()" title="سجل دخول الطلاب" aria-label="سجل دخول الطلاب">
@@ -5684,6 +5711,7 @@
           </main>
         </div>
       `;
+      setTimeout(showNextMessage, 400);
     }
 
     /* =====================================================================
@@ -6008,6 +6036,392 @@
       closeModal();
       render();
       showToast('تم حفظ برنامج الأسبوع');
+    }
+
+    /* =====================================================================
+       MESSAGES AND REMINDERS: teacher → students
+       Kept apart from the main data (messages/<id>), so sending or reading one never
+       overwrites anything else: { id, text, to: [student ids], recite, audioId, at, seen: { studentId: time } }
+    ===================================================================== */
+    var msgs = (() => { try { const a = JSON.parse(safeStorageGet('hurras_msgs') || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } })();
+    const MSG_REMIND = 'حان وقت التسميع! سمّع وِردك اليوم وأرسله للمعلم 🎙️';
+    const MSG_TEMPLATES = [
+      { label: '🎙️ تذكير بالتسميع', text: MSG_REMIND, recite: true },
+      { label: '🔁 المراجعة', text: 'لا تنسَ مراجعة محفوظك القديم اليوم.', recite: false },
+      { label: '📅 مجلس العرض', text: 'غداً مجلس العرض، فاستعدّ بتسميع محفوظ الأسبوع.', recite: false },
+      { label: '🌟 تشجيع', text: 'أحسنت! بارك الله فيك، واصل حفظك.', recite: false }
+    ];
+    let msgDraft = { to: null, text: '', recite: false, audio: '' }; // to: null means everybody
+    var msgRec = null;
+    let msgSending = false;
+
+    function msgEndpoint(path = '') {
+      const key = getClassKey();
+      return rtdbBase() + '/hurras_alkanz/' + (key ? key + '/' : '') + 'messages' + (path ? '/' + path : '') + '.json';
+    }
+
+    function cleanMsgs(obj) {
+      return Object.keys(obj || {}).filter(id => /^[\w-]+$/.test(id) && obj[id] && Array.isArray(obj[id].to)).map(id => {
+        const m = obj[id];
+        return { id, text: String(m.text || ''), to: m.to.map(String), recite: !!m.recite, audioId: /^[\w-]+$/.test(m.audioId || '') ? m.audioId : '', at: Number(m.at) || 0, seen: m.seen && typeof m.seen === 'object' ? m.seen : {} };
+      }).sort((a, b) => b.at - a.at);
+    }
+
+    let msgsBusy = false;
+    async function pullMessages() {
+      if (msgsBusy || !session) return;
+      msgsBusy = true;
+      try {
+        const res = await fetch(msgEndpoint() + '?t=' + Date.now(), { cache: 'no-store' });
+        if (res.ok) {
+          const next = cleanMsgs(await res.json());
+          if (JSON.stringify(next) !== JSON.stringify(msgs)) {
+            msgs = next;
+            safeStorageSet('hurras_msgs', JSON.stringify(msgs));
+            const a = document.activeElement, typing = a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
+            if (!typing && !msgRec && !isRecording && (session.role === 'student' || activeTab === 'msgs')) render();
+          }
+        }
+      } catch (e) {}
+      msgsBusy = false;
+      showNextMessage();
+    }
+
+    function seenHere() {
+      try { return JSON.parse(safeStorageGet('hurras_msgs_seen') || '{}') || {}; } catch (e) { return {}; }
+    }
+
+    function messagesFor(stuId) { return msgs.filter(m => m.to.includes(stuId)); }
+
+    function unreadFor(stuId) {
+      const here = seenHere();
+      return messagesFor(stuId).filter(m => !m.seen[stuId] && !here[stuId + m.id]);
+    }
+
+    function markSeen(id) {
+      if (textEdit || !session || session.role !== 'student') return;
+      const stuId = session.studentId, here = seenHere();
+      here[stuId + id] = Date.now();
+      safeStorageSet('hurras_msgs_seen', JSON.stringify(here));
+      if (!id.startsWith('daily-')) fetch(msgEndpoint(id + '/seen/' + stuId), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: String(Date.now()) }).catch(() => {});
+    }
+
+    const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
+
+    function recitedToday(stuId) {
+      return state.submissions.some(x => x.studentId === stuId && sameDay(x.createdAt, Date.now()));
+    }
+
+    function notRecitedToday() { return activeStudents().filter(x => !recitedToday(x.id)); }
+
+    /* ---------- The student's side ---------- */
+    function remindSettings() {
+      const c = state.settings.remind || {};
+      return { on: !!c.on, time: /^\d\d:\d\d$/.test(c.time || '') ? c.time : '17:00', days: Array.isArray(c.days) ? c.days : [6, 0, 1, 2, 3], text: c.text || MSG_REMIND };
+    }
+
+    function dailyReminderDue(stuId) {
+      const c = remindSettings(), now = new Date();
+      if (!c.on || !c.days.includes(now.getDay()) || recitedToday(stuId)) return null;
+      const [h, m] = c.time.split(':').map(Number);
+      if (now.getHours() * 60 + now.getMinutes() < h * 60 + m) return null;
+      const id = 'daily-' + now.toDateString();
+      return seenHere()[stuId + id] ? null : { id, daily: true, text: c.text, recite: true, audioId: '', at: 0 };
+    }
+
+    // One message at a time, and never over something the student is doing
+    function showNextMessage() {
+      if (!session || session.role !== 'student' || textEdit || isRecording || submittingRecitation || recordedAudioDataUrl) return;
+      if (document.getElementById('globalModal').classList.contains('open')) return;
+      const a = document.activeElement;
+      if (a && /^(INPUT|TEXTAREA)$/.test(a.tagName)) return;
+      const list = unreadFor(session.studentId), m = list[list.length - 1] || dailyReminderDue(session.studentId);
+      if (!m) return;
+      openModal(`
+        <div style="text-align:center;">
+          <div class="msg-bell">${m.recite ? '🔔' : '📣'}</div>
+          <h3 class="book-font" style="font-size:27px; color:var(--emerald); margin:4px 0 10px;">${m.recite ? 'تنبيه من المعلم' : 'رسالة من المعلم'}</h3>
+          ${m.text ? `<p dir="auto" style="font-size:21px; line-height:1.8; margin:0 0 14px; white-space:pre-line; overflow-wrap:anywhere;" data-noedit>${esc(m.text)}</p>` : ''}
+          ${m.audioId ? `<div style="margin-bottom:14px;"><button type="button" class="btn-gold big-btn" style="width:100%;" onclick="playMsgVoice(this, '${m.audioId}')">🔊 اسمع رسالة المعلم</button></div>` : ''}
+          ${m.recite ? `<button type="button" class="btn-primary big-btn" style="width:100%; margin-bottom:10px;" onclick="doneMessage('${m.id}', true)">🎙️ سمّع الآن</button>` : ''}
+          <button type="button" class="btn-${m.recite ? 'soft' : 'primary big-btn'}" style="width:100%;" onclick="doneMessage('${m.id}')">${m.recite ? 'لاحقاً' : 'فهمت 👍'}</button>
+        </div>
+      `);
+      msgShown = m.id;
+      chime();
+    }
+    let msgShown = '';
+
+    function doneMessage(id, recite = false) {
+      markSeen(id);
+      msgShown = '';
+      closeModal();
+      if (recite) setTab('recite'); else render();
+    }
+
+    function chime() {
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext, c = chime.ctx || (chime.ctx = new AC());
+        c.resume();
+        [880, 1174.7, 1568].forEach((f, i) => {
+          const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + i * 0.16;
+          o.frequency.value = f;
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.exponentialRampToValueAtTime(0.22, t + 0.02);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
+          o.connect(g).connect(c.destination);
+          o.start(t);
+          o.stop(t + 0.5);
+        });
+      } catch (e) {}
+      if (navigator.vibrate) try { navigator.vibrate([120, 80, 120]); } catch (e) {}
+    }
+
+    async function playMsgVoice(btn, id) {
+      const box = btn.parentElement;
+      btn.disabled = true;
+      btn.textContent = '⏳ جارٍ تحميل الصوت...';
+      try {
+        if (!mediaCache[id]) {
+          const res = await fetch(mediaEndpoint(id) + '?t=' + Date.now(), { cache: 'no-store' });
+          const d = res.ok ? await res.json() : null;
+          if (!d || !isPlayableAudio(d.data)) throw new Error('media');
+          mediaCache[id] = d.data;
+        }
+        const a = document.createElement('audio');
+        a.controls = true;
+        a.src = mediaCache[id];
+        a.style.width = '100%';
+        box.replaceChildren(a);
+        const p = a.play();
+        if (p) p.catch(() => {});
+      } catch (e) {
+        btn.disabled = false;
+        btn.textContent = '🔊 أعد المحاولة';
+        showToast('تعذّر تحميل الصوت، تأكد من اتصال الإنترنت.');
+      }
+    }
+
+    function openMyMessages() {
+      const mine = messagesFor(session.studentId), fresh = unreadFor(session.studentId).map(m => m.id);
+      openModal(`
+        <div class="modal-head">
+          <h3 class="sec-title" style="margin:0;">🔔 رسائل المعلم</h3>
+          <button type="button" class="btn-soft btn-sm" onclick="closeModal(); render();" aria-label="إغلاق">✕</button>
+        </div>
+        ${mine.length ? mine.slice(0, 30).map(m => `
+          <div class="lesson-row" style="margin-bottom:8px; ${fresh.includes(m.id) ? 'border-color:var(--gold); background:#fff9eb;' : ''}">
+            <div class="lr-main" style="flex-basis:100%;">
+              <div dir="auto" style="font-size:18px; white-space:pre-line; overflow-wrap:anywhere;" data-noedit>${m.recite ? '🔔 ' : ''}${esc(m.text) || '🎙️ رسالة صوتية'}</div>
+              <div style="font-size:12.5px; color:var(--text-muted);">${formatDateTime(m.at)}</div>
+            </div>
+            ${m.audioId ? `<div style="width:100%;"><button type="button" class="btn-gold btn-sm" onclick="playMsgVoice(this, '${m.audioId}')">🔊 اسمع</button></div>` : ''}
+          </div>`).join('') : '<p style="margin:0; color:var(--text-muted);">لا توجد رسائل.</p>'}
+      `);
+      fresh.forEach(markSeen);
+    }
+
+    /* ---------- The teacher's side ---------- */
+    function draftTargets() {
+      const all = activeStudents();
+      return msgDraft.to ? all.filter(x => msgDraft.to.includes(x.id)) : all;
+    }
+
+    function toggleTarget(id) {
+      const now = draftTargets().map(x => x.id);
+      msgDraft.to = now.includes(id) ? now.filter(x => x !== id) : [...now, id];
+      if (msgDraft.to.length === activeStudents().length) msgDraft.to = null;
+      render();
+    }
+
+    function startReminder() {
+      msgDraft = { to: notRecitedToday().map(x => x.id), text: MSG_REMIND, recite: true, audio: '' };
+      setTab('msgs');
+      window.scrollTo(0, 0);
+    }
+
+    function useTemplate(i) {
+      msgDraft.text = MSG_TEMPLATES[i].text;
+      msgDraft.recite = MSG_TEMPLATES[i].recite;
+      render();
+    }
+
+    function renderMsgsView() {
+      const to = draftTargets(), all = activeStudents(), late = notRecitedToday(), c = remindSettings();
+      const days = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+      const nameOf = id => { const x = state.students.find(q => q.id === id); return x ? x.name : ''; };
+      const chip = (on, call, label) => `<button type="button" class="btn-${on ? 'primary' : 'soft'} btn-sm" aria-pressed="${on}" onclick="${call}">${label}</button>`;
+      return `
+        <div class="gold-card">
+          <h3 class="sec-title"><span class="sec-accent"></span>📣 إرسال تنبيه أو رسالة</h3>
+          <div class="field-label">إلى من؟</div>
+          <div class="chip-row">
+            ${chip(to.length === all.length, 'msgDraft.to=null;render()', '👥 الكل')}
+            ${late.length && late.length < all.length ? chip(false, 'msgDraft.to=notRecitedToday().map(x=>x.id);render()', `⏰ من لم يسمّع اليوم (${late.length})`) : ''}
+          </div>
+          <div class="chip-row">${all.map(x => chip(to.includes(x), `toggleTarget('${x.id}')`, (to.includes(x) ? '✓ ' : '') + esc(x.name))).join('')}</div>
+          <div class="field-label" style="margin-top:12px;">رسائل جاهزة</div>
+          <div class="chip-row">${MSG_TEMPLATES.map((t, i) => `<button type="button" class="btn-outline btn-sm" onclick="useTemplate(${i})">${t.label}</button>`).join('')}</div>
+          <label class="field-label" for="msgText" style="margin-top:12px;">نص الرسالة</label>
+          <textarea id="msgText" rows="3" placeholder="اكتب رسالتك هنا..." oninput="msgDraft.text=this.value">${esc(msgDraft.text)}</textarea>
+          <label style="display:flex; align-items:center; gap:8px; margin:12px 0; font-weight:700;">
+            <input type="checkbox" style="width:22px; height:22px;" ${msgDraft.recite ? 'checked' : ''} onchange="msgDraft.recite=this.checked" /> أظهر للطالب زر «سمّع الآن»
+          </label>
+          <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:14px;">
+            <button type="button" class="btn-${msgRec ? 'danger' : 'outline'}" onclick="toggleMsgRec()">${msgRec ? '⏹ أوقف التسجيل' : msgDraft.audio ? '🎙️ أعد التسجيل' : '🎙️ أضف رسالة صوتية'}</button>
+            ${msgDraft.audio ? `<audio controls src="${esc(msgDraft.audio)}" style="flex:1 1 200px;"></audio><button type="button" class="btn-danger btn-sm" onclick="msgDraft.audio='';render()" aria-label="حذف التسجيل">🗑️</button>` : ''}
+          </div>
+          <button type="button" class="btn-gold big-btn" style="width:100%;" ${msgSending || msgRec ? 'disabled' : ''} onclick="sendMessage()">${msgSending ? '⏳ جارٍ الإرسال...' : `📤 إرسال (${to.length === all.length ? 'الكل' : to.length})`}</button>
+          <button type="button" class="btn-soft" style="width:100%; margin-top:8px;" onclick="sendByWhatsapp()">💬 إرسال النص عبر واتساب</button>
+          <p style="margin:10px 0 0; font-size:13.5px; color:var(--text-muted);">تظهر الرسالة للطالب فوراً إن كان التطبيق مفتوحاً، وإلا فعند فتحه. وإن أردت أن تصل والتطبيق مغلق فأرسلها عبر واتساب.</p>
+        </div>
+
+        <div class="gold-card">
+          <h3 class="sec-title"><span class="sec-accent"></span>⏰ تذكير يومي تلقائي بالتسميع</h3>
+          <p style="margin:0 0 12px; font-size:14px; color:var(--text-muted);">يظهر للطالب في التطبيق بعد هذا الوقت إذا لم يسمّع في ذلك اليوم.</p>
+          <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
+            ${chip(c.on, `saveRemind({on:${!c.on}})`, c.on ? '✓ يعمل' : 'متوقف — اضغط للتشغيل')}
+            <input type="time" value="${c.time}" aria-label="وقت التذكير" style="width:140px;" onchange="saveRemind({time:this.value})" />
+          </div>
+          <div class="chip-row" style="margin-top:10px;">${[6, 0, 1, 2, 3, 4, 5].map(d => chip(c.days.includes(d), `toggleRemindDay(${d})`, days[d])).join('')}</div>
+          <label class="field-label" for="rmText" style="margin-top:10px;">نص التذكير</label>
+          <input id="rmText" value="${esc(c.text)}" onchange="saveRemind({text:this.value.trim()})" />
+        </div>
+
+        <div class="gold-card">
+          <h3 class="sec-title"><span class="sec-accent"></span>الرسائل المرسلة (${msgs.length})</h3>
+          ${msgs.length ? `<div style="display:flex; flex-direction:column; gap:8px;">${msgs.slice(0, 40).map(m => {
+            const names = m.to.filter(nameOf), seen = names.filter(id => m.seen[id]), not = names.filter(id => !m.seen[id]);
+            return `
+              <div class="lesson-row">
+                <div class="lr-main">
+                  <div style="white-space:pre-line; overflow-wrap:anywhere;" data-noedit>${m.recite ? '🔔 ' : ''}${esc(m.text) || '🎙️ رسالة صوتية'}</div>
+                  <div style="font-size:12.5px; color:var(--text-muted);">${formatDateTime(m.at)}</div>
+                  <div style="font-size:13.5px; margin-top:4px;">
+                    ${seen.length ? `<span style="color:var(--emerald); font-weight:700;">✓ قرأها: ${seen.map(id => esc(nameOf(id))).join('، ')}</span><br>` : ''}
+                    ${not.length ? `<span style="color:#8c620b;">لم يقرأها: ${not.map(id => esc(nameOf(id))).join('، ')}</span>` : ''}
+                  </div>
+                </div>
+                <div class="lr-actions">
+                  ${m.audioId ? `<span><button type="button" class="btn-outline btn-sm" onclick="playMsgVoice(this, '${m.audioId}')">🔊 استماع</button></span>` : ''}
+                  ${not.length ? `<button type="button" class="btn-soft btn-sm" onclick="resendMessage('${m.id}')">🔁 أعد لمن لم يقرأ</button>` : ''}
+                  <button type="button" class="btn-danger btn-sm" onclick="deleteMessage('${m.id}')" aria-label="حذف الرسالة">🗑️</button>
+                </div>
+              </div>`;
+          }).join('')}</div>` : '<p style="margin:0; color:var(--text-muted);">لم ترسل شيئاً بعد.</p>'}
+        </div>
+      `;
+    }
+
+    function saveRemind(change) {
+      state.settings.remind = { ...remindSettings(), ...change };
+      saveState();
+      render();
+    }
+
+    function toggleRemindDay(d) {
+      const days = remindSettings().days;
+      saveRemind({ days: days.includes(d) ? days.filter(x => x !== d) : [...days, d] });
+    }
+
+    function cancelMsgRec() {
+      const r = msgRec;
+      msgRec = null;
+      if (r) { r.cancelled = true; try { r.recorder.stop(); } catch (e) {} }
+    }
+
+    async function toggleMsgRec() {
+      if (msgRec) { try { msgRec.recorder.stop(); } catch (e) {} return; }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') return showToast('التسجيل لا يعمل هنا؛ افتح التطبيق في Safari أو Google Chrome.');
+      let stream;
+      try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+      catch (e) { return showToast('تعذّر الوصول للميكروفون؛ اسمح للمتصفح باستخدامه.'); }
+      const mime = pickRecorderMime(), chunks = [];
+      const recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+      const rec = msgRec = { recorder, cancelled: false };
+      recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+      recorder.onstop = () => {
+        stream.getTracks().forEach(t => t.stop());
+        if (msgRec === rec) msgRec = null;
+        if (rec.cancelled) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          if (reader.result.length > 7e6) showToast('التسجيل طويل جداً؛ اجعله أقصر.');
+          else msgDraft.audio = reader.result;
+          render();
+        };
+        reader.readAsDataURL(new Blob(chunks, { type: recorder.mimeType || mime || 'audio/webm' }));
+      };
+      recorder.start();
+      render();
+    }
+
+    async function putMessage(m) {
+      try {
+        const res = await fetch(msgEndpoint(m.id), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(m) });
+        return res.ok;
+      } catch (e) { return false; }
+    }
+
+    async function sendMessage() {
+      if (msgSending || session.role !== 'teacher') return;
+      const to = draftTargets().map(x => x.id), text = msgDraft.text.trim();
+      if (!to.length) return showToast('اختر طالباً واحداً على الأقل.');
+      if (!text && !msgDraft.audio) return showToast('اكتب رسالة أو سجّلها بصوتك.');
+      msgSending = true;
+      render();
+      let audioId = '', ok = true;
+      if (msgDraft.audio) {
+        audioId = newMediaId('ms');
+        ok = await putMedia(audioId, { dataUrl: msgDraft.audio, name: 'رسالة المعلم', size: Math.round(msgDraft.audio.length * 0.75), type: (msgDraft.audio.match(/^data:([^;,]+)/) || [])[1] || '' });
+        if (ok) mediaCache[audioId] = msgDraft.audio;
+      }
+      const m = { id: newMediaId('m'), text, to, recite: msgDraft.recite, audioId, at: Date.now(), seen: {} };
+      if (ok) ok = await putMessage(m);
+      msgSending = false;
+      if (!ok) {
+        if (audioId) deleteMedia(audioId);
+        render();
+        return showToast('لم تُرسل الرسالة؛ تأكد من اتصال الإنترنت ثم أعد الإرسال.');
+      }
+      msgs = [m, ...msgs];
+      msgDraft = { to: null, text: '', recite: false, audio: '' };
+      msgs.slice(150).forEach(x => dropMessage(x)); // keep the list light
+      render();
+      showToast('أُرسلت الرسالة ✓');
+    }
+
+    async function resendMessage(id) {
+      const m = msgs.find(x => x.id === id);
+      if (!m) return;
+      const to = activeStudents().map(x => x.id).filter(x => m.to.includes(x) && !m.seen[x]);
+      if (!to.length) return showToast('قرأها الجميع.');
+      // the new one takes over from the old for these students, so nobody gets it twice
+      const again = { ...m, id: newMediaId('m'), to, at: Date.now(), seen: {} }, rest = { ...m, to: m.to.filter(x => !to.includes(x)) };
+      if (!await putMessage(again)) return showToast('لم تُرسل؛ تأكد من اتصال الإنترنت.');
+      if (rest.to.length) await putMessage(rest); else fetch(msgEndpoint(m.id), { method: 'DELETE' }).catch(() => {});
+      msgs = [again, ...msgs.map(x => x.id === id ? rest : x).filter(x => x.to.length)];
+      render();
+      showToast('أُعيد إرسالها ✓');
+    }
+
+    function dropMessage(m) {
+      msgs = msgs.filter(x => x.id !== m.id);
+      if (m.audioId && !msgs.some(x => x.audioId === m.audioId)) deleteMedia(m.audioId);
+      fetch(msgEndpoint(m.id), { method: 'DELETE' }).catch(() => {});
+    }
+
+    function deleteMessage(id) {
+      const m = msgs.find(x => x.id === id);
+      if (!m) return;
+      askConfirm('حذف رسالة', 'ستُحذف الرسالة من عندك ومن عند الطلاب. هل تريد ذلك؟', 'نعم، احذف', () => { dropMessage(m); render(); showToast('حُذفت الرسالة'); });
+    }
+
+    function sendByWhatsapp() {
+      const text = msgDraft.text.trim();
+      if (!text) return showToast('اكتب الرسالة أولاً.');
+      const names = msgDraft.to ? draftTargets().map(x => x.name).join('، ') + ':\n' : '';
+      window.open('https://wa.me/?text=' + encodeURIComponent(names + text + '\n' + appUrl().split('?')[0]), '_blank', 'noopener');
     }
 
     // Boot
