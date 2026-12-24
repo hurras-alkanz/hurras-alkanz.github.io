@@ -4293,7 +4293,10 @@
        state.recitations[textId] = [{ id, voice, kind:'yt'|'file', videoId, audioId, name, first, b:[t0,t1,...] }]
     ===================================================================== */
     // Voices the teacher chose, waiting for their audio files
-    const SUGGESTED_VOICES = { munirah: ['أحمد النفيس', 'عبد العزيز الصيني'] };
+    const SUGGESTED_VOICES = {
+      munirah: ['أحمد النفيس', 'عبد العزيز الصيني'],
+      akhlaq: ['أحمد النفيس وعبد الله السفلي', 'عبد العزيز الصيني']
+    };
 
     function recitationsOf(textId) {
       const list = (state.recitations || {})[textId];
