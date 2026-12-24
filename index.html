@@ -4292,13 +4292,8 @@
        A منظومة may have several voices; the student picks the one he likes.
        state.recitations[textId] = [{ id, voice, kind:'yt'|'file', videoId, audioId, name, first, b:[t0,t1,...] }]
     ===================================================================== */
-    // Voices the teacher chose, waiting to be cut
-    const SUGGESTED_VOICES = {
-      munirah: [
-        { videoId: '62aI_TBEq1E', voice: 'أحمد النفيس' },
-        { videoId: '8SjoAK_oAng', voice: 'عبد العزيز الصيني' }
-      ]
-    };
+    // Voices the teacher chose, waiting for their audio files
+    const SUGGESTED_VOICES = { munirah: ['أحمد النفيس', 'عبد العزيز الصيني'] };
 
     function recitationsOf(textId) {
       const list = (state.recitations || {})[textId];
@@ -4324,12 +4319,6 @@
       if (l.audioId) return mediaPlayerHtml(l.audioId, label, big);
       if (!recitationCovers(l.textId, l.from, l.to)) return '<span class="badge badge-muted">الصوت المقسّم غير متاح لهذه الأبيات</span>';
       return `<button type="button" class="${big ? 'btn-gold big-btn' : 'btn-outline btn-sm'}" onclick="openVersePlayer('${esc(l.textId)}', ${Number(l.from)}, ${Number(l.to)})">🔊 ${esc(label)}</button>`;
-    }
-
-    function youtubeId(url) {
-      const s = String(url || '').trim();
-      const m = s.match(/(?:youtu\.be\/|[?&]v=|\/(?:shorts|embed|live)\/)([A-Za-z0-9_-]{11})(?![A-Za-z0-9_-])/);
-      return m ? m[1] : (/^[A-Za-z0-9_-]{11}$/.test(s) ? s : '');
     }
 
     const scriptLoads = {};
@@ -4626,9 +4615,9 @@
       if (r) segOpen({ key: r.id, id: r.id, textId, kind: r.kind, videoId: r.videoId || '', audioId: r.audioId || '', name: r.name || '', voice: r.voice || '', first: r.first, b: r.b.slice(), dirty: false });
     }
 
-    function cutSuggested(textId, i) {
-      const v = SUGGESTED_VOICES[textId][i];
-      segOpen({ key: textId + v.videoId, textId, kind: 'yt', videoId: v.videoId, voice: v.voice, name: 'يوتيوب' });
+    function cutSuggested(e, textId, i) {
+      const file = segFile(e);
+      if (file) segOpen({ key: textId + newMediaId('f'), textId, kind: 'file', blob: file, voice: SUGGESTED_VOICES[textId][i], name: file.name });
     }
 
     function segRestart() { // forget the marks and choose another source
@@ -4661,14 +4650,6 @@
             <label class="field-label" for="sgFirst">أول بيت في المقطع رقمه</label>
             <input id="sgFirst" type="number" inputmode="numeric" min="1" value="1" />
           </div>
-          <div>
-            <label class="field-label" for="sgUrl">رابط يوتيوب</label>
-            <div class="link-box">
-              <input id="sgUrl" type="url" placeholder="https://youtu.be/..." />
-              <button type="button" class="btn-primary" onclick="segFromYouTube()">فتح</button>
-            </div>
-          </div>
-          <div style="text-align:center; color:var(--text-muted); font-weight:700;">أو</div>
           <label class="btn btn-gold" style="cursor:pointer; text-align:center;">
             📁 رفع ملف صوتي
             <input type="file" accept="audio/*,video/mp4,.mp3,.m4a,.wav,.aac,.ogg" style="display:none;" onchange="segFromFile(event)" />
@@ -4685,22 +4666,21 @@
       if (first > (Number(t.verses) || 1)) { showToast(`«${t.shortTitle || t.title}» فيها ${t.verses} بيتاً فقط.`); return false; }
       const voice = document.getElementById('sgVoice').value.trim();
       if (!voice) { showToast('اكتب اسم صاحب الصوت'); return false; }
-      segOpen({ key: textId + (extra.videoId || newMediaId('f')), textId, first, voice, ...extra });
+      segOpen({ key: textId + (newMediaId('f')), textId, first, voice, ...extra });
       return true;
     }
 
-    function segFromYouTube() {
-      const videoId = youtubeId(document.getElementById('sgUrl').value);
-      if (!videoId) return showToast('الصق رابط مقطع يوتيوب صحيحاً.');
-      segNew({ kind: 'yt', videoId, name: 'يوتيوب' });
+    function segFile(e) {
+      const file = e.target.files[0];
+      e.target.value = '';
+      if (!file) return null;
+      if (file.size > 150 * 1024 * 1024) { showToast('حجم الملف كبير (الحد 150 ميجا).'); return null; }
+      return file;
     }
 
     function segFromFile(e) {
-      const file = e.target.files[0];
-      e.target.value = '';
-      if (!file) return;
-      if (file.size > 150 * 1024 * 1024) return showToast('حجم الملف كبير (الحد 150 ميجا).');
-      segNew({ kind: 'file', blob: file, name: file.name });
+      const file = segFile(e);
+      if (file) segNew({ kind: 'file', blob: file, name: file.name });
     }
 
     const SEG_RATE = 22050;
@@ -5062,6 +5042,8 @@
       const list = recitationsOf(ed.textId).slice(), id = ed.id || newMediaId('vo');
       const rec = { id, voice: ed.voice, kind: ed.kind, videoId: ed.videoId, audioId: ed.audioId, name: ed.name, first: ed.first,
         b: ed.b.map(x => Math.round(x * 100) / 100), updatedAt: Date.now() };
+      // a file takes the place of the same voice's earlier YouTube cut
+      if (ed.kind === 'file') for (let k = list.length - 1; k >= 0; k--) if (list[k].kind === 'yt' && list[k].voice === ed.voice) list.splice(k, 1);
       const at = list.findIndex(x => x.id === id);
       if (at >= 0) list[at] = rec; else list.push(rec);
       state.recitations = { ...(state.recitations || {}), [ed.textId]: list };
@@ -5087,7 +5069,7 @@
     }
 
     function renderSegCard() {
-      const waiting = t => (SUGGESTED_VOICES[t.id] || []).map((v, i) => ({ v, i })).filter(({ v }) => !recitationsOf(t.id).some(r => r.videoId === v.videoId));
+      const waiting = t => (SUGGESTED_VOICES[t.id] || []).map((v, i) => ({ v, i })).filter(({ v }) => !recitationsOf(t.id).some(r => r.kind === 'file' && r.voice === v));
       const items = state.texts.filter(t => recitationsOf(t.id).length || waiting(t).length);
       return `
         <div class="gold-card">
@@ -5095,7 +5077,7 @@
             <h3 class="sec-title" style="margin:0;"><span class="sec-accent"></span>✂️ الصوت المقسّم إلى أبيات</h3>
             <button class="btn-gold btn-sm" onclick="openSegEditor()">✂️ إضافة صوت آخر</button>
           </div>
-          <p style="margin:0 0 12px; font-size:14px; color:var(--text-muted);">قسّم كل صوت مرة واحدة، ثم اختر لكل درس كم بيتاً تريد. وإن كان للمنظومة أكثر من صوت اختار الطالب ما يحب.</p>
+          <p style="margin:0 0 12px; font-size:14px; color:var(--text-muted);">ارفع ملف كل صوت وقسّمه مرة واحدة، فيُحفظ داخل التطبيق، ثم اختر لكل درس كم بيتاً تريد. وإن كان للمنظومة أكثر من صوت اختار الطالب ما يحب.</p>
           ${items.map(t => `
             <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin:12px 0 8px;">
               <strong>${esc(t.title)}</strong>
@@ -5107,7 +5089,7 @@
                 return `
                   <div class="lesson-row">
                     <div class="lr-main"><strong>🎙️ ${esc(voiceName(r))}</strong>
-                      <div style="font-size:13.5px; color:var(--text-muted);">✓ الأبيات ${r.first} إلى ${last} من ${Number(t.verses) || 0}</div></div>
+                      <div style="font-size:13.5px; color:var(--text-muted);">✓ الأبيات ${r.first} إلى ${last} من ${Number(t.verses) || 0}${r.kind === 'yt' ? ' · من يوتيوب' : ''}</div></div>
                     <div class="lr-actions">
                       <button class="btn-outline btn-sm" onclick="openVersePlayer('${esc(t.id)}', ${r.first}, ${last}, '${esc(r.id)}')">🔊 استماع</button>
                       <button class="btn-soft btn-sm" onclick="editSeg('${esc(t.id)}', '${esc(r.id)}')">✏️ تعديل</button>
@@ -5117,9 +5099,9 @@
               }).join('')}
               ${waiting(t).map(({ v, i }) => `
                 <div class="lesson-row">
-                  <div class="lr-main"><strong>🎙️ ${esc(v.voice)}</strong>
-                    <div style="font-size:13.5px; color:var(--text-muted);">لم يُقسَّم بعد</div></div>
-                  <div class="lr-actions"><button class="btn-gold btn-sm" onclick="cutSuggested('${esc(t.id)}', ${i})">✂️ قسّمه الآن</button></div>
+                  <div class="lr-main"><strong>🎙️ ${esc(v)}</strong>
+                    <div style="font-size:13.5px; color:var(--text-muted);">ينتظر ملفه الصوتي</div></div>
+                  <div class="lr-actions"><label class="btn btn-gold btn-sm" style="cursor:pointer;">📁 ارفع الصوت وقسّمه<input type="file" accept="audio/*,video/mp4,.mp3,.m4a,.wav,.aac,.ogg" style="display:none;" onchange="cutSuggested(event, '${esc(t.id)}', ${i})" /></label></div>
                 </div>`).join('')}
             </div>`).join('')}
         </div>`;
