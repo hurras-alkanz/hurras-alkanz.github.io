@@ -2056,7 +2056,7 @@
           { id: 'map', label: 'نجوم الطلاب', icon: '⭐', color: '#c9a227' },
           { id: 'lessons', label: 'الدروس الصوتية', icon: '🎧', color: '#1b5e43' },
           { id: 'recite', label: 'التسميعات', icon: '🎙️', color: '#2f7d9a', badge: pendingSubs || '' },
-          { id: 'game', label: 'لعبة', icon: '🎲', color: '#8e5bb5', action: 'drawGameModal()' },
+          { id: 'game', label: 'لعبة', icon: '🧩', color: '#8e5bb5', action: 'drawGameModal()' },
           { id: 'ladder', label: 'الألقاب والقوانين', icon: '🏆', color: '#b5753a' },
           { id: 'plan', label: 'المتون والمسارات', icon: '📚', color: '#4d7c5f' },
           { id: 'students', label: 'الطلاب', icon: '👥', color: '#5d6d7e' },
@@ -2137,7 +2137,7 @@
       drawnGame = state.games[Math.floor(Math.random() * state.games.length)];
       openModal(`
         <div class="modal-head">
-          <h3 class="sec-title" style="margin:0;">🎲 بطاقة لعبة</h3>
+          <h3 class="sec-title" style="margin:0;">🧩 بطاقة لعبة</h3>
           <button type="button" class="btn-soft btn-sm" onclick="closeModal()" aria-label="إغلاق">✕</button>
         </div>
         <div style="background:var(--emerald-light); border:1.5px solid var(--emerald); border-radius:14px; padding:18px; text-align:center;">
@@ -2145,7 +2145,7 @@
           <p style="margin:10px 0 0; font-size:17px; line-height:1.8;">${esc(drawnGame.desc)}</p>
         </div>
         <div style="display:flex; gap:8px; justify-content:center; margin-top:14px;">
-          <button type="button" class="btn-gold" onclick="drawGameModal()">🎲 بطاقة أخرى</button>
+          <button type="button" class="btn-gold" onclick="drawGameModal()">🧩 بطاقة أخرى</button>
           <button type="button" class="btn-soft" onclick="closeModal()">إغلاق</button>
         </div>
       `);
