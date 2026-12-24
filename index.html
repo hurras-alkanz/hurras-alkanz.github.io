@@ -804,6 +804,14 @@
     .help-steps li { margin-bottom: 4px; }
     .audio-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
     .audio-row audio { flex: 1 1 220px; height: 40px; min-width: 0; }
+    .yt-frame { position: relative; width: 100%; max-width: 420px; margin: 0 auto; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; background: #000; }
+    .yt-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+    .voice-pick { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin: 4px 0 14px; }
+    .voice-btn { min-height: 64px; border-radius: 16px; font-size: 17px; font-weight: 800; background: #fffdf8; color: var(--emerald-dark); border: 2px solid var(--gold-border); }
+    .voice-btn.on { background: var(--emerald); color: #fff; border-color: var(--emerald); }
+    .verse-chips { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin: 16px 0; }
+    .verse-chip { width: 58px; height: 58px; border-radius: 50%; font-size: 22px; font-weight: 800; padding: 0; background: #fffdf8; color: var(--emerald-dark); border: 2px solid var(--gold-border); }
+    .verse-chip.on { background: var(--emerald); color: #fff; border-color: var(--emerald); }
     /* Page colour follows the student's rank on the ladder */
     body[data-rank="beginner"] { background-color: #e6f3ea; }
     body[data-rank="bronze"] { background-color: #f5e6d6; }
@@ -1174,6 +1182,7 @@
         submissions: [],       // [{ id, studentId, studentName, textId, verseRange, note, audioId, createdAt, status, feedback }]
         loginLogs: [],         // [{ id, code, name, role, time, read }]
         lessons: [],           // audio lessons: [{ id, textId, from, to, studentIds, audioId, audioName, createdAt }]
+        recitations: {},       // { textId: [verse-cut recordings, one per voice] } — see VERSE CUTTER
         rules: OFFICIAL_RULES.slice(),
         ranks: JSON.parse(JSON.stringify(DEFAULT_RANKS)),
         tracks: JSON.parse(JSON.stringify(DEFAULT_TRACKS)),
@@ -1193,6 +1202,7 @@
         if (!Array.isArray(out[k])) out[k] = def[k];
       });
       if (!out.texts.length) out.texts = def.texts;
+      if (!out.recitations || typeof out.recitations !== 'object' || Array.isArray(out.recitations)) out.recitations = {};
       if (!Array.isArray(out.ranks) || out.ranks.length !== DEFAULT_RANKS.length) out.ranks = def.ranks;
       if (!out.tracks || !Array.isArray(out.tracks.junior) || !Array.isArray(out.tracks.senior)) out.tracks = def.tracks;
       // One-time request (Dec 2026): take ريم off the list for now — kept, hidden, and restorable from the students page
@@ -1479,6 +1489,7 @@
       state.texts.forEach(t => { if (t.audioId) ids.add(t.audioId); });
       state.submissions.forEach(s => { if (s.audioId) ids.add(s.audioId); });
       (state.lessons || []).forEach(l => { if (l.audioId) ids.add(l.audioId); });
+      Object.values(state.recitations || {}).forEach(list => (Array.isArray(list) ? list : []).forEach(r => { if (r && r.audioId) ids.add(r.audioId); }));
       return Array.from(ids);
     }
 
@@ -2718,6 +2729,8 @@
       let top = '';
       if (isTeacher) {
         top = `
+          ${renderSegCard()}
+
           <div class="gold-card">
             <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:8px;">
               <h3 class="sec-title" style="margin:0;"><span class="sec-accent"></span>🎧 الورد القادم لكل طالب</h3>
@@ -2738,8 +2751,8 @@
                       <div style="font-size:13.5px; color:var(--text-muted);">${info}</div>
                     </div>
                     <div class="lr-actions">
-                      ${l ? `${mediaPlayerHtml(l.audioId, 'استماع')}<button class="btn-soft btn-sm" onclick="openLessonModal('${l.id}')" aria-label="تعديل الدرس">✏️</button>`
-                        : (p && !p.done ? `<button class="btn-gold btn-sm" onclick="openLessonModal(null, '${s.id}')">🎙️ سجّل درس هذا الورد</button>` : '')}
+                      ${l ? `${lessonPlayerHtml(l, 'استماع')}<button class="btn-soft btn-sm" onclick="openLessonModal('${l.id}')" aria-label="تعديل الدرس">✏️</button>`
+                        : (p && !p.done ? `<button class="btn-gold btn-sm" onclick="openLessonModal(null, '${s.id}')">${recitationCovers(p.text.id, p.from, p.to) ? '➕ أضف درس هذا الورد' : '🎙️ سجّل درس هذا الورد'}</button>` : '')}
                     </div>
                   </div>
                 `;
@@ -2760,7 +2773,7 @@
                       </div>
                     </div>
                     <div class="lr-actions">
-                      ${mediaPlayerHtml(l.audioId, 'استماع')}
+                      ${lessonPlayerHtml(l, 'استماع')}
                       <button class="btn-soft btn-sm" onclick="openLessonModal('${l.id}')">✏️ تعديل</button>
                       <button class="btn-danger btn-sm" onclick="deleteLesson('${l.id}')">🗑️ حذف</button>
                     </div>
@@ -2781,7 +2794,7 @@
               : p.done ? `<p style="margin:0;">أتممت حفظ «${esc(p.text.title)}»، ما شاء الله! بانتظار اعتماد المعلم للختم.</p>`
               : `
                 <div class="book-font" style="font-size:24px; font-weight:700; color:var(--emerald-dark); margin-bottom:10px;">${esc(portionLabel(p.text.id, p.from, p.to))}</div>
-                ${l ? mediaPlayerHtml(l.audioId, 'استمع إلى درسك', true) : '<p style="margin:0; color:var(--text-muted); font-size:17px;">لم يرفع المعلم صوت هذا الدرس بعد.</p>'}
+                ${l ? lessonPlayerHtml(l, 'استمع إلى درسك', true) : '<p style="margin:0; color:var(--text-muted); font-size:17px;">لم يرفع المعلم صوت هذا الدرس بعد.</p>'}
               `}
           </div>
 
@@ -2792,7 +2805,7 @@
                 ${mine.map(x => `
                   <div class="lesson-row">
                     <div class="lr-main"><strong>${esc(portionLabel(x.textId, x.from, x.to))}</strong></div>
-                    <div class="lr-actions">${mediaPlayerHtml(x.audioId, 'استماع')}</div>
+                    <div class="lr-actions">${lessonPlayerHtml(x, 'استماع')}</div>
                   </div>
                 `).join('')}
               </div>
@@ -3628,6 +3641,8 @@
       const m = document.getElementById('globalModal');
       if (m) m.classList.remove('open');
       pendingConfirm = null;
+      stopVersePlayer();
+      stopSegEditor();
       if (lessonRec) {
         lessonRec.cancelled = true;
         try { lessonRec.recorder.stop(); } catch (e) {}
@@ -3819,6 +3834,8 @@
         state.tracks.junior = state.tracks.junior.filter(x => x !== textId);
         state.tracks.senior = state.tracks.senior.filter(x => x !== textId);
         its.forEach(l => deleteMedia(l.audioId));
+        recitationsOf(textId).forEach(rc => deleteMedia(rc.audioId));
+        delete state.recitations[textId];
         state.lessons = state.lessons.filter(l => l.textId !== textId);
         saveState();
         render();
@@ -3827,7 +3844,7 @@
     }
 
     // Audio lesson: a recording of a verse range for chosen students
-    function openLessonModal(lessonId = null, forStudentId = null) {
+    function openLessonModal(lessonId = null, forStudentId = null, forTextId = null) {
       const l = lessonId ? state.lessons.find(x => x.id === lessonId) : null;
       let textId = '', from = 1, to = 3;
       const picked = new Set();
@@ -3845,7 +3862,9 @@
             if (q && !q.done && q.text.id === p.text.id && q.from === p.from && q.to === p.to) picked.add(s.id);
           });
         } else {
-          textId = (state.texts[0] || {}).id || '';
+          textId = forTextId || (state.texts[0] || {}).id || '';
+          const rc = recitationsOf(textId)[0];
+          if (rc) { from = rc.first; to = Math.min(rc.first + 2, rc.first + rc.b.length - 2); }
         }
         if (stu) picked.add(stu.id);
       }
@@ -3858,19 +3877,23 @@
         <form onsubmit="saveLessonForm(event)" style="display:flex; flex-direction:column; gap:12px;">
           <div>
             <label class="field-label" for="leText">المنظومة</label>
-            <select id="leText">
+            <select id="leText" onchange="renderLessonAudioBox()">
               ${state.texts.map(t => `<option value="${t.id}" ${t.id === textId ? 'selected' : ''}>${esc(t.title)} (${Number(t.verses) || 0})</option>`).join('')}
             </select>
           </div>
           <div class="grid-2">
             <div>
               <label class="field-label" for="leFrom">من البيت</label>
-              <input id="leFrom" type="number" inputmode="numeric" min="1" value="${Number(from) || 1}" required />
+              <input id="leFrom" oninput="renderLessonAudioBox()" type="number" inputmode="numeric" min="1" value="${Number(from) || 1}" required />
             </div>
             <div>
               <label class="field-label" for="leTo">إلى البيت</label>
-              <input id="leTo" type="number" inputmode="numeric" min="1" value="${Number(to) || 1}" required />
+              <input id="leTo" oninput="renderLessonAudioBox()" type="number" inputmode="numeric" min="1" value="${Number(to) || 1}" required />
             </div>
+          </div>
+          <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+            <span class="field-label" style="margin:0;">كم بيتاً؟</span>
+            ${[1, 2, 3, 4, 5].map(n => `<button type="button" class="btn-soft btn-sm" onclick="setLessonCount(${n})">${n === 1 ? 'بيت' : n === 2 ? 'بيتان' : n + ' أبيات'}</button>`).join('')}
           </div>
           <div>
             <div class="field-label">لمن هذا الدرس؟</div>
@@ -3902,6 +3925,7 @@
     function renderLessonAudioBox() {
       const box = document.getElementById('lessonAudioBox');
       if (!box) return;
+      const q = lessonRange();
       let html = '';
       if (lessonRec) {
         html = `<div class="note-warn" style="margin:0;">🔴 جارٍ التسجيل... اضغط «إيقاف التسجيل» عند الانتهاء.</div>`;
@@ -3916,7 +3940,12 @@
       } else if (lessonDraft.existingAudioId) {
         html = `
           <div style="font-size:14px; font-weight:700; color:var(--emerald);">🔊 الصوت الحالي${lessonDraft.audioName ? ': ' + esc(lessonDraft.audioName) : ''}</div>
-          <div style="font-size:13px; color:var(--text-muted);">لاستبداله سجّل صوتاً جديداً أو ارفع ملفاً.</div>`;
+          <div style="font-size:13px; color:var(--text-muted);">لاستبداله سجّل صوتاً جديداً أو ارفع ملفاً.</div>
+          ${recitationCovers(q.textId, q.from, q.to) ? `<div><button type="button" class="btn-outline btn-sm" onclick="lessonDraft.existingAudioId='';renderLessonAudioBox();">✂️ استعمل الصوت المقسّم بدلاً منه</button></div>` : ''}`;
+      } else if (recitationCovers(q.textId, q.from, q.to)) {
+        html = `
+          <div style="font-size:15px; font-weight:700; color:var(--emerald);">✂️ من الصوت المقسّم: ${esc(portionLabel(q.textId, q.from, q.to))}</div>
+          <div style="font-size:13px; color:var(--text-muted);">يبدأ من أول البيت ${q.from} ويقف عند نهاية البيت ${q.to}. الأصوات المتاحة: ${voicesFor(q.textId, q.from, q.to).map(x => esc(voiceName(x))).join('، ')}.</div>`;
       } else {
         html = `<span style="font-size:13.5px; color:var(--text-muted);">سجّل الأبيات بصوتك أو ارفع ملفاً صوتياً لها.</span>`;
       }
@@ -3999,7 +4028,8 @@
       const studentIds = Array.from(document.querySelectorAll('input[name="leStu"]:checked')).map(x => x.value);
       if (!studentIds.length) return showToast('اختر طالباً واحداً على الأقل.');
       const existing = lessonDraft.lessonId ? state.lessons.find(x => x.id === lessonDraft.lessonId) : null;
-      if (!existing && !lessonDraft.pendingAudio) return showToast('سجّل الصوت أو ارفع ملفاً صوتياً أولاً.');
+      const fromCut = !lessonDraft.pendingAudio && !lessonDraft.existingAudioId && recitationCovers(textId, from, to);
+      if (!fromCut && !lessonDraft.pendingAudio && !lessonDraft.existingAudioId) return showToast('سجّل الصوت أو ارفع ملفاً، أو اختر أبياتاً من الصوت المقسّم.');
 
       let audioId = existing ? existing.audioId : '';
       let audioName = existing ? (existing.audioName || '') : '';
@@ -4016,6 +4046,10 @@
         if (audioId) deleteMedia(audioId);
         audioId = newId;
         audioName = lessonDraft.pendingAudio.name;
+      } else if (fromCut) {
+        if (audioId) deleteMedia(audioId);
+        audioId = '';
+        audioName = '';
       }
       if (existing) {
         Object.assign(existing, { textId, from, to, studentIds, audioId, audioName });
@@ -4038,6 +4072,860 @@
         render();
         showToast('تم حذف الدرس');
       });
+    }
+
+    /* =====================================================================
+       VERSE CUTTER (مقصّ الأبيات)
+       One recording per منظومة — a YouTube link or an uploaded file — with the
+       time at which every verse ends. A lesson then only names its verses, and
+       the player starts at the first and stops exactly at the end of the last.
+       A منظومة may have several voices; the student picks the one he likes.
+       state.recitations[textId] = [{ id, voice, kind:'yt'|'file', videoId, audioId, name, first, b:[t0,t1,...] }]
+    ===================================================================== */
+    // Voices the teacher chose, waiting to be cut
+    const SUGGESTED_VOICES = {
+      munirah: [
+        { videoId: 'Z4SvAOrckN8', voice: 'أحمد النفيس' },
+        { videoId: '8SjoAK_oAng', voice: 'عبد العزيز الصيني' }
+      ]
+    };
+
+    function recitationsOf(textId) {
+      const list = (state.recitations || {})[textId];
+      return (Array.isArray(list) ? list : []).filter(r => r && Array.isArray(r.b) && r.b.length > 1);
+    }
+
+    function voicesFor(textId, from, to) {
+      return recitationsOf(textId).filter(r => Number(from) >= r.first && Number(to) <= r.first + r.b.length - 2 && Number(from) <= Number(to));
+    }
+
+    function recitationCovers(textId, from, to) {
+      return voicesFor(textId, from, to).length > 0;
+    }
+
+    function voiceName(r) { return r.voice || r.name || 'صوت'; }
+
+    // Each student's chosen voice is remembered on his device
+    function voicePrefKey(textId) {
+      return 'hurras_alkanz_voice_' + (session && session.studentId || 'teacher') + '_' + textId;
+    }
+
+    function lessonPlayerHtml(l, label, big) {
+      if (l.audioId) return mediaPlayerHtml(l.audioId, label, big);
+      if (!recitationCovers(l.textId, l.from, l.to)) return '<span class="badge badge-muted">الصوت المقسّم غير متاح لهذه الأبيات</span>';
+      return `<button type="button" class="${big ? 'btn-gold big-btn' : 'btn-outline btn-sm'}" onclick="openVersePlayer('${esc(l.textId)}', ${Number(l.from)}, ${Number(l.to)})">🔊 ${esc(label)}</button>`;
+    }
+
+    function youtubeId(url) {
+      const s = String(url || '').trim();
+      const m = s.match(/(?:youtu\.be\/|[?&]v=|\/(?:shorts|embed|live)\/)([A-Za-z0-9_-]{11})(?![A-Za-z0-9_-])/);
+      return m ? m[1] : (/^[A-Za-z0-9_-]{11}$/.test(s) ? s : '');
+    }
+
+    const scriptLoads = {};
+    function loadScriptOnce(src) {
+      if (!scriptLoads[src]) {
+        scriptLoads[src] = new Promise((ok, bad) => {
+          const s = document.createElement('script');
+          s.src = src; s.onload = ok;
+          s.onerror = () => { delete scriptLoads[src]; s.remove(); bad(new Error('script')); };
+          document.head.appendChild(s);
+        });
+      }
+      return scriptLoads[src];
+    }
+
+    async function loadYouTubeApi() {
+      if (window.YT && window.YT.Player) return;
+      await loadScriptOnce('https://www.youtube.com/iframe_api');
+      for (let i = 0; i < 100 && !(window.YT && window.YT.Player); i++) await new Promise(r => setTimeout(r, 100));
+      if (!(window.YT && window.YT.Player)) throw new Error('yt');
+    }
+
+    // Both sources answer the same calls: now, dur, playing, play, pause, seek, destroy
+    async function openYouTubeSource(boxId, videoId, startAt) {
+      await loadYouTubeApi();
+      const box = document.getElementById(boxId);
+      if (!box) throw new Error('closed');
+      box.innerHTML = '<div class="yt-frame"><div></div></div>';
+      return new Promise((ok, bad) => {
+        let settled = false, seen = -1, seenAt = 0;
+        const timer = setTimeout(() => { if (!settled) { settled = true; bad(new Error('yt-timeout')); } }, 20000);
+        const player = new YT.Player(box.querySelector('.yt-frame > div'), {
+          host: 'https://www.youtube-nocookie.com', videoId, width: '100%', height: '100%',
+          playerVars: { playsinline: 1, rel: 0, controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3, start: Math.floor(startAt || 0), origin: location.origin },
+          events: {
+            onReady: () => {
+              if (settled) return;
+              settled = true; clearTimeout(timer);
+              ok({
+                kind: 'yt',
+                // YouTube reports the time in steps, so fill in between them
+                now() {
+                  const t = Number(player.getCurrentTime()) || 0, at = performance.now();
+                  if (t !== seen) { seen = t; seenAt = at; }
+                  return this.playing() ? t + Math.min(0.4, (at - seenAt) / 1000) : t;
+                },
+                dur: () => Number(player.getDuration()) || 0,
+                playing: () => player.getPlayerState() === 1,
+                play: () => player.playVideo(),
+                pause: () => player.pauseVideo(),
+                seek: t => player.seekTo(Math.max(0, t), true),
+                destroy: () => { try { player.destroy(); } catch (e) {} }
+              });
+            },
+            onError: ev => {
+              const blocked = [101, 150, 153].includes(ev.data);
+              if (!settled) { settled = true; clearTimeout(timer); bad(new Error(blocked ? 'yt-embed' : 'yt-error')); }
+              else showToast(blocked ? 'صاحب المقطع لا يسمح بتشغيله خارج يوتيوب؛ ارفع ملفاً صوتياً بدلاً منه.' : 'تعذّر تشغيل مقطع يوتيوب.');
+            }
+          }
+        });
+      });
+    }
+
+    function openAudioSource(blob) {
+      return new Promise((ok, bad) => {
+        const a = new Audio(), url = URL.createObjectURL(blob);
+        a.preload = 'auto';
+        a.onloadedmetadata = () => ok({
+          kind: 'file',
+          now: () => a.currentTime, dur: () => a.duration || 0,
+          playing: () => !a.paused && !a.ended,
+          play: () => { const p = a.play(); if (p && p.catch) p.catch(() => {}); },
+          pause: () => a.pause(),
+          seek: t => { a.currentTime = Math.max(0, t); },
+          destroy: () => { a.pause(); a.removeAttribute('src'); URL.revokeObjectURL(url); }
+        });
+        a.onerror = () => { URL.revokeObjectURL(url); bad(new Error('audio')); };
+        a.src = url;
+        a.load();
+      });
+    }
+
+    function sourceErrorText(e) {
+      const c = e && e.message;
+      return c === 'yt-embed' ? 'صاحب المقطع لا يسمح بتشغيله خارج يوتيوب؛ ارفع ملفاً صوتياً بدلاً منه.'
+        : c === 'yt-error' ? 'تعذّر فتح مقطع يوتيوب، تأكد من الرابط.'
+        : c === 'yt' || c === 'script' || c === 'yt-timeout' ? 'تعذّر الاتصال بيوتيوب، تأكد من الإنترنت.'
+        : 'تعذّر فتح الصوت.';
+    }
+
+    // Play from a to b, then stop there. Returns a function that cancels the watch.
+    function playSpan(src, a, b, onEnd) {
+      let arrived = false;
+      const t0 = performance.now();
+      src.seek(a);
+      src.play();
+      const timer = setInterval(() => {
+        const t = src.now();
+        if (!arrived) {
+          // right after a jump the player may still report the old place
+          if (t >= a - 1 && t < b) arrived = true;
+          else if (performance.now() - t0 < 8000) return;
+          else { src.seek(a); arrived = true; return; }
+        }
+        if (t >= b - 0.03 || (src.dur() && t >= src.dur() - 0.05)) {
+          clearInterval(timer);
+          src.pause();
+          onEnd();
+        }
+      }, 30);
+      return () => clearInterval(timer);
+    }
+
+    async function recitationSource(r, boxId, startAt) {
+      if (r.kind === 'yt') return openYouTubeSource(boxId, r.videoId, startAt);
+      if (!mediaCache[r.audioId]) {
+        const res = await fetch(mediaEndpoint(r.audioId) + '?t=' + Date.now(), { cache: 'no-store' });
+        const d = res.ok ? await res.json() : null;
+        if (!d || !isPlayableAudio(d.data)) throw new Error('media');
+        mediaCache[r.audioId] = d.data;
+      }
+      return openAudioSource(dataUrlToBlob(mediaCache[r.audioId]));
+    }
+
+    function dataUrlToBlob(d) {
+      const i = d.indexOf(','), bin = atob(d.slice(i + 1)), u = new Uint8Array(bin.length);
+      for (let k = 0; k < bin.length; k++) u[k] = bin.charCodeAt(k);
+      return new Blob([u], { type: d.slice(5, i).split(';')[0] });
+    }
+
+    /* ---------- The listening window (student and teacher) ---------- */
+    let vp = null;
+
+    function stopVersePlayer() {
+      if (!vp) return;
+      const v = vp;
+      vp = null;
+      if (v.cancel) v.cancel();
+      clearInterval(v.tick);
+      if (v.src) v.src.destroy();
+    }
+
+    async function openVersePlayer(textId, from, to, recId = '') {
+      const voices = voicesFor(textId, from, to);
+      const r = voices.find(x => x.id === (recId || safeStorageGet(voicePrefKey(textId)))) || voices[0];
+      if (!r) return showToast('الصوت المقسّم غير متاح لهذه الأبيات.');
+      stopVersePlayer();
+      stopSegEditor();
+      const v = vp = { r, voices, textId, from, to, next: from, cur: 0, mode: '', times: 1, left: 0, each: false, src: null, cancel: null, tick: 0, err: '' };
+      openModal(`
+        <div class="modal-head">
+          <h3 class="sec-title" style="margin:0;">🎧 ${esc(portionLabel(textId, from, to))}</h3>
+          <button type="button" class="btn-soft btn-sm" onclick="closeModal()" aria-label="إغلاق">✕</button>
+        </div>
+        <div id="vpVoices"></div>
+        <div id="vpSource"></div>
+        <div id="vpControls"></div>
+      `);
+      loadVoice();
+    }
+
+    async function loadVoice() {
+      const v = vp, r = v.r;
+      const vb = document.getElementById('vpVoices');
+      if (vb) vb.innerHTML = v.voices.length < 2 ? '' : `
+        <div class="field-label" style="text-align:center;">اختر الصوت الذي تحبه</div>
+        <div class="voice-pick">
+          ${v.voices.map((x, i) => `<button type="button" class="voice-btn ${x === r ? 'on' : ''}" aria-pressed="${x === r}" onclick="pickVoice(${i})">🎙️ ${esc(voiceName(x))}</button>`).join('')}
+        </div>`;
+      v.err = '';
+      renderVersePlayer();
+      try {
+        const src = await recitationSource(r, 'vpSource', r.b[v.next - r.first]);
+        if (vp !== v || v.r !== r) return src.destroy();
+        v.src = src;
+        v.tick = setInterval(vpTick, 120);
+      } catch (e) {
+        if (vp !== v || v.r !== r) return;
+        v.err = sourceErrorText(e);
+      }
+      renderVersePlayer();
+    }
+
+    function pickVoice(i) {
+      if (!vp || vp.voices[i] === vp.r) return;
+      if (vp.cancel) vp.cancel();
+      clearInterval(vp.tick);
+      if (vp.src) vp.src.destroy();
+      vp.next = vp.cur || vp.next; // stay on the same verse
+      Object.assign(vp, { r: vp.voices[i], src: null, cancel: null, cur: 0, mode: '' });
+      safeStorageSet(voicePrefKey(vp.textId), vp.r.id);
+      const box = document.getElementById('vpSource');
+      if (box) box.innerHTML = '';
+      loadVoice();
+    }
+
+    function vpEdge(n) { return vp.r.b[n - vp.r.first]; } // where verse n starts (= where n-1 ends)
+
+    function vpTick() {
+      if (!vp || !vp.src) return;
+      // the student may start a YouTube clip by tapping the picture itself
+      if (!vp.mode && vp.src.playing()) return vpPlay();
+      if (vp.mode !== 'play') return;
+      const t = vp.src.now();
+      let n = vp.span[0];
+      while (n < vp.span[1] && t >= vpEdge(n + 1) - 0.03) n++;
+      if (n !== vp.cur) { vp.cur = n; renderVersePlayer(); }
+    }
+
+    function vpStart(a, b, fresh) {
+      if (fresh) vp.left = vp.times;
+      if (vp.cancel) vp.cancel();
+      vp.mode = 'play'; vp.span = [a, b]; vp.cur = a;
+      vp.cancel = playSpan(vp.src, vpEdge(a), vpEdge(b + 1), () => {
+        if (!vp) return;
+        vp.cancel = null;
+        if (--vp.left > 0) return vpStart(a, b, false);
+        vpRest();
+        vp.cur = 0;
+        vp.next = b >= vp.to ? vp.from : b + 1;
+        renderVersePlayer();
+      });
+      renderVersePlayer();
+    }
+
+    // YouTube keeps saying "playing" for a moment after it was told to pause
+    function vpRest() {
+      const v = vp;
+      v.mode = 'paused';
+      setTimeout(() => { if (v.mode === 'paused') v.mode = ''; }, 900);
+    }
+
+    function vpPlay() {
+      if (!vp || !vp.src) return;
+      vpStart(vp.next, vp.each ? vp.next : vp.to, true);
+    }
+
+    function vpPause() {
+      if (!vp || !vp.src) return;
+      if (vp.cancel) vp.cancel();
+      vp.cancel = null;
+      vp.src.pause();
+      vp.next = vp.cur || vp.next;
+      vpRest();
+      vp.cur = 0;
+      renderVersePlayer();
+    }
+
+    function renderVersePlayer() {
+      const box = document.getElementById('vpControls');
+      if (!box || !vp) return;
+      if (vp.err) { box.innerHTML = `<div class="note-warn" style="margin:12px 0 0;">${esc(vp.err)}</div>`; return; }
+      if (!vp.src) { box.innerHTML = '<p style="text-align:center; font-size:17px;">⏳ جارٍ تحميل الصوت...</p>'; return; }
+      const on = vp.mode === 'play';
+      const nums = [];
+      for (let n = vp.from; n <= vp.to; n++) nums.push(n);
+      box.innerHTML = `
+        <button type="button" class="btn-${on ? 'danger' : 'gold'} big-btn" style="width:100%; margin-top:12px;" onclick="${on ? 'vpPause()' : 'vpPlay()'}">
+          ${on ? '⏸ توقّف' : vp.each || vp.next !== vp.from ? `▶️ اسمع ${vp.each ? '' : 'من '}البيت ${vp.next}` : '▶️ استمع'}
+        </button>
+        <div class="verse-chips">
+          ${nums.map(n => `<button type="button" class="verse-chip ${vp.cur === n ? 'on' : ''}" onclick="vpStart(${n}, ${n}, true)" aria-label="البيت ${n}">${n}</button>`).join('')}
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:8px; justify-content:center;">
+          ${[1, 3, 5].map(k => `<button type="button" class="btn-${vp.times === k ? 'primary' : 'soft'} btn-sm" onclick="vp.times=${k};renderVersePlayer();">${k === 1 ? 'مرة واحدة' : `🔁 ${k} مرات`}</button>`).join('')}
+          <button type="button" class="btn-${vp.each ? 'primary' : 'soft'} btn-sm" aria-pressed="${vp.each}" onclick="vp.each=!vp.each;renderVersePlayer();">✋ قف بعد كل بيت</button>
+        </div>`;
+    }
+
+    /* ---------- The teacher's cutting window ---------- */
+    let segEd = null; // kept when the window closes, so unfinished work is not lost
+
+    function stopSegEditor() {
+      if (!segEd) return;
+      if (segEd.cancel) { segEd.cancel(); segEd.cancel = null; }
+      clearInterval(segEd.tick);
+      if (segEd.src) { segEd.src.destroy(); segEd.src = null; }
+    }
+
+    const segDrafts = {}; // unfinished cuts, kept until the app closes
+
+    function segOpen(ed) {
+      stopVersePlayer();
+      stopSegEditor();
+      const old = segDrafts[ed.key];
+      if (old && old.b.length) { segEd = old; showToast('نكمل من حيث توقفت'); }
+      else segEd = segDrafts[ed.key] = { first: 1, b: [], undo: [], dirty: true, kind: '', videoId: '', audioId: '', name: '', voice: '', blob: null, pcm: null, ...ed };
+      return segOpenSource();
+    }
+
+    function editSeg(textId, recId) {
+      const r = recitationsOf(textId).find(x => x.id === recId);
+      if (r) segOpen({ key: r.id, id: r.id, textId, kind: r.kind, videoId: r.videoId || '', audioId: r.audioId || '', name: r.name || '', voice: r.voice || '', first: r.first, b: r.b.slice(), dirty: false });
+    }
+
+    function cutSuggested(textId, i) {
+      const v = SUGGESTED_VOICES[textId][i];
+      segOpen({ key: textId + v.videoId, textId, kind: 'yt', videoId: v.videoId, voice: v.voice, name: 'يوتيوب' });
+    }
+
+    function segRestart() { // forget the marks and choose another source
+      stopSegEditor();
+      if (segEd) delete segDrafts[segEd.key];
+      segEd = null;
+      openSegEditor();
+    }
+
+    function openSegEditor(textId = '') {
+      stopVersePlayer();
+      stopSegEditor();
+      segEd = null;
+      const pick = textId || (state.texts[0] || {}).id;
+      openModal(`
+        <div class="modal-head">
+          <h3 class="sec-title" style="margin:0;">✂️ تقسيم صوت إلى أبيات</h3>
+          <button type="button" class="btn-soft btn-sm" onclick="closeModal()" aria-label="إغلاق">✕</button>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:14px;">
+          <div>
+            <label class="field-label" for="sgText">المنظومة</label>
+            <select id="sgText">${state.texts.map(t => `<option value="${esc(t.id)}" ${t.id === pick ? 'selected' : ''}>${esc(t.title)} (${Number(t.verses) || 0})</option>`).join('')}</select>
+          </div>
+          <div>
+            <label class="field-label" for="sgVoice">اسم صاحب الصوت</label>
+            <input id="sgVoice" placeholder="يظهر للطالب ليختار الصوت" />
+          </div>
+          <div>
+            <label class="field-label" for="sgFirst">أول بيت في المقطع رقمه</label>
+            <input id="sgFirst" type="number" inputmode="numeric" min="1" value="1" />
+          </div>
+          <div>
+            <label class="field-label" for="sgUrl">رابط يوتيوب</label>
+            <div class="link-box">
+              <input id="sgUrl" type="url" placeholder="https://youtu.be/..." />
+              <button type="button" class="btn-primary" onclick="segFromYouTube()">فتح</button>
+            </div>
+          </div>
+          <div style="text-align:center; color:var(--text-muted); font-weight:700;">أو</div>
+          <label class="btn btn-gold" style="cursor:pointer; text-align:center;">
+            📁 رفع ملف صوتي
+            <input type="file" accept="audio/*,video/mp4,.mp3,.m4a,.wav,.aac,.ogg" style="display:none;" onchange="segFromFile(event)" />
+          </label>
+        </div>
+      `);
+    }
+
+    function segNew(extra) {
+      const textId = document.getElementById('sgText').value;
+      const t = getTextById(textId);
+      if (!t) { showToast('اختر المنظومة'); return false; }
+      const first = Math.max(1, Number(normalizeDigits(document.getElementById('sgFirst').value)) || 1);
+      if (first > (Number(t.verses) || 1)) { showToast(`«${t.shortTitle || t.title}» فيها ${t.verses} بيتاً فقط.`); return false; }
+      const voice = document.getElementById('sgVoice').value.trim();
+      if (!voice) { showToast('اكتب اسم صاحب الصوت'); return false; }
+      segOpen({ key: textId + (extra.videoId || newMediaId('f')), textId, first, voice, ...extra });
+      return true;
+    }
+
+    function segFromYouTube() {
+      const videoId = youtubeId(document.getElementById('sgUrl').value);
+      if (!videoId) return showToast('الصق رابط مقطع يوتيوب صحيحاً.');
+      segNew({ kind: 'yt', videoId, name: 'يوتيوب' });
+    }
+
+    function segFromFile(e) {
+      const file = e.target.files[0];
+      e.target.value = '';
+      if (!file) return;
+      if (file.size > 150 * 1024 * 1024) return showToast('حجم الملف كبير (الحد 150 ميجا).');
+      segNew({ kind: 'file', blob: file, name: file.name });
+    }
+
+    const SEG_RATE = 22050;
+
+    async function decodeMono(blob) {
+      const buf = await blob.arrayBuffer();
+      const AC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      const ctx = new AC(1, 1, SEG_RATE);
+      const ab = await new Promise((ok, bad) => { const p = ctx.decodeAudioData(buf, ok, bad); if (p && p.catch) p.catch(bad); });
+      const out = new Float32Array(ab.length);
+      for (let c = 0; c < ab.numberOfChannels; c++) {
+        const d = ab.getChannelData(c);
+        for (let i = 0; i < d.length; i++) out[i] += d[i] / ab.numberOfChannels;
+      }
+      return out;
+    }
+
+    function toPcm16(f, from, to) {
+      const out = new Int16Array(to - from);
+      for (let i = from; i < to; i++) out[i - from] = Math.max(-1, Math.min(1, f[i])) * 32767;
+      return out;
+    }
+
+    // An uncompressed copy to edit with: jumping to a time in it is exact
+    function wavBlob(f) {
+      const h = new DataView(new ArrayBuffer(44)), n = f.length * 2;
+      const str = (o, s) => { for (let i = 0; i < s.length; i++) h.setUint8(o + i, s.charCodeAt(i)); };
+      str(0, 'RIFF'); h.setUint32(4, 36 + n, true); str(8, 'WAVEfmt '); h.setUint32(16, 16, true); h.setUint16(20, 1, true); h.setUint16(22, 1, true);
+      h.setUint32(24, SEG_RATE, true); h.setUint32(28, SEG_RATE * 2, true); h.setUint16(32, 2, true); h.setUint16(34, 16, true); str(36, 'data'); h.setUint32(40, n, true);
+      return new Blob([h.buffer, toPcm16(f, 0, f.length)], { type: 'audio/wav' });
+    }
+
+    // Loudness every 20 ms, lightly smoothed
+    function loudness(f) {
+      const step = Math.round(SEG_RATE / 50), n = Math.floor(f.length / step), raw = new Float32Array(n), env = new Float32Array(n);
+      for (let i = 0; i < n; i++) {
+        let s = 0;
+        for (let k = i * step; k < (i + 1) * step; k++) s += f[k] * f[k];
+        raw[i] = Math.sqrt(s / step);
+      }
+      for (let i = 0; i < n; i++) {
+        let s = 0, c = 0;
+        for (let k = Math.max(0, i - 3); k <= Math.min(n - 1, i + 3); k++) { s += raw[k]; c++; }
+        env[i] = s / c;
+      }
+      return env;
+    }
+
+    async function segOpenSource() {
+      const ed = segEd;
+      const t = getTextById(ed.textId);
+      openModal(`
+        <div class="modal-head">
+          <h3 class="sec-title" style="margin:0;">✂️ ${esc(t ? t.title : '')}</h3>
+          <button type="button" class="btn-soft btn-sm" onclick="closeModal()" aria-label="إغلاق">✕</button>
+        </div>
+        <div style="font-weight:700; color:var(--emerald); margin-bottom:10px;">🎙️ ${esc(voiceName(ed))}</div>
+        <div id="sgSource"></div>
+        <canvas id="sgWave" height="110" style="display:none; width:100%; height:110px; border-radius:12px; background:#f3faf6; direction:ltr; cursor:pointer;" onclick="segWaveTap(event)"></canvas>
+        <div id="sgBody"><p style="text-align:center; font-size:17px;">⏳ جارٍ فتح الصوت...</p></div>
+      `);
+      // unfinished work goes on from its last mark
+      const resumeAt = ed.b.length > segMax() ? ed.b[0] : ed.b[ed.b.length - 1] || 0;
+      try {
+        let src;
+        if (ed.kind === 'yt') src = await openYouTubeSource('sgSource', ed.videoId, resumeAt);
+        else {
+          if (!ed.pcm) {
+            if (!ed.blob) {
+              const s = await recitationSource(ed, '', 0); // fills the cache
+              s.destroy();
+              ed.blob = dataUrlToBlob(mediaCache[ed.audioId]);
+            }
+            ed.pcm = await decodeMono(ed.blob);
+            ed.env = loudness(ed.pcm);
+            ed.peak = ed.env.reduce((m, x) => Math.max(m, x), 0) || 1;
+          }
+          src = await openAudioSource(wavBlob(ed.pcm));
+          if (resumeAt) src.seek(resumeAt);
+        }
+        if (segEd !== ed || !document.getElementById('sgBody') || !document.getElementById('globalModal').classList.contains('open')) return src.destroy();
+        ed.src = src;
+        ed.tick = setInterval(segTick, 60);
+        if (ed.kind === 'file') document.getElementById('sgWave').style.display = 'block';
+        renderSeg();
+      } catch (e) {
+        if (segEd !== ed) return;
+        ed.dirty = ed.b.length > 0 && ed.dirty;
+        const box = document.getElementById('sgBody');
+        if (box) box.innerHTML = `<div class="note-warn" style="margin:12px 0;">${esc(ed.kind === 'file' ? 'تعذّرت قراءة الصوت؛ جرّب ملف mp3 أو m4a، وتأكد من الإنترنت.' : sourceErrorText(e))}</div>
+          <button type="button" class="btn-primary" onclick="segRestart()">رجوع</button>`;
+      }
+    }
+
+    function segMax() {
+      const t = getTextById(segEd.textId);
+      return Math.max(1, (t ? Number(t.verses) || 1 : 1) - segEd.first + 1);
+    }
+
+    function fmtT(s) {
+      s = Math.max(0, s || 0);
+      return `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
+    }
+
+    function segTick() {
+      if (!segEd || !segEd.src) return;
+      const c = document.getElementById('sgClock');
+      if (c) c.textContent = fmtT(segEd.src.now()) + ' / ' + fmtT(segEd.src.dur());
+      const on = segEd.src.playing();
+      if (on !== segEd.wasOn) { segEd.wasOn = on; const p = document.getElementById('sgPlay'); if (p) p.textContent = on ? '⏸ إيقاف مؤقت' : '▶️ تشغيل'; }
+      drawWave();
+    }
+
+    function drawWave() {
+      const cv = document.getElementById('sgWave');
+      if (!cv || !segEd.env) return;
+      const w = cv.clientWidth, H = 110, dpr = Math.min(2, window.devicePixelRatio || 1);
+      if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = H * dpr; }
+      const g = cv.getContext('2d');
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      g.clearRect(0, 0, w, H);
+      const now = segEd.src.now(), dur = segEd.pcm.length / SEG_RATE, span = Math.min(24, dur);
+      const left = segEd.waveLeft = Math.max(0, Math.min(dur - span, now - span / 2)), X = t => (t - left) / span * w;
+      g.fillStyle = '#4c9a7a';
+      for (let x = 0; x < w; x += 3) {
+        const h = Math.max(2, (segEd.env[Math.floor((left + x / w * span) * 50)] || 0) / segEd.peak * 74);
+        g.fillRect(x, 62 - h / 2, 2, h);
+      }
+      g.font = '700 14px sans-serif'; g.textAlign = 'center';
+      segEd.b.forEach((t, i) => {
+        const x = X(t);
+        if (i < segEd.b.length - 1) {
+          const m = X((t + segEd.b[i + 1]) / 2);
+          if (m > 0 && m < w) { g.fillStyle = '#8c620b'; g.fillText(String(segEd.first + i), m, 17); }
+        }
+        if (x > -2 && x < w + 2) { g.fillStyle = '#b48426'; g.fillRect(x - 1.5, 0, 3, H); }
+      });
+      g.fillStyle = '#c0392b';
+      g.fillRect(X(now) - 1, 0, 2, H);
+    }
+
+    function segWaveTap(e) {
+      if (!segEd || !segEd.src) return;
+      const r = e.currentTarget.getBoundingClientRect();
+      const span = Math.min(24, segEd.pcm.length / SEG_RATE);
+      segHalt();
+      segEd.src.seek(segEd.waveLeft + (e.clientX - r.left) / r.width * span);
+    }
+
+    function segHalt() { if (segEd.cancel) { segEd.cancel(); segEd.cancel = null; } }
+
+    function segToggle() {
+      segHalt();
+      if (segEd.src.playing()) segEd.src.pause(); else segEd.src.play();
+    }
+
+    function segBack() { segHalt(); segEd.src.seek(segEd.src.now() - 5); }
+
+    function segContinue() { // carry on from the last mark
+      segHalt();
+      segEd.src.seek(Math.max(0, segEd.b[segEd.b.length - 1] - 2));
+      segEd.src.play();
+    }
+
+    function segRemember() {
+      segEd.undo.push(segEd.b.slice());
+      if (segEd.undo.length > 60) segEd.undo.shift();
+      segEd.dirty = true;
+    }
+
+    function segUndo() {
+      if (!segEd.undo.length) return;
+      segEd.b = segEd.undo.pop();
+      renderSeg();
+    }
+
+    // The finger is always a little late, so look for the quietest moment just around the tap
+    function snapTime(t) {
+      if (!segEd.env) return Math.max(0, t - 0.15);
+      let best = Math.round(t * 50), low = Infinity;
+      for (let i = Math.max(0, Math.round((t - 0.7) * 50)); i <= Math.min(segEd.env.length - 1, Math.round((t + 0.2) * 50)); i++) {
+        if (segEd.env[i] < low) { low = segEd.env[i]; best = i; }
+      }
+      return (best + 0.5) / 50;
+    }
+
+    function segCut() {
+      const b = segEd.b, t = snapTime(segEd.src.now());
+      if (b.some(x => Math.abs(x - t) < 0.5)) return showToast('العلامة قريبة جداً من التي قبلها.');
+      if (b.length > segMax()) return showToast('اكتملت أبيات المنظومة؛ إن أخطأت علامة فاضغط «تراجع».');
+      if (b.length && t < b[0]) return showToast('هذا الموضع قبل بداية البيت الأول.');
+      segRemember();
+      b.push(t);
+      b.sort((x, y) => x - y);
+      if (b.length > segMax()) {
+        segHalt();
+        segEd.src.pause();
+        showToast('اكتملت الأبيات ✓ راجعها ثم احفظ');
+      }
+      renderSeg();
+    }
+
+    function segPlayVerse(i, tailOnly) {
+      segHalt();
+      const a = segEd.b[i], z = segEd.b[i + 1];
+      segEd.cancel = playSpan(segEd.src, tailOnly ? Math.max(a, z - 2.5) : a, z, () => { segEd.cancel = null; });
+    }
+
+    function segNudge(k, d) {
+      const b = segEd.b, v = b[k] + d, dur = segEd.src.dur() || Infinity;
+      if (v < 0 || v > dur || (k > 0 && v < b[k - 1] + 0.5) || (k < b.length - 1 && v > b[k + 1] - 0.5)) return showToast('لا يمكن التحريك أكثر من ذلك.');
+      segRemember();
+      b[k] = v;
+      renderSeg();
+      if (k > 0) segPlayVerse(k - 1, true); else if (b.length > 1) segPlayVerse(0);
+    }
+
+    function segMerge(i) { segRemember(); segEd.b.splice(i + 1, 1); renderSeg(); }
+
+    // Choose the pauses that split the recording into the known number of verses of similar length
+    function autoMarks(env, count, startAt) {
+      const sorted = Array.from(env).sort((x, y) => x - y), loud = sorted[Math.floor(sorted.length * 0.7)] || 1e-6;
+      let s = Math.round((startAt || 0) * 50), e = env.length - 1;
+      if (startAt == null) while (s < e && env[s] < loud * 0.25) s++;
+      while (e > s && env[e] < loud * 0.2) e--;
+      const total = e - s, mean = total / count;
+      if (mean < 50) return null;
+      let c = [];
+      for (let i = s + 25; i < e - 25; i++) {
+        if (env[i] >= loud * 0.6) continue;
+        let isLow = true;
+        for (let k = i - 12; k <= i + 12 && isLow; k++) if (env[k] < env[i] || (env[k] === env[i] && k < i)) isLow = false;
+        if (!isLow) continue;
+        const lim = Math.max(env[i] * 1.5, loud * 0.15);
+        let p = i, q = i;
+        while (p > s && env[p] <= lim) p--;
+        while (q < e && env[q] <= lim) q++;
+        c.push({ i: Math.round((p + q) / 2), w: (1 - env[i] / loud) + Math.min(1.5, (q - p) / 50) * 1.6 });
+      }
+      c = c.sort((x, y) => y.w - x.w).slice(0, 500).sort((x, y) => x.i - y.i).filter((x, k, arr) => !k || x.i !== arr[k - 1].i);
+      if (c.length < count - 1) return null;
+      const pts = [{ i: s, w: 0 }, ...c, { i: e, w: 0 }], n = pts.length;
+      let prev = new Float64Array(n).fill(-Infinity);
+      prev[0] = 0;
+      const from = [];
+      for (let k = 1; k <= count; k++) {
+        const cur = new Float64Array(n).fill(-Infinity), f = new Int32Array(n).fill(-1);
+        for (let j = 1; j < n; j++) {
+          if ((j === n - 1) !== (k === count)) continue;
+          for (let h = 0; h < j; h++) {
+            if (prev[h] === -Infinity) continue;
+            const d = (pts[j].i - pts[h].i) / mean - 1, v = prev[h] + pts[j].w - 6 * d * d;
+            if (v > cur[j]) { cur[j] = v; f[j] = h; }
+          }
+        }
+        from.push(f);
+        prev = cur;
+      }
+      if (prev[n - 1] === -Infinity) return null;
+      const out = [];
+      for (let k = count - 1, j = n - 1; k >= 0; k--) { out.unshift(pts[j].i / 50); j = from[k][j]; }
+      return [Math.max(0, s / 50 - (startAt == null ? 0.15 : 0)), ...out.slice(0, -1), Math.min(env.length / 50, e / 50 + 0.3)];
+    }
+
+    function segAuto() {
+      const m = autoMarks(segEd.env, segMax(), segEd.b.length ? segEd.b[0] : null);
+      if (!m) return showToast('لم أجد وقفات كافية في الصوت؛ قسّمه بالزر أثناء الاستماع.');
+      segHalt();
+      segRemember();
+      segEd.b = m;
+      renderSeg();
+      showToast('هذا تقسيم مقترح؛ استمع لكل بيت وتأكد منه');
+    }
+
+    function renderSeg() {
+      const box = document.getElementById('sgBody');
+      if (!box || !segEd || !segEd.src) return;
+      const b = segEd.b, done = Math.max(0, b.length - 1), max = segMax(), full = done >= max;
+      const list = document.getElementById('sgList'), keep = list ? list.scrollTop : 0;
+      box.innerHTML = `
+        <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:center; margin:12px 0;">
+          <button type="button" id="sgPlay" class="btn-outline" onclick="segToggle()">${segEd.src.playing() ? '⏸ إيقاف مؤقت' : '▶️ تشغيل'}</button>
+          <button type="button" class="btn-soft" onclick="segBack()">⏪ 5 ثوانٍ</button>
+          <button type="button" class="btn-soft" onclick="segUndo()" ${segEd.undo.length ? '' : 'disabled'}>↩️ تراجع</button>
+          <span id="sgClock" dir="ltr" style="font-weight:700; font-variant-numeric:tabular-nums;"></span>
+        </div>
+        ${full ? '<div class="note-warn" style="background:#eaf6ef; border-color:#b7decb; color:#1b5e43;">✓ اكتملت الأبيات. استمع لكل بيت، ثم احفظ التقسيم.</div>'
+          : `<button type="button" class="btn-gold big-btn" style="width:100%; min-height:76px;" onclick="segCut()">${b.length ? `✂️ انتهى البيت ${segEd.first + done}` : `🚩 هنا يبدأ البيت ${segEd.first}`}</button>
+             <p style="margin:8px 0; font-size:14px; color:var(--text-muted);">${b.length ? 'اضغط الزر عند نهاية كل بيت وأنت تستمع.' : 'شغّل الصوت، واضغط الزر حين يبدأ البيت، ثم عند نهاية كل بيت.'}</p>
+             <div style="display:flex; flex-wrap:wrap; gap:8px;">
+               ${segEd.env ? `<button type="button" class="btn-outline btn-sm" onclick="segAuto()">🪄 تقسيم تلقائي مقترح (${max})</button>` : ''}
+               ${b.length ? '<button type="button" class="btn-outline btn-sm" onclick="segContinue()">⏩ أكمل من آخر علامة</button>' : ''}
+             </div>`}
+        ${done ? `
+          <div class="field-label" style="margin-top:14px;">الأبيات (${done} من ${max})</div>
+          <div id="sgList" style="max-height:42vh; overflow:auto; display:flex; flex-direction:column; gap:6px;">
+            ${b.slice(0, -1).map((t, i) => `
+              <div class="lesson-row" style="padding:8px 10px;">
+                <div><strong>البيت ${segEd.first + i}</strong> <span dir="ltr" style="font-size:12.5px; color:var(--text-muted);">${fmtT(t)} – ${fmtT(b[i + 1])}</span></div>
+                <div style="display:flex; flex-wrap:wrap; gap:5px;">
+                  <button type="button" class="btn-outline btn-sm" onclick="segPlayVerse(${i})">▶️ اسمع</button>
+                  ${i === 0 ? `<button type="button" class="btn-soft btn-sm" onclick="segNudge(0, -0.3)">قدّم بدايته</button><button type="button" class="btn-soft btn-sm" onclick="segNudge(0, 0.3)">أخّر بدايته</button>` : ''}
+                  <button type="button" class="btn-soft btn-sm" onclick="segNudge(${i + 1}, -0.3)">أقصر</button>
+                  <button type="button" class="btn-soft btn-sm" onclick="segNudge(${i + 1}, 0.3)">أطول</button>
+                  ${i < done - 1 ? `<button type="button" class="btn-soft btn-sm" onclick="segMerge(${i})">ضمّ لما بعده</button>` : ''}
+                </div>
+              </div>`).join('')}
+          </div>
+          <button type="button" id="sgSave" class="btn-primary big-btn" style="width:100%; margin-top:12px;" onclick="saveSeg()">💾 حفظ التقسيم${full ? '' : ` (${done} من ${max})`}</button>
+        ` : ''}`;
+      const l2 = document.getElementById('sgList');
+      if (l2) l2.scrollTop = full ? keep : l2.scrollHeight;
+    }
+
+    async function encodeMp3(f, onStep) {
+      await loadScriptOnce('lame.min.js');
+      const kbps = f.length / SEG_RATE > 15 * 60 ? 32 : 48;
+      const enc = new lamejs.Mp3Encoder(1, SEG_RATE, kbps), out = [], N = 1152 * 40;
+      for (let i = 0; i < f.length; i += N) {
+        const d = enc.encodeBuffer(toPcm16(f, i, Math.min(f.length, i + N)));
+        if (d.length) out.push(new Uint8Array(d));
+        if ((i / N) % 8 === 0) { onStep(i / f.length); await new Promise(r => setTimeout(r)); }
+      }
+      const z = enc.flush();
+      if (z.length) out.push(new Uint8Array(z));
+      return new Blob(out, { type: 'audio/mpeg' });
+    }
+
+    let savingSeg = false;
+    async function saveSeg() {
+      if (savingSeg || !segEd || segEd.b.length < 2) return;
+      const ed = segEd, btn = document.getElementById('sgSave');
+      const say = s => { if (btn) btn.textContent = s; };
+      segHalt();
+      if (ed.src) ed.src.pause();
+      if (ed.kind === 'file' && !ed.audioId) {
+        savingSeg = true;
+        if (btn) btn.disabled = true;
+        let ok = false, id = newMediaId('rc');
+        try {
+          const blob = await encodeMp3(ed.pcm, p => say(`⏳ تجهيز الصوت ${Math.round(p * 100)}%`));
+          if (blob.size > 7.4 * 1024 * 1024) {
+            savingSeg = false;
+            if (btn) btn.disabled = false;
+            say('💾 حفظ التقسيم');
+            return showToast('الصوت أطول من نصف ساعة؛ قسّمه ملفين.');
+          }
+          say('⏳ جارٍ رفع الصوت...');
+          const dataUrl = await new Promise((yes, no) => { const r = new FileReader(); r.onload = () => yes(r.result); r.onerror = no; r.readAsDataURL(blob); });
+          ok = await putMedia(id, { dataUrl, name: ed.name, type: 'audio/mpeg', size: blob.size });
+          if (ok) mediaCache[id] = dataUrl;
+        } catch (e) {}
+        savingSeg = false;
+        if (btn) btn.disabled = false;
+        say('💾 حفظ التقسيم');
+        if (!ok) return showToast('تعذّر رفع الصوت، تأكد من اتصال الإنترنت ثم أعد الحفظ.');
+        ed.audioId = id;
+      }
+      const list = recitationsOf(ed.textId).slice(), id = ed.id || newMediaId('vo');
+      const rec = { id, voice: ed.voice, kind: ed.kind, videoId: ed.videoId, audioId: ed.audioId, name: ed.name, first: ed.first,
+        b: ed.b.map(x => Math.round(x * 100) / 100), updatedAt: Date.now() };
+      const at = list.findIndex(x => x.id === id);
+      if (at >= 0) list[at] = rec; else list.push(rec);
+      state.recitations = { ...(state.recitations || {}), [ed.textId]: list };
+      delete segDrafts[ed.key];
+      ed.dirty = false;
+      saveState();
+      if (segEd === ed) { closeModal(); segEd = null; }
+      render();
+      showToast('حُفظ التقسيم؛ اختر الآن أبيات كل درس');
+    }
+
+    function deleteSeg(textId, recId) {
+      const all = recitationsOf(textId), r = all.find(x => x.id === recId), t = getTextById(textId);
+      if (!r) return;
+      const used = all.length > 1 ? 0 : state.lessons.filter(l => !l.audioId && l.textId === textId).length;
+      askConfirm('حذف صوت مقسّم', `هل تريد حذف صوت «${voiceName(r)}» من «${t ? t.title : ''}»؟${used ? ` سيتوقف صوت الدروس المأخوذة منه (${used}).` : ''} لا يمكن التراجع.`, 'نعم، احذف', () => {
+        if (r.audioId) deleteMedia(r.audioId);
+        state.recitations[textId] = recitationsOf(textId).filter(x => x.id !== recId);
+        saveState();
+        render();
+        showToast('تم الحذف');
+      });
+    }
+
+    function renderSegCard() {
+      const waiting = t => (SUGGESTED_VOICES[t.id] || []).map((v, i) => ({ v, i })).filter(({ v }) => !recitationsOf(t.id).some(r => r.videoId === v.videoId));
+      const items = state.texts.filter(t => recitationsOf(t.id).length || waiting(t).length);
+      return `
+        <div class="gold-card">
+          <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:8px;">
+            <h3 class="sec-title" style="margin:0;"><span class="sec-accent"></span>✂️ الصوت المقسّم إلى أبيات</h3>
+            <button class="btn-gold btn-sm" onclick="openSegEditor()">✂️ إضافة صوت آخر</button>
+          </div>
+          <p style="margin:0 0 12px; font-size:14px; color:var(--text-muted);">قسّم كل صوت مرة واحدة، ثم اختر لكل درس كم بيتاً تريد. وإن كان للمنظومة أكثر من صوت اختار الطالب ما يحب.</p>
+          ${items.map(t => `
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin:12px 0 8px;">
+              <strong>${esc(t.title)}</strong>
+              ${recitationsOf(t.id).length ? `<button class="btn-primary btn-sm" onclick="openLessonModal(null, null, '${esc(t.id)}')">+ درس</button>` : ''}
+            </div>
+            <div style="display:flex; flex-direction:column; gap:8px;">
+              ${recitationsOf(t.id).map(r => {
+                const last = r.first + r.b.length - 2;
+                return `
+                  <div class="lesson-row">
+                    <div class="lr-main"><strong>🎙️ ${esc(voiceName(r))}</strong>
+                      <div style="font-size:13.5px; color:var(--text-muted);">✓ الأبيات ${r.first} إلى ${last} من ${Number(t.verses) || 0}</div></div>
+                    <div class="lr-actions">
+                      <button class="btn-outline btn-sm" onclick="openVersePlayer('${esc(t.id)}', ${r.first}, ${last}, '${esc(r.id)}')">🔊 استماع</button>
+                      <button class="btn-soft btn-sm" onclick="editSeg('${esc(t.id)}', '${esc(r.id)}')">✏️ تعديل</button>
+                      <button class="btn-danger btn-sm" onclick="deleteSeg('${esc(t.id)}', '${esc(r.id)}')" aria-label="حذف">🗑️</button>
+                    </div>
+                  </div>`;
+              }).join('')}
+              ${waiting(t).map(({ v, i }) => `
+                <div class="lesson-row">
+                  <div class="lr-main"><strong>🎙️ ${esc(v.voice)}</strong>
+                    <div style="font-size:13.5px; color:var(--text-muted);">لم يُقسَّم بعد</div></div>
+                  <div class="lr-actions"><button class="btn-gold btn-sm" onclick="cutSuggested('${esc(t.id)}', ${i})">✂️ قسّمه الآن</button></div>
+                </div>`).join('')}
+            </div>`).join('')}
+        </div>`;
+    }
+
+    // Lesson window: how many verses, counted from the first one
+    function setLessonCount(n) {
+      const from = Math.max(1, Number(normalizeDigits(document.getElementById('leFrom').value)) || 1);
+      const t = getTextById(document.getElementById('leText').value);
+      document.getElementById('leTo').value = Math.min(from + n - 1, Math.max(from, Number(t && t.verses) || from));
+      renderLessonAudioBox();
+    }
+
+    function lessonRange() {
+      const v = id => { const el = document.getElementById(id); return el ? normalizeDigits(el.value) : ''; };
+      return { textId: v('leText'), from: Number(v('leFrom')) || 0, to: Number(v('leTo')) || 0 };
     }
 
     function openNotificationsModal() {
