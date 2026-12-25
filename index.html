@@ -896,6 +896,10 @@
     @keyframes hintPulse { to { transform: scale(1.12); } }
     @media (prefers-reduced-motion: reduce) { #burst *, .burst-flash { animation: none !important; } .burst-flash { display: none; } }
 
+    .rung-next { border: 3px dashed #fff; outline: 3px solid var(--gold); }
+    .next-tag { display: inline-block; background: #fff; color: #7c5609; border-radius: 99px; padding: 5px 14px; font-weight: 800; font-size: 15px; margin-top: 4px; }
+    .rung-secret { width: 100%; text-align: center; border: 2px dashed var(--gold-border); border-radius: 14px; padding: 14px; color: #8c6b22; font-weight: 700; background: #fffaf0; }
+
     /* Teacher's balance editor */
     .bal-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid #f0e8d6; }
     .bal-label { font-weight: 700; font-size: 15px; min-width: 0; }
@@ -3563,7 +3567,16 @@
         ? arr.map(n => `<span class="name-pill">${esc(n)}</span>`).join('')
         : `<span style="opacity:0.6; font-size:13px;">—</span>`;
       const rungs = [{ key: 'crown', title: crown.title, color: RANK_COLORS.crown, req: 'ختم متون مسارك كلها' }]
-        .concat(levels.map(lv => ({ key: lv.key, title: lv.title, color: rankColor(lv), req: `${lv.min} ${lv.min <= 10 ? 'أبيات' : 'بيتاً'}` })));
+        .concat(levels.map(lv => ({ key: lv.key, title: lv.title, color: rankColor(lv), min: lv.min, req: `${lv.min} ${lv.min <= 10 ? 'أبيات' : 'بيتاً'}` })));
+      // A student sees the titles he has reached and the next one only; what is above stays a surprise
+      const myAt = myStats ? (k => k < 0 ? rungs.length : k)(rungs.findIndex(x => x.key === myStats.rank.key)) : rungs.length;
+      const nextAt = isTeacher ? -1 : myAt - 1;
+      const secret = isTeacher ? [] : rungs.slice(0, Math.max(0, nextAt));
+      const rules = state.rules.filter(x => !secret.some(q => String(x).includes(q.title.replace(/^الحافظ\s+/, ''))));
+      const leftFor = lv => {
+        const n = (lv.key === 'crown' ? myStats.trackTotal : lv.min) - myStats.totalVerses;
+        return n < 1 ? 'بقي اعتماد ختم متونك' : `بقي لك ${n === 1 ? 'بيت واحد' : n === 2 ? 'بيتان' : n + (n % 100 >= 3 && n % 100 <= 10 ? ' أبيات' : n % 100 > 10 ? ' بيتاً' : ' بيت')}`;
+      };
 
       return `
         <div class="gold-card">
@@ -3582,14 +3595,17 @@
             ` : ''}
           </div>
           <div class="ladder-wrap">
+            ${secret.length ? '<div class="rung-secret"><span style="font-size:34px;">🔒</span><br>ألقاب أعلى تنتظرك!</div>' : ''}
             ${rungs.map((lv, i) => {
+              if (i < secret.length) return '';
               const mine = myStats && myStats.rank.key === lv.key;
               return `
-                <div class="ladder-rung ${lv.key === 'crown' ? 'rung-crown' : ''} ${mine ? 'rung-you' : ''}" style="background:${lv.color}; --w:${Math.round(64 + 36 * i / Math.max(1, rungs.length - 1))}%;">
+                <div class="ladder-rung ${lv.key === 'crown' ? 'rung-crown' : ''} ${mine ? 'rung-you' : ''} ${i === nextAt ? 'rung-next' : ''}" style="background:${lv.color}; --w:${Math.round(64 + 36 * i / Math.max(1, rungs.length - 1))}%;">
                   <div class="rung-stars" aria-hidden="true">${lv.key === 'crown' ? '👑' : '★'.repeat(rungs.length - i)}</div>
                   <div class="rung-title">${esc(lv.title)}</div>
                   <div class="rung-req">${lv.req}</div>
-                  <div class="rung-names">${renderPills(buckets[lv.key])}</div>
+                  ${i === nextAt ? `<div class="next-tag">🎯 لقبك التالي — ${leftFor(lv)}</div>` : ''}
+                  ${isTeacher ? `<div class="rung-names">${renderPills(buckets[lv.key])}</div>` : ''}
                   ${mine ? '<div class="you-tag">⬅ أنت هنا</div>' : ''}
                 </div>
               `;
@@ -3604,7 +3620,7 @@
             ${isTeacher ? `<button class="btn-outline btn-sm" style="margin-top:10px;" onclick="openRulesModal()">✏️ تعديل القوانين</button>` : ''}
           </div>
           <div style="display:flex; flex-direction:column; gap:10px;">
-            ${state.rules.length ? state.rules.map((r, i) => `
+            ${rules.length ? rules.map((r, i) => `
               <div class="rule-item">
                 <span class="rule-num">${i + 1}</span>
                 <span>${esc(r)}</span>
