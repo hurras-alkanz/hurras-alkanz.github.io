@@ -867,6 +867,35 @@
     .part-list button { flex-direction: column; font-size: 17px; }
     .part-list small { display: block; font-weight: 500; font-size: 13px; }
 
+    /* The student's stage map and its surprises */
+    .stage-row { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 10px; }
+    .stage-medal { background: linear-gradient(135deg, #f7df99, #dfae45); color: #4b3204; border-radius: 99px; padding: 5px 12px; font-weight: 800; font-size: 14px; }
+    .stage-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+    .stage-grid .verse-box { font-size: 22px; border-radius: 14px; }
+    .stage-grid .verse-box.done::after { font-size: 20px; }
+    .stage-bar { height: 14px; border-radius: 99px; background: #efe6d0; margin: 16px 0 10px; overflow: hidden; }
+    .stage-bar div { height: 100%; border-radius: 99px; background: linear-gradient(90deg, #dfae45, #1b5e43); }
+    .stage-next { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 18px; color: var(--emerald-dark); }
+    #burst { display: none; }
+    #burst.open { display: flex; flex-direction: column; align-items: center; justify-content: center; position: fixed; inset: 0; z-index: 260; text-align: center; color: #fff; padding: 20px; overflow: hidden; background: radial-gradient(circle at 50% 45%, #23795a, #0c2b1f 75%); }
+    #burst.quick { background: rgba(9, 34, 24, 0.9); }
+    #burst canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; }
+    .burst-small { font-size: 22px; font-weight: 700; color: #ffe79a; }
+    .burst-title { font-size: 40px; font-weight: 700; line-height: 1.4; margin: 6px 0 18px; text-shadow: 0 3px 14px rgba(0,0,0,0.4); }
+    .burst-note { font-size: 28px; font-weight: 800; line-height: 1.5; animation: popIn 0.5s cubic-bezier(.2,1.6,.4,1) both; }
+    .burst-card { position: relative; z-index: 4; max-width: 420px; animation: popIn 0.8s cubic-bezier(.2,1.7,.4,1) 0.15s both; }
+    .burst-card .burst-title { font-size: 46px; }
+    .burst-rays { position: absolute; left: 50%; top: 45%; width: 220vmax; height: 220vmax; margin: -110vmax 0 0 -110vmax; background: repeating-conic-gradient(rgba(255, 214, 92, 0.28) 0 9deg, transparent 9deg 20deg); animation: raysTurn 26s linear infinite; }
+    .burst-flash { position: absolute; inset: 0; background: #fff; z-index: 5; pointer-events: none; animation: flashOut 0.7s ease-out both; }
+    .chest-btn { background: transparent; border: 0; font-size: 150px; line-height: 1.1; min-height: 190px; padding: 10px 30px; filter: drop-shadow(0 0 34px rgba(255, 214, 92, 0.75)); animation: chestShake 1.5s ease-in-out infinite; }
+    .chest-hint { animation: hintPulse 1.2s ease-in-out infinite alternate; }
+    @keyframes popIn { from { transform: scale(0.1); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+    @keyframes raysTurn { to { transform: rotate(360deg); } }
+    @keyframes flashOut { from { opacity: 1; } to { opacity: 0; } }
+    @keyframes chestShake { 0%, 55%, 100% { transform: rotate(0) scale(1); } 62%, 78% { transform: rotate(-9deg) scale(1.08); } 70%, 86% { transform: rotate(9deg) scale(1.08); } }
+    @keyframes hintPulse { to { transform: scale(1.12); } }
+    @media (prefers-reduced-motion: reduce) { #burst *, .burst-flash { animation: none !important; } .burst-flash { display: none; } }
+
     /* Teacher's balance editor */
     .bal-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid #f0e8d6; }
     .bal-label { font-weight: 700; font-size: 15px; min-width: 0; }
@@ -906,6 +935,7 @@
   <div id="openBanner"></div>
   <div class="app-root" id="appRoot"></div>
   <div class="toast" id="toast"></div>
+  <div id="burst" data-noedit role="dialog" aria-live="polite"></div>
   <div id="editBar" data-noedit style="display:none;"></div>
   <div class="modal-backdrop" id="textBox" data-noedit style="z-index:320;"></div>
 
@@ -2098,6 +2128,8 @@
     }
 
     function logout() {
+      const bx = document.getElementById('burst');
+      bx.className = ''; bx.innerHTML = '';
       stopTextEdit(true);
       closeModal();
       activeTab = 'home';
@@ -2282,6 +2314,177 @@
       render();
     }
 
+    /* ---------- The student's own map: one text, ten verses at a time ---------- */
+    const STAGE = 10;
+
+    function mapStage(stu, st = getStudentStats(stu)) {
+      const mem = x => (stu.memorized && stu.memorized[x.id]) || [];
+      const finished = x => mem(x).length >= Number(x.verses) || !!(stu.completedTexts && stu.completedTexts[x.id] && stu.completedTexts[x.id].doubled);
+      const lesson = currentPortion(stu);
+      const text = (lesson && lesson.lesson && st.trackTexts.find(x => x.id === lesson.text.id && !finished(x))) || st.trackTexts.find(x => !finished(x)) || null;
+      const done = st.trackTexts.filter(x => x !== text && finished(x));
+      if (!text) return { text: null, done };
+      const set = new Set(mem(text)), total = Number(text.verses), stages = Math.ceil(total / STAGE);
+      let i = 0;
+      while (i < stages - 1) { // the first ten that still has a verse to memorize
+        let full = true;
+        for (let n = i * STAGE + 1; n <= (i + 1) * STAGE; n++) if (!set.has(n)) { full = false; break; }
+        if (!full) break;
+        i++;
+      }
+      return { text, done, set, i, stages, from: i * STAGE + 1, to: Math.min(total, (i + 1) * STAGE) };
+    }
+
+    function renderMyStage(stu, st) {
+      const m = mapStage(stu, st);
+      const doneHtml = m.done.length ? `
+        <div class="gold-card">
+          <h3 class="sec-title"><span class="sec-accent"></span>🏅 متون أتممتُها</h3>
+          <div style="display:flex; flex-direction:column; gap:8px;">
+            ${m.done.map(t => {
+              const ok = !!(stu.completedTexts && stu.completedTexts[t.id] && stu.completedTexts[t.id].doubled);
+              return `
+                <div class="lesson-row">
+                  <div class="lr-main"><strong class="book-font" style="font-size:20px;">${esc(t.title)}</strong><div style="font-size:13px; color:var(--text-muted);">${ok ? '✓ خُتمت' : 'حفظتها، وبقي ختمها عند المعلم'}</div></div>
+                  ${ok ? `<div class="lr-actions"><button class="btn-gold btn-sm" onclick="openCertificate('${stu.id}','${t.id}')">🖨️ شهادتي</button></div>` : ''}
+                </div>`;
+            }).join('')}
+          </div>
+        </div>` : '';
+      if (!m.text) return `
+        <div class="gold-card" style="text-align:center;">
+          <div style="font-size:64px;">👑</div>
+          <h3 class="book-font" style="font-size:26px; color:var(--emerald); margin:4px 0;">${st.trackTexts.length ? 'أتممتَ متون مسارك كلها، ما شاء الله!' : 'لا توجد متون في مسارك بعد.'}</h3>
+        </div>${doneHtml}`;
+      let boxes = '', got = 0;
+      for (let n = m.from; n <= m.to; n++) {
+        const on = m.set.has(n);
+        if (on) got++;
+        boxes += `<div class="verse-box readonly ${on ? 'done' : ''}" title="البيت ${n}"><span>${n}</span></div>`;
+      }
+      const left = m.to - m.from + 1 - got, last = m.i === m.stages - 1;
+      return `
+        <div class="gold-card">
+          <h3 class="book-font" style="margin:0 0 10px; font-size:26px; color:var(--emerald); text-align:center;">★ ${esc(m.text.title)}</h3>
+          ${m.i ? `<div class="stage-row">${Array.from({ length: m.i }, (_, k) => `<span class="stage-medal">🏅 ${k * STAGE + 1} – ${(k + 1) * STAGE}</span>`).join('')}</div>` : ''}
+          <div class="verse-grid stage-grid">${boxes}</div>
+          <div class="stage-bar"><div style="width:${Math.round(got / (m.to - m.from + 1) * 100)}%;"></div></div>
+          <div class="stage-next">
+            <span style="font-size:34px;">${last ? '🎁' : '🔒'}</span>
+            <strong>${left === 0 ? 'أحسنت!' : `بقي ${left === 1 ? 'بيت واحد' : left === 2 ? 'بيتان' : left + (left > 10 ? ' بيتاً' : ' أبيات')} ${last ? 'لتفتح كنز المتن الجديد!' : 'لتفتح الأبيات التالية!'}`}</strong>
+          </div>
+        </div>
+        ${doneHtml}`;
+    }
+
+    /* The surprise: a new ten opens with a burst; a finished text opens a treasure with the next text in it */
+    function checkReveal() { // true while a surprise is on the screen
+      const box = document.getElementById('burst');
+      if (box.classList.contains('open')) return true;
+      if (!session || session.role !== 'student' || textEdit || isRecording || submittingRecitation || recordedAudioDataUrl) return false;
+      if (document.getElementById('globalModal').classList.contains('open')) return false;
+      const stu = getActiveStudent();
+      if (!stu) return false;
+      const m = mapStage(stu), key = 'hurras_stage_' + stu.id, now = m.text ? { text: m.text.id, i: m.i } : { text: '', i: 0 };
+      let was = null;
+      try { was = JSON.parse(safeStorageGet(key) || 'null'); } catch (e) {}
+      const save = () => safeStorageSet(key, JSON.stringify(now));
+      if (was && was.text === now.text && was.i === now.i) return false;
+      if (was && !cloudReady) return false; // the copy on this device may be old
+      const old = was && m.done.find(t => t.id === was.text);
+      if (old) { openTreasure(old, m, save); return true; }
+      save();
+      if (was && was.text === now.text && now.i > was.i) {
+        box.innerHTML = `<canvas></canvas><div class="burst-note"><div style="font-size:56px;">🔓</div>فُتحت لك أبيات جديدة!<br><span dir="ltr">${m.to} – ${m.from}</span></div>`;
+        box.className = 'open quick';
+        burstSound(2);
+        fireworks(box.querySelector('canvas'), 2, 1800);
+        setTimeout(() => { closeBurst(); if (activeTab === 'map') render(); }, 2600);
+        return true;
+      }
+      return false;
+    }
+
+    function openTreasure(old, m, save) {
+      const box = document.getElementById('burst');
+      openTreasure.next = () => {
+        save();
+        const t = m.text;
+        box.className = 'open reveal';
+        box.innerHTML = `
+          <div class="burst-rays"></div><canvas></canvas><div class="burst-flash"></div>
+          <div class="burst-card">
+            <div style="font-size:72px; line-height:1;">${t ? '🌟' : '👑'}</div>
+            <div class="burst-small">${t ? 'متنك الجديد' : 'أتممتَ مسارك كله'}</div>
+            <div class="burst-title book-font">${esc(t ? t.title : 'ما شاء الله، تبارك الله!')}</div>
+            <button type="button" class="btn-gold big-btn" onclick="closeBurst();setTab('map')">${t ? '🚀 ابدأ الرحلة' : 'الحمد لله'}</button>
+          </div>`;
+        burstSound(6);
+        fireworks(box.querySelector('canvas'), 7, 5200);
+        if (navigator.vibrate) try { navigator.vibrate([60, 40, 200]); } catch (e) {}
+      };
+      box.className = 'open chest';
+      box.innerHTML = `
+        <div class="burst-small">ختمتَ حفظ</div>
+        <div class="burst-title book-font">${esc(old.title)}</div>
+        <button type="button" class="chest-btn" onclick="openTreasure.next()" aria-label="افتح الكنز">🎁</button>
+        <div class="burst-small chest-hint">المس الكنز لترى ما فيه!</div>`;
+    }
+
+    function closeBurst() {
+      const box = document.getElementById('burst');
+      box.className = '';
+      box.innerHTML = '';
+      setTimeout(showNextMessage, 500);
+    }
+
+    function burstSound(n) { // firework pops, no tune
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext, c = chime.ctx || (chime.ctx = new AC());
+        c.resume();
+        const len = Math.floor(c.sampleRate * 0.7), buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / len * 7);
+        for (let k = 0; k < n; k++) {
+          const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime + (k ? 0.25 + k * 0.45 + Math.random() * 0.2 : 0);
+          src.buffer = buf; f.type = 'lowpass'; f.frequency.value = k ? 900 + Math.random() * 1500 : 700; g.gain.value = k ? 0.25 : 0.6;
+          src.connect(f).connect(g).connect(c.destination);
+          src.start(t);
+        }
+      } catch (e) {}
+    }
+
+    function fireworks(cv, bursts, ms) {
+      if (!cv || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+      const w = cv.width = innerWidth, h = cv.height = innerHeight, g = cv.getContext('2d'), ps = [], t0 = performance.now();
+      const colors = ['#ffd54a', '#ff6b6b', '#4dd4ac', '#5aa9ff', '#ff9ff3', '#ffffff', '#ffa94d'];
+      const boom = (x, y, n, v) => {
+        for (let i = 0; i < n; i++) {
+          const a = Math.random() * 6.283, q = v * (0.25 + Math.random());
+          ps.push({ x, y, vx: Math.cos(a) * q, vy: Math.sin(a) * q - 2, r: 3 + Math.random() * 6, c: colors[i % colors.length], s: Math.random() * 6, life: 1, star: i % 3 === 0 });
+        }
+      };
+      boom(w / 2, h * 0.45, 150, Math.min(w, h) / 45);
+      for (let k = 1; k < bursts; k++) setTimeout(() => { if (cv.isConnected) boom(w * (0.15 + Math.random() * 0.7), h * (0.12 + Math.random() * 0.45), 60, Math.min(w, h) / 75); }, 250 + k * 450);
+      let prev = t0;
+      (function frame(now) {
+        if (!cv.isConnected) return;
+        const dt = Math.min(3, (now - prev) / 16.7);
+        prev = now;
+        g.clearRect(0, 0, w, h);
+        for (let i = ps.length - 1; i >= 0; i--) {
+          const p = ps[i];
+          p.vx *= 0.985 ** dt; p.vy = p.vy * 0.985 ** dt + 0.13 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.s += 0.15 * dt; p.life -= 0.0075 * dt;
+          if (p.life <= 0 || p.y > h + 20) { ps.splice(i, 1); continue; }
+          g.globalAlpha = Math.min(1, p.life * 2);
+          g.fillStyle = p.c;
+          if (p.star) { g.font = `${p.r * 3.4}px sans-serif`; g.fillText('★', p.x, p.y); }
+          else { g.save(); g.translate(p.x, p.y); g.rotate(p.s); g.fillRect(-p.r, -p.r / 2, p.r * 2, p.r * Math.abs(Math.cos(p.s)) + 1); g.restore(); }
+        }
+        g.globalAlpha = 1;
+        if (now - t0 < ms || ps.length) requestAnimationFrame(frame);
+      })(t0);
+    }
+
     function renderMapView() {
       const stu = getActiveStudent();
       if (!stu) return `<div class="gold-card">لا يوجد طلاب حالياً. أضف طالباً من قسم إدارة الطلاب.</div>`;
@@ -2298,7 +2501,7 @@
               <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
                 <h2 class="book-font" style="margin:0; font-size:28px; color:var(--emerald);">خريطة رحلة الحافظ — ${esc(stu.name)}</h2>
                 <span class="badge ${stu.trackType === 'junior' ? 'badge-emerald' : 'badge-gold'}">
-                  ${stu.trackType === 'junior' ? 'مسار الصغار' : 'مسار الكبار'} (${st.trackTotal} بيتاً)
+                  ${stu.trackType === 'junior' ? 'مسار الصغار' : 'مسار الكبار'}${isTeacher ? ` (${st.trackTotal} بيتاً)` : ''}
                 </span>
                 <span class="badge" style="background:${st.rank.color}; color:#fff;">${esc(st.rank.title)}</span>
               </div>
@@ -2345,7 +2548,7 @@
 
         ${isTeacher ? renderFridayCards(stu, st, isTeacher) : ''}
 
-        ${st.trackTexts.map(text => {
+        ${!isTeacher ? renderMyStage(stu, st) : st.trackTexts.map(text => {
           const mem = (stu.memorized && stu.memorized[text.id]) || [];
           const memSet = new Set(mem);
           const allMem = mem.length >= text.verses;
@@ -6672,6 +6875,7 @@
 
     // One message at a time, and never over something the student is doing
     function showNextMessage() {
+      if (checkReveal()) return;
       if (!session || session.role !== 'student' || textEdit || isRecording || submittingRecitation || recordedAudioDataUrl) return;
       if (document.getElementById('globalModal').classList.contains('open')) return;
       const a = document.activeElement;
