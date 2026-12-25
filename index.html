@@ -1304,6 +1304,12 @@
         if (out.settings.remind) out.settings.remind = fix(out.settings.remind);
         flags.muidWord = true;
       }
+      // One-time request (Dec 2026): the student's tiles are named «درسي» and «تسميعي»
+      if (!flags.myTiles) {
+        const mine = out.tiles && out.tiles.student;
+        if (mine) out.tiles = { ...out.tiles, student: Object.fromEntries(Object.entries(mine).map(([id, x]) => [id, id === 'lessons' || id === 'recite' ? { ...x, label: '' } : x])) };
+        flags.myTiles = true;
+      }
       // One-time addition (Dec 2026): a new title before «البرونزي»; once added, deleting it sticks
       if (!flags.mujtahidAdded) {
         const br = out.ranks.find(x => x.key === 'bronze');
@@ -2222,7 +2228,7 @@
       }
       return editedTiles('student', [
         { id: 'lessons', label: 'درسي', icon: '🎧', color: '#1b5e43' },
-        { id: 'recite', label: 'سمّعني', icon: '🎙️', color: '#2f7d9a' },
+        { id: 'recite', label: 'تسميعي', icon: '🎙️', color: '#2f7d9a' },
         { id: 'map', label: 'نجومي', icon: '⭐', color: '#c9a227' },
         { id: 'ladder', label: 'لقبي', icon: '🏆', color: '#b5753a' }
       ]);
@@ -3235,12 +3241,11 @@
       return false;
     }
 
-    // The only texts he is asked to recite: { text, from, to } — his unfinished lessons, else those sent before, else his track's next portion
+    // The only texts he is asked to recite: { text, from, to } of the lessons sent to him that he has not memorized yet
     function reciteChoices(stu) {
-      const all = lessonsOf(stu), open = all.filter(x => lessonPending(stu, x)), out = [];
-      (open.length ? open : all).forEach(x => { if (!out.some(o => o.text.id === x.textId)) out.push({ text: getTextById(x.textId), from: Number(x.from), to: Number(x.to) }); });
-      const p = out.length ? null : nextPortion(stu);
-      return p ? [p] : out;
+      const out = [];
+      lessonsOf(stu).filter(x => lessonPending(stu, x)).forEach(x => { if (!out.some(o => o.text.id === x.textId)) out.push({ text: getTextById(x.textId), from: Number(x.from), to: Number(x.to) }); });
+      return out;
     }
 
     const reciteDraft = { stu: '', text: '', range: '' }; // survives the redraw after recording
@@ -3368,18 +3373,17 @@
           <div class="gold-card">
             <h3 class="sec-title"><span class="sec-accent"></span>🎙️ سمّع للمعيّد</h3>
             <div class="grid-2" style="margin-bottom:12px;">
-              <div>
-                <label class="field-label" for="subTextId">المنظومة</label>
-                ${choices.length === 1 ? `
+              ${choices.length ? '<div><label class="field-label" for="subTextId">المنظومة</label>' : '<input type="hidden" id="subTextId" value="" />'}
+                ${!choices.length ? '' : choices.length === 1 ? `
                   <input type="hidden" id="subTextId" value="${esc(choices[0].text.id)}" />
                   <div class="book-font" style="font-size:22px; font-weight:700; color:var(--emerald-dark);">${esc(choices[0].text.title)}</div>`
                 : `<select id="subTextId" onchange="reciteDraft.text=this.value;document.getElementById('subRange').placeholder=reciteHint(this.value)">
                   ${choices.map(c => `<option value="${esc(c.text.id)}" ${c === chosen ? 'selected' : ''}>${esc(c.text.title)}</option>`).join('')}
                 </select>`}
-              </div>
+              ${choices.length ? '</div>' : ''}
               <div>
-                <label class="field-label" for="subRange">الأبيات المسمّعة</label>
-                <input id="subRange" type="text" value="${esc(reciteDraft.range)}" oninput="reciteDraft.range=this.value" placeholder="${chosen ? reciteHint(chosen.text.id) : ''}" />
+                <label class="field-label" for="subRange">${choices.length ? 'الأبيات المسمّعة' : 'ماذا ستسمّع؟'}</label>
+                <input id="subRange" type="text" value="${esc(reciteDraft.range)}" oninput="reciteDraft.range=this.value" placeholder="${chosen ? reciteHint(chosen.text.id) : 'اكتب اسم المتن والأبيات (اختياري)'}" />
               </div>
             </div>
             <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:12px;">
@@ -3418,7 +3422,7 @@
                   <div style="border:1.5px solid ${sub.status === 'pending' ? '#e6be6a' : '#b7decb'}; border-radius:12px; padding:14px; background:#fffdf9;">
                     <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;">
                       <div>
-                        <strong>${esc(sub.studentName)}</strong> — <span style="color:var(--emerald); font-weight:700;">${esc(tx ? tx.shortTitle : 'منظومة محذوفة')}</span>
+                        <strong>${esc(sub.studentName)}</strong> — <span style="color:var(--emerald); font-weight:700;">${esc(tx ? tx.shortTitle : sub.textId ? 'منظومة محذوفة' : 'تسميع')}</span>
                         ${sub.verseRange ? ` (${esc(sub.verseRange)})` : ''}
                         <div style="font-size:12px; color:var(--text-muted);">${formatDateTime(sub.createdAt)}</div>
                       </div>
