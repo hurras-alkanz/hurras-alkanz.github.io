@@ -854,6 +854,19 @@
     @keyframes bellRing { 0%, 100% { transform: rotate(0); } 20%, 60% { transform: rotate(14deg); } 40%, 80% { transform: rotate(-14deg); } }
     @media (prefers-reduced-motion: reduce) { .msg-bell { animation: none; } }
 
+    .send-nums { display: flex; flex-wrap: wrap; gap: 6px; }
+    .send-nums button { width: 44px; min-height: 44px; padding: 0; font-weight: 800; font-size: 17px; background: #fffdf8; border: 1.5px solid var(--gold-border); color: var(--emerald-dark); }
+    .send-nums button.on { background: var(--emerald); border-color: var(--emerald); color: #fff; }
+    .send-check { border: 1.5px dashed var(--gold-border); border-radius: 12px; background: #fff9eb; padding: 10px; margin-top: 10px; }
+    .send-verses { border: 1px solid #e7decb; border-radius: 12px; background: #fffdf8; padding: 8px 10px; max-height: 46vh; overflow: auto; }
+    .send-verse { display: flex; align-items: center; gap: 10px; }
+    .send-verse span { flex: 1; font-size: 18px; min-width: 0; }
+    .cut-line { width: 100%; min-height: 34px; padding: 4px; margin: 5px 0; font-size: 13px; background: transparent; color: var(--text-muted); border: 0; border-top: 1px dashed #cfc3a5; border-radius: 0; }
+    .cut-line.on { color: #fff; background: #b48426; border-radius: 8px; font-weight: 700; }
+    .part-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin-top: 14px; }
+    .part-list button { flex-direction: column; font-size: 17px; }
+    .part-list small { display: block; font-weight: 500; font-size: 13px; }
+
     /* Teacher's balance editor */
     .bal-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid #f0e8d6; }
     .bal-label { font-weight: 700; font-size: 15px; min-width: 0; }
@@ -3004,8 +3017,8 @@
                       <div style="font-size:13.5px; color:var(--text-muted);">${info}</div>
                     </div>
                     <div class="lr-actions">
-                      ${l ? `${lessonPlayerHtml(l, 'استماع')}<button class="btn-soft btn-sm" onclick="openLessonModal('${l.id}')" aria-label="تعديل الدرس">✏️</button>`
-                        : (p && !p.done ? `<button class="btn-gold btn-sm" onclick="openLessonModal(null, '${s.id}')">${recitationCovers(p.text.id, p.from, p.to) ? '➕ أضف درس هذا الورد' : '🎙️ سجّل درس هذا الورد'}</button>` : '')}
+                      ${l ? `${lessonPlayerHtml(l, 'استماع')}<button class="btn-soft btn-sm" onclick="editLesson('${l.id}')" aria-label="تعديل الدرس">✏️</button>`
+                        : (p && !p.done ? `<button class="btn-gold btn-sm" onclick="${recitationCovers(p.text.id, p.from, p.to) ? `openSend({ textId: '${esc(p.text.id)}', from: ${p.from}, to: ${p.to}, students: ['${s.id}'] })` : `openLessonModal(null, '${s.id}')`}">${recitationCovers(p.text.id, p.from, p.to) ? '📤 أرسل درس هذا الورد' : '🎙️ سجّل درس هذا الورد'}</button>` : '')}
                     </div>
                   </div>
                 `;
@@ -3027,7 +3040,7 @@
                     </div>
                     <div class="lr-actions">
                       ${lessonPlayerHtml(l, 'استماع')}
-                      <button class="btn-soft btn-sm" onclick="openLessonModal('${l.id}')">✏️ تعديل</button>
+                      <button class="btn-soft btn-sm" onclick="editLesson('${l.id}')">✏️ تعديل</button>
                       <button class="btn-danger btn-sm" onclick="deleteLesson('${l.id}')">🗑️ حذف</button>
                     </div>
                   </div>
@@ -3952,6 +3965,7 @@
       pendingConfirm = null;
       stopVersePlayer();
       stopSegEditor();
+      stopSend();
       if (lessonRec) {
         lessonRec.cancelled = true;
         try { lessonRec.recorder.stop(); } catch (e) {}
@@ -4362,6 +4376,8 @@
       }
       if (existing) {
         Object.assign(existing, { textId, from, to, studentIds, audioId, audioName });
+        delete existing.parts;
+        delete existing.recId;
       } else {
         state.lessons.push({ id: newMediaId('le'), textId, from, to, studentIds, audioId, audioName, createdAt: Date.now() });
       }
@@ -4423,8 +4439,8 @@
 
     function lessonPlayerHtml(l, label, big) {
       if (l.audioId) return mediaPlayerHtml(l.audioId, label, big);
-      if (!recitationCovers(l.textId, l.from, l.to)) return '<span class="badge badge-muted">الصوت المقسّم غير متاح لهذه الأبيات</span>';
-      return `<button type="button" class="${big ? 'btn-gold big-btn' : 'btn-outline btn-sm'}" onclick="openVersePlayer('${esc(l.textId)}', ${Number(l.from)}, ${Number(l.to)})">🔊 ${esc(label)}</button>`;
+      if (!voicesFor(l.textId, l.from, l.to, l.recId).length) return '<span class="badge badge-muted">الصوت المقسّم غير متاح لهذه الأبيات</span>';
+      return `<button type="button" class="${big ? 'btn-gold big-btn' : 'btn-outline btn-sm'}" onclick="playLesson('${esc(l.id)}')">🔊 ${esc(label)}</button>`;
     }
 
     const scriptLoads = {};
@@ -4569,13 +4585,13 @@
       if (v.src) v.src.destroy();
     }
 
-    async function openVersePlayer(textId, from, to, recId = '') {
+    async function openVersePlayer(textId, from, to, recId = '', starts = []) {
       const voices = voicesFor(textId, from, to, recId);
       const r = voices.find(x => x.id === (recId || safeStorageGet(voicePrefKey(textId)))) || voices[0];
       if (!r) return showToast('الصوت المقسّم غير متاح لهذه الأبيات.');
       stopVersePlayer();
       stopSegEditor();
-      const v = vp = { r, voices, textId, from, to, next: from, cur: 0, mode: '', times: 1, left: 0, each: false, src: null, cancel: null, tick: 0, err: '' };
+      const v = vp = { r, voices, textId, from, to, next: from, cur: 0, mode: '', times: 1, left: 0, each: false, src: null, cancel: null, tick: 0, err: '', parts: partsOf(from, to, starts) };
       openModal(`
         <div class="modal-head">
           <h3 class="sec-title" style="margin:0;">🎧 ${esc(portionLabel(textId, from, to))}</h3>
@@ -4661,7 +4677,8 @@
 
     function vpPlay() {
       if (!vp || !vp.src) return;
-      vpStart(vp.next, vp.each ? vp.next : vp.to, true);
+      const part = vp.parts.find(p => vp.next >= p[0] && vp.next <= p[1]);
+      vpStart(vp.next, vp.each ? vp.next : part ? part[1] : vp.to, true);
     }
 
     function vpPause() {
@@ -4687,6 +4704,10 @@
         <button type="button" class="btn-${on ? 'danger' : 'gold'} big-btn" style="width:100%; margin-top:12px;" onclick="${on ? 'vpPause()' : 'vpPlay()'}">
           ${on ? '⏸ توقّف' : vp.each || vp.next !== vp.from ? `▶️ اسمع ${vp.each ? '' : 'من '}البيت ${vp.next}` : '▶️ استمع'}
         </button>
+        ${vp.parts.length > 1 ? `
+          <div class="part-list">
+            ${vp.parts.map(([a, b], i) => `<button type="button" class="btn-${(vp.cur || vp.next) >= a && (vp.cur || vp.next) <= b ? 'primary' : 'soft'}" onclick="vpStart(${a}, ${b}, true)">▶️ المقطع ${i + 1}<small>${a === b ? 'البيت ' + a : `الأبيات ${a} – ${b}`}</small></button>`).join('')}
+          </div>` : ''}
         <div class="verse-chips">
           ${nums.map(n => `<button type="button" class="verse-chip ${vp.cur === n ? 'on' : ''}" onclick="vpStart(${n}, ${n}, true)" aria-label="البيت ${n}">${n}</button>`).join('')}
         </div>
@@ -4696,10 +4717,251 @@
         </div>`;
     }
 
+    /* ---------- Sending chosen verses, cut the way the teacher wants, to chosen students ----------
+       A lesson keeps { recId: voice, parts: [first verse of each part after the first] } */
+    function partsOf(from, to, starts = []) {
+      const a = [from, ...Array.from(new Set((starts || []).map(Number))).filter(n => n > from && n <= to).sort((x, y) => x - y)];
+      return a.map((n, i) => [n, i + 1 < a.length ? a[i + 1] - 1 : to]);
+    }
+
+    async function playLesson(id) {
+      let l = state.lessons.find(x => x.id === id);
+      if (!l) { // the message can arrive a moment before the lesson
+        await pullFromRtdb(false);
+        l = state.lessons.find(x => x.id === id);
+      }
+      if (!l) return showToast('هذا الدرس غير متاح الآن؛ ربما حذفه المعلم.');
+      if (l.audioId) return setTab('lessons');
+      openVersePlayer(l.textId, Number(l.from), Number(l.to), l.recId || '', l.parts);
+    }
+
+    function editLesson(id) {
+      const l = state.lessons.find(x => x.id === id);
+      if (!l) return;
+      if (l.audioId || !voicesFor(l.textId, l.from, l.to, l.recId).length) return openLessonModal(id);
+      openSend({ lessonId: id, textId: l.textId, recId: l.recId, from: Number(l.from), to: Number(l.to), parts: l.parts, students: l.studentIds });
+    }
+
+    let sn = null;
+
+    function stopSend() {
+      if (!sn) return;
+      const v = sn;
+      sn = null;
+      if (v.cancel) v.cancel();
+      if (v.src) v.src.destroy();
+    }
+
+    function openSend(o = {}) {
+      stopVersePlayer();
+      stopSegEditor();
+      stopSend();
+      const textId = o.textId || (state.texts.find(t => recitationsOf(t.id).length) || {}).id, list = recitationsOf(textId || '');
+      if (!list.length) return showToast('قسّم صوتاً أولاً ثم أرسل منه.');
+      const fits = x => !o.from || (o.from >= x.first && o.to <= x.first + x.b.length - 2);
+      const r = list.find(x => x.id === o.recId) || list.find(x => !x.hidden && fits(x)) || list.find(fits) || list[0], last = r.first + r.b.length - 2;
+      sn = { lessonId: o.lessonId || '', textId, recId: r.id, from: o.from && fits(r) ? o.from : r.first, to: o.from && fits(r) ? o.to : Math.min(last, r.first + 2),
+        starts: new Set(o.parts || []), stu: new Set((o.students || []).filter(id => activeStudents().some(x => x.id === id))), note: '', notify: true, half: false, src: null, cancel: null, on: '', err: '', busy: false };
+      openModal(`
+        <div class="modal-head">
+          <h3 class="sec-title" style="margin:0;">${o.lessonId ? '✏️ تعديل درس مرسل' : '📤 إرسال أبيات للطلاب'}</h3>
+          <button type="button" class="btn-soft btn-sm" onclick="closeModal()" aria-label="إغلاق">✕</button>
+        </div>
+        <div id="snSource"></div>
+        <div id="snBody"></div>
+      `);
+      renderSend();
+      loadSendVoice();
+    }
+
+    function sendRec() { return recitationsOf(sn.textId).find(x => x.id === sn.recId); }
+
+    async function loadSendVoice() {
+      const v = sn, r = sendRec();
+      v.err = '';
+      try {
+        const src = await recitationSource(r, 'snSource', r.b[v.from - r.first]);
+        if (sn !== v || v.recId !== r.id) return src.destroy();
+        v.src = src;
+      } catch (e) {
+        if (sn !== v || v.recId !== r.id) return;
+        v.err = sourceErrorText(e);
+      }
+      renderSend();
+    }
+
+    function sendSwitch(textId, recId) {
+      const keep = recId ? sn : null, list = recitationsOf(textId), r = list.find(x => x.id === recId) || list[0], last = r.first + r.b.length - 2;
+      sendHush();
+      if (sn.src) sn.src.destroy();
+      const box = document.getElementById('snSource');
+      if (box) box.innerHTML = '';
+      sn.src = null;
+      sn.textId = textId;
+      sn.recId = r.id;
+      if (!keep || sn.from < r.first || sn.to > last) { sn.from = r.first; sn.to = Math.min(last, r.first + 2); sn.starts = new Set(); }
+      renderSend();
+      loadSendVoice();
+    }
+
+    function sendHush() {
+      if (sn.cancel) { sn.cancel(); sn.cancel = null; }
+      if (sn.src) sn.src.pause();
+      sn.on = '';
+    }
+
+    // Listen to verses a..b, or only to the last seconds of them
+    function sendHear(key, a, b, tail = 0) {
+      const same = sn.on === key;
+      sendHush();
+      if (same || !sn.src) return renderSend();
+      const r = sendRec(), s0 = r.b[a - r.first], e0 = r.b[b + 1 - r.first];
+      sn.on = key;
+      const v = sn;
+      v.cancel = playSpan(v.src, tail ? Math.max(s0, e0 - tail) : s0, e0, () => { v.cancel = null; v.on = ''; if (sn === v) renderSend(); });
+      renderSend();
+    }
+
+    // Tap the first verse, then the last one
+    function sendTap(n) {
+      sendHush();
+      if (sn.half && n >= sn.from) { sn.to = n; sn.half = false; }
+      else { sn.from = sn.to = n; sn.half = true; }
+      renderSend();
+    }
+
+    function sendMove(edge, d) {
+      const r = sendRec(), v = sn[edge] + d;
+      if (edge === 'from' ? v < r.first || v > sn.to : v < sn.from || v > r.first + r.b.length - 2) return;
+      sendHush();
+      sn[edge] = v;
+      sn.half = false;
+      renderSend();
+    }
+
+    function sendDivide(n) { if (sn.starts.has(n)) sn.starts.delete(n); else sn.starts.add(n); renderSend(); }
+
+    function sendEvery(k) {
+      sn.starts = new Set();
+      if (k) for (let n = sn.from + k; n <= sn.to; n += k) sn.starts.add(n);
+      renderSend();
+    }
+
+    function sendStudent(id) { if (sn.stu.has(id)) sn.stu.delete(id); else sn.stu.add(id); renderSend(); }
+
+    function verseText(textId, n) { // only when the text was written one verse to a line
+      const t = getTextById(textId), lines = String((t && t.content) || '').split('\n').map(x => x.trim()).filter(Boolean);
+      return t && lines.length === Number(t.verses) ? lines[n - 1] : '';
+    }
+
+    function renderSend() {
+      const box = document.getElementById('snBody');
+      if (!box || !sn) return;
+      const r = sendRec();
+      if (!r) return closeModal();
+      const last = r.first + r.b.length - 2, parts = partsOf(sn.from, sn.to, Array.from(sn.starts)), all = activeStudents();
+      const hear = (key, a, b, label, tail = 0, cls = 'btn-outline') => `<button type="button" class="${sn.on === key ? 'btn-danger' : cls} btn-sm" ${sn.src ? '' : 'disabled'} onclick="sendHear('${key}', ${a}, ${b}, ${tail})">${sn.on === key ? '⏹ أوقف' : '▶️ ' + label}</button>`;
+      const secs = (a, b) => fmtT(r.b[b + 1 - r.first] - r.b[a - r.first], 0);
+      const nums = [];
+      for (let n = r.first; n <= last; n++) nums.push(n);
+      const rows = [];
+      for (let n = sn.from; n <= sn.to; n++) {
+        if (n > sn.from) rows.push(`<button type="button" class="cut-line ${sn.starts.has(n) ? 'on' : ''}" aria-pressed="${sn.starts.has(n)}" onclick="sendDivide(${n})">${sn.starts.has(n) ? '✂️ مقطع جديد — اضغط لوصله' : '✂️ افصل هنا'}</button>`);
+        const tx = verseText(sn.textId, n);
+        rows.push(`<div class="send-verse"><strong>${n}</strong><span class="book-font">${esc(tx) || 'البيت ' + n}</span>${hear('v' + n, n, n, 'اسمع')}</div>`);
+      }
+      const old = box.querySelector('.send-verses'), keep = old ? old.scrollTop : 0;
+      const withVoice = state.texts.filter(t => recitationsOf(t.id).length);
+      box.innerHTML = `
+        <label class="field-label" for="snText">المتن</label>
+        <select id="snText" onchange="sendSwitch(this.value)">${withVoice.map(t => `<option value="${esc(t.id)}" ${t.id === sn.textId ? 'selected' : ''}>${esc(t.title)}</option>`).join('')}</select>
+        ${recitationsOf(sn.textId).length > 1 ? `
+          <label class="field-label" for="snVoice" style="margin-top:10px;">الصوت</label>
+          <select id="snVoice" onchange="sendSwitch(sn.textId, this.value)">${recitationsOf(sn.textId).map(x => `<option value="${esc(x.id)}" ${x.id === sn.recId ? 'selected' : ''}>${esc(voiceName(x))} (${x.first} – ${x.first + x.b.length - 2})</option>`).join('')}</select>` : ''}
+        ${sn.err ? `<div class="note-warn" style="margin-top:10px;">${esc(sn.err)}</div>` : sn.src ? '' : '<p style="margin:10px 0 0; color:var(--text-muted);">⏳ جارٍ تحميل الصوت للاستماع...</p>'}
+
+        <h4 class="mini-title">١. من أي بيت إلى أي بيت؟</h4>
+        <p style="margin:0 0 8px; font-size:13.5px; color:var(--text-muted);">${sn.half ? `البداية: البيت ${sn.from}. المس الآن آخر بيت.` : 'المس أول بيت، ثم المس آخر بيت.'}</p>
+        <div class="send-nums">${nums.map(n => `<button type="button" class="${n >= sn.from && n <= sn.to ? 'on' : ''}" aria-pressed="${n >= sn.from && n <= sn.to}" onclick="sendTap(${n})">${n}</button>`).join('')}</div>
+        <div class="seg-line">
+          <strong>من ${sn.from} إلى ${sn.to}</strong> <span style="color:var(--text-muted);">(المدة <span dir="ltr">${secs(sn.from, sn.to)}</span>)</span>
+          ${hear('all', sn.from, sn.to, 'اسمع الكل', 0, 'btn-gold')}
+        </div>
+        <div class="send-check">
+          <strong>🔎 هل المعنى تام؟</strong>
+          <div class="seg-line">
+            ${hear('end', sn.to, sn.to, 'آخر بيت أرسله')}
+            ${sn.to < last ? hear('next', sn.to + 1, sn.to + 1, `البيت ${sn.to + 1} الذي بعده`) : ''}
+            ${sn.to < last ? `<button type="button" class="btn-soft btn-sm" onclick="sendMove('to', 1)">➕ ضمّ البيت ${sn.to + 1}</button>` : ''}
+            ${sn.to > sn.from ? `<button type="button" class="btn-soft btn-sm" onclick="sendMove('to', -1)">➖ أخرج البيت ${sn.to}</button>` : ''}
+          </div>
+          ${sn.from > r.first ? `<div class="seg-line">${hear('prev', sn.from - 1, sn.from - 1, `البيت ${sn.from - 1} الذي قبله`)}<button type="button" class="btn-soft btn-sm" onclick="sendMove('from', -1)">➕ ضمّ البيت ${sn.from - 1}</button></div>` : ''}
+          ${sn.to < last && verseText(sn.textId, sn.to + 1) ? `<div class="book-font" style="margin-top:6px; color:var(--text-muted);">بعده: ${esc(verseText(sn.textId, sn.to + 1))}</div>` : ''}
+        </div>
+
+        ${sn.to > sn.from ? `
+          <h4 class="mini-title">٢. كيف يصل للطالب؟</h4>
+          <div class="chip-row">
+            <button type="button" class="btn-${parts.length === 1 ? 'primary' : 'soft'} btn-sm" onclick="sendEvery(0)">قطعة واحدة</button>
+            ${[1, 2, 3, 5].filter(k => k <= sn.to - sn.from).map(k => `<button type="button" class="btn-soft btn-sm" onclick="sendEvery(${k})">${k === 1 ? 'كل بيت وحده' : k === 2 ? 'كل بيتين' : `كل ${k} أبيات`}</button>`).join('')}
+          </div>
+          <p style="margin:0 0 6px; font-size:13.5px; color:var(--text-muted);">أو المس «افصل هنا» بين البيتين اللذين تريد الفصل بينهما.</p>` : ''}
+        <div class="send-verses">${rows.join('')}</div>
+        ${parts.length > 1 ? `<div class="seg-line">${parts.map(([a, b], i) => hear('p' + i, a, b, `المقطع ${i + 1}: ${a === b ? a : a + '–' + b}`)).join('')}</div>` : ''}
+
+        <h4 class="mini-title">${sn.to > sn.from ? '٣' : '٢'}. لمن ترسله؟</h4>
+        <div class="chip-row">
+          <button type="button" class="btn-${all.length && sn.stu.size === all.length ? 'primary' : 'soft'} btn-sm" onclick="sn.stu=new Set(sn.stu.size===activeStudents().length?[]:activeStudents().map(x=>x.id));renderSend()">👥 الكل</button>
+          ${all.map(x => `<button type="button" class="btn-${sn.stu.has(x.id) ? 'primary' : 'soft'} btn-sm" aria-pressed="${sn.stu.has(x.id)}" onclick="sendStudent('${x.id}')">${sn.stu.has(x.id) ? '✓ ' : ''}${esc(x.name)}</button>`).join('')}
+        </div>
+        <label style="display:flex; align-items:center; gap:8px; margin:8px 0; font-weight:700;">
+          <input type="checkbox" style="width:22px; height:22px;" ${sn.notify ? 'checked' : ''} onchange="sn.notify=this.checked;renderSend()" /> 🔔 نبّههم بوصول الدرس
+        </label>
+        ${sn.notify ? `<input id="snNote" value="${esc(sn.note)}" oninput="sn.note=this.value" placeholder="رسالة مع الدرس (اختياري)" aria-label="رسالة مع الدرس" />` : ''}
+        <button type="button" class="btn-gold big-btn" style="width:100%; margin-top:14px;" ${sn.busy ? 'disabled' : ''} onclick="sendLesson()">${sn.busy ? '⏳ جارٍ الإرسال...' : `📤 إرسال ${sn.from === sn.to ? 'البيت ' + sn.from : `الأبيات ${sn.from} – ${sn.to}`}${parts.length > 1 ? ` (${parts.length} مقاطع)` : ''}`}</button>`;
+      box.querySelector('.send-verses').scrollTop = keep;
+    }
+
+    async function sendLesson() {
+      const v = sn;
+      if (!v || v.busy) return;
+      if (!v.stu.size) return showToast('اختر طالباً واحداً على الأقل.');
+      if (!cloudReady) return showToast('لا يوجد اتصال بالبيانات الآن؛ تأكد من الإنترنت ثم أعد الإرسال.');
+      sendHush();
+      v.busy = true;
+      renderSend();
+      const data = { textId: v.textId, from: v.from, to: v.to, recId: v.recId, parts: partsOf(v.from, v.to, Array.from(v.starts)).slice(1).map(p => p[0]), studentIds: Array.from(v.stu), audioId: '', audioName: '' };
+      let l = v.lessonId && state.lessons.find(x => x.id === v.lessonId);
+      if (l) Object.assign(l, data);
+      else state.lessons.push(l = { id: newMediaId('le'), ...data, createdAt: Date.now() });
+      saveState();
+      let told = true;
+      if (v.notify) {
+        const m = { id: newMediaId('m'), text: [portionLabel(l.textId, l.from, l.to), v.note.trim()].filter(Boolean).join('\n'), to: data.studentIds, recite: false, audioId: '', lessonId: l.id, at: Date.now(), seen: {} };
+        told = await putMessage(m);
+        if (told) msgs = [m, ...msgs];
+      }
+      render();
+      const names = data.studentIds.map(id => (state.students.find(x => x.id === id) || {}).name).filter(Boolean);
+      if (sn !== v) return showToast('أُرسل الدرس ✓');
+      stopSend();
+      openModal(`
+        <div style="text-align:center;">
+          <div style="font-size:54px;">✅</div>
+          <h3 class="book-font" style="font-size:25px; color:var(--emerald); margin:4px 0;">أُرسل الدرس</h3>
+          <p style="font-size:17px; margin:0 0 4px;">${esc(portionLabel(l.textId, l.from, l.to))}</p>
+          <p style="margin:0 0 14px; color:var(--text-muted);">إلى: ${names.map(esc).join('، ')}</p>
+          ${told ? '' : '<div class="note-warn">وصل الدرس إلى صفحة دروسهم، لكن لم يُرسل التنبيه. نبّههم من صفحة «تنبيه الطلاب».</div>'}
+          <button type="button" class="btn-gold" style="width:100%; margin-bottom:8px;" onclick="openSend({ textId: '${esc(l.textId)}', recId: '${esc(l.recId)}', from: ${l.from}, to: ${l.to} })">📤 إرسال لطالب آخر</button>
+          <button type="button" class="btn-primary" style="width:100%;" onclick="closeModal()">تم</button>
+        </div>`);
+    }
+
     /* ---------- The teacher's cutting window ---------- */
     let segEd = null; // kept when the window closes, so unfinished work is not lost
 
     function stopSegEditor() {
+      stopSend();
       if (!segEd) return;
       if (segEd.cancel) { segEd.cancel(); segEd.cancel = null; }
       if (segEd.rec) { segEd.rec.cancelled = true; try { segEd.rec.recorder.stop(); } catch (e) {} segEd.rec = null; }
@@ -4904,7 +5166,7 @@
     function fmtT(s, digits = 1) {
       const p = 10 ** digits;
       s = Math.round(Math.max(0, s || 0) * p) / p;
-      return `${Math.floor(s / 60)}:${(s % 60).toFixed(digits).padStart(3 + digits, '0')}`;
+      return `${Math.floor(s / 60)}:${(s % 60).toFixed(digits).padStart(digits ? 3 + digits : 2, '0')}`;
     }
 
     function segTick() {
@@ -5748,8 +6010,9 @@
         <div class="gold-card">
           <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:8px;">
             <h3 class="sec-title" style="margin:0;"><span class="sec-accent"></span>✂️ الصوت المقسّم إلى أبيات</h3>
-            <button class="btn-gold btn-sm" onclick="openSegEditor()">✂️ إضافة صوت آخر</button>
+            <button class="btn-soft btn-sm" onclick="openSegEditor()">✂️ إضافة صوت آخر</button>
           </div>
+          ${items.some(t => recitationsOf(t.id).length) ? '<button class="btn-gold big-btn" style="width:100%; margin-bottom:12px;" onclick="openSend()">📤 إرسال أبيات للطلاب</button>' : ''}
           <p style="margin:0 0 12px; font-size:14px; color:var(--text-muted);">ارفع ملف كل صوت وقسّمه مرة واحدة، فيُحفظ داخل التطبيق، ثم اختر لكل درس كم بيتاً تريد. وإن كان للمنظومة أكثر من صوت اختار الطالب ما يحب.</p>
           ${items.map(t => `
             <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin:12px 0 8px;">
@@ -5767,6 +6030,7 @@
                     <div class="lr-main"><strong>🎙️ ${esc(voiceName(r))}</strong>
                       <div style="font-size:13.5px; color:var(--text-muted);">✓ الأبيات ${r.first} إلى ${last} من ${Number(t.verses) || 0}${r.kind === 'yt' ? ' · من يوتيوب' : ''}${r.hidden ? ' · <strong style="color:var(--danger);">مخفي عن الطلاب</strong>' : ''}</div></div>
                     <div class="lr-actions">
+                      <button class="btn-gold btn-sm" onclick="openSend({ textId: '${esc(t.id)}', recId: '${esc(r.id)}' })">📤 أرسل منه</button>
                       <button class="btn-outline btn-sm" onclick="openVersePlayer('${esc(t.id)}', ${r.first}, ${last}, '${esc(r.id)}')">🔊 استماع</button>
                       <button class="btn-soft btn-sm" onclick="editSeg('${esc(t.id)}', '${esc(r.id)}')">✏️ تعديل الأبيات</button>
                       <button class="btn-soft btn-sm" onclick="openRenameVoice('${esc(t.id)}', '${esc(r.id)}')">🏷️ الاسم</button>
@@ -6301,7 +6565,7 @@
     function cleanMsgs(obj) {
       return Object.keys(obj || {}).filter(id => /^[\w-]+$/.test(id) && obj[id] && Array.isArray(obj[id].to)).map(id => {
         const m = obj[id];
-        return { id, text: String(m.text || ''), to: m.to.map(String), recite: !!m.recite, audioId: /^[\w-]+$/.test(m.audioId || '') ? m.audioId : '', at: Number(m.at) || 0, seen: m.seen && typeof m.seen === 'object' ? m.seen : {} };
+        return { id, text: String(m.text || ''), to: m.to.map(String), recite: !!m.recite, audioId: /^[\w-]+$/.test(m.audioId || '') ? m.audioId : '', lessonId: /^[\w-]+$/.test(m.lessonId || '') ? m.lessonId : '', at: Number(m.at) || 0, seen: m.seen && typeof m.seen === 'object' ? m.seen : {} };
       }).sort((a, b) => b.at - a.at);
     }
 
@@ -6377,12 +6641,13 @@
       if (!m) return;
       openModal(`
         <div style="text-align:center;">
-          <div class="msg-bell">${m.recite ? '🔔' : '📣'}</div>
-          <h3 class="book-font" style="font-size:27px; color:var(--emerald); margin:4px 0 10px;">${m.recite ? 'تنبيه من المعلم' : 'رسالة من المعلم'}</h3>
+          <div class="msg-bell">${m.lessonId ? '🎧' : m.recite ? '🔔' : '📣'}</div>
+          <h3 class="book-font" style="font-size:27px; color:var(--emerald); margin:4px 0 10px;">${m.lessonId ? 'درس جديد من المعلم' : m.recite ? 'تنبيه من المعلم' : 'رسالة من المعلم'}</h3>
           ${m.text ? `<p dir="auto" style="font-size:21px; line-height:1.8; margin:0 0 14px; white-space:pre-line; overflow-wrap:anywhere;" data-noedit>${esc(m.text)}</p>` : ''}
           ${m.audioId ? `<div style="margin-bottom:14px;"><button type="button" class="btn-gold big-btn" style="width:100%;" onclick="playMsgVoice(this, '${m.audioId}')">🔊 اسمع رسالة المعلم</button></div>` : ''}
+          ${m.lessonId ? `<button type="button" class="btn-gold big-btn" style="width:100%; margin-bottom:10px;" onclick="doneMessage('${m.id}'); playLesson('${m.lessonId}')">🎧 اسمع الدرس الآن</button>` : ''}
           ${m.recite ? `<button type="button" class="btn-primary big-btn" style="width:100%; margin-bottom:10px;" onclick="doneMessage('${m.id}', true)">🎙️ سمّع الآن</button>` : ''}
-          <button type="button" class="btn-${m.recite ? 'soft' : 'primary big-btn'}" style="width:100%;" onclick="doneMessage('${m.id}')">${m.recite ? 'لاحقاً' : 'فهمت 👍'}</button>
+          <button type="button" class="btn-${m.recite || m.lessonId ? 'soft' : 'primary big-btn'}" style="width:100%;" onclick="doneMessage('${m.id}')">${m.recite || m.lessonId ? 'لاحقاً' : 'فهمت 👍'}</button>
         </div>
       `);
       msgShown = m.id;
@@ -6454,6 +6719,7 @@
               <div style="font-size:12.5px; color:var(--text-muted);">${formatDateTime(m.at)}</div>
             </div>
             ${m.audioId ? `<div style="width:100%;"><button type="button" class="btn-gold btn-sm" onclick="playMsgVoice(this, '${m.audioId}')">🔊 اسمع</button></div>` : ''}
+            ${m.lessonId ? `<div style="width:100%;"><button type="button" class="btn-gold btn-sm" onclick="closeModal();playLesson('${m.lessonId}')">🎧 اسمع الدرس</button></div>` : ''}
           </div>`).join('') : '<p style="margin:0; color:var(--text-muted);">لا توجد رسائل.</p>'}
       `);
       fresh.forEach(markSeen);
