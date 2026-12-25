@@ -2980,15 +2980,33 @@
     }
 
     // What the student works on now: the last lesson sent to him that he has not memorized yet, otherwise his track's next portion
+    function lessonsOf(stu) { // newest first
+      return state.lessons.filter(x => (x.studentIds || []).includes(stu.id) && getTextById(x.textId)).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    }
+
+    function lessonPending(stu, x) {
+      const mem = new Set((stu.memorized && stu.memorized[x.textId]) || []);
+      for (let n = Number(x.from); n <= Number(x.to); n++) if (!mem.has(n)) return true;
+      return false;
+    }
+
+    // The only texts he is asked to recite: { text, from, to } — his unfinished lessons, else those sent before, else his track's next portion
+    function reciteChoices(stu) {
+      const all = lessonsOf(stu), open = all.filter(x => lessonPending(stu, x)), out = [];
+      (open.length ? open : all).forEach(x => { if (!out.some(o => o.text.id === x.textId)) out.push({ text: getTextById(x.textId), from: Number(x.from), to: Number(x.to) }); });
+      const p = out.length ? null : nextPortion(stu);
+      return p ? [p] : out;
+    }
+
+    const reciteDraft = { stu: '', text: '', range: '' }; // survives the redraw after recording
+
+    function reciteHint(textId) {
+      const stu = getActiveStudent(), c = stu && reciteChoices(stu).find(x => x.text.id === textId);
+      return c && c.from ? `مثال: ${c.from === c.to ? 'البيت ' + c.from : `الأبيات ${c.from} إلى ${c.to}`}` : 'مثال: الأبيات 1 إلى 5';
+    }
+
     function currentPortion(stu) {
-      const l = state.lessons
-        .filter(x => (x.studentIds || []).includes(stu.id) && getTextById(x.textId))
-        .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
-        .find(x => {
-          const mem = new Set((stu.memorized && stu.memorized[x.textId]) || []);
-          for (let n = Number(x.from); n <= Number(x.to); n++) if (!mem.has(n)) return true;
-          return false;
-        });
+      const l = lessonsOf(stu).find(x => lessonPending(stu, x));
       return l ? { text: getTextById(l.textId), from: Number(l.from), to: Number(l.to), lesson: l } : nextPortion(stu);
     }
 
@@ -3096,8 +3114,9 @@
         `;
       }
 
-      const subTexts = stu && !isTeacher ? getStudentTrackTexts(stu) : state.texts;
-      const myNext = stu && !isTeacher ? currentPortion(stu) : null;
+      const choices = stu && !isTeacher ? reciteChoices(stu) : [];
+      if (stu && !isTeacher && reciteDraft.stu !== stu.id) Object.assign(reciteDraft, { stu: stu.id, text: '', range: '' });
+      const chosen = choices.find(c => c.text.id === reciteDraft.text) || choices[0];
       if (part === 'lessons') return top;
       return `
         ${!isTeacher && stu ? `
@@ -3106,13 +3125,16 @@
             <div class="grid-2" style="margin-bottom:12px;">
               <div>
                 <label class="field-label" for="subTextId">المنظومة</label>
-                <select id="subTextId">
-                  ${(myNext && !subTexts.includes(myNext.text) ? [myNext.text, ...subTexts] : subTexts).map(t => `<option value="${t.id}" ${myNext && myNext.text.id === t.id ? 'selected' : ''}>${esc(t.title)}</option>`).join('')}
-                </select>
+                ${choices.length === 1 ? `
+                  <input type="hidden" id="subTextId" value="${esc(choices[0].text.id)}" />
+                  <div class="book-font" style="font-size:22px; font-weight:700; color:var(--emerald-dark);">${esc(choices[0].text.title)}</div>`
+                : `<select id="subTextId" onchange="reciteDraft.text=this.value;document.getElementById('subRange').placeholder=reciteHint(this.value)">
+                  ${choices.map(c => `<option value="${esc(c.text.id)}" ${c === chosen ? 'selected' : ''}>${esc(c.text.title)}</option>`).join('')}
+                </select>`}
               </div>
               <div>
                 <label class="field-label" for="subRange">الأبيات المسمّعة</label>
-                <input id="subRange" type="text" placeholder="${myNext && !myNext.done ? `مثال: الأبيات ${myNext.from} إلى ${myNext.to}` : 'مثال: الأبيات 1 إلى 5'}" />
+                <input id="subRange" type="text" value="${esc(reciteDraft.range)}" oninput="reciteDraft.range=this.value" placeholder="${chosen ? reciteHint(chosen.text.id) : ''}" />
               </div>
             </div>
             <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:12px;">
@@ -3274,6 +3296,7 @@
         feedback: ''
       });
       recordedAudioDataUrl = '';
+      reciteDraft.text = reciteDraft.range = '';
       saveState();
       render();
       showToast('تم إرسال تسميعك للمعلم بنجاح!');
