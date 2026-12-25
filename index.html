@@ -988,6 +988,11 @@
     @keyframes ringOut { from { transform: scale(0.2); opacity: 1; } to { transform: scale(26); opacity: 0; } }
     @media (prefers-reduced-motion: reduce) { #burst.rankup { animation: none; } .burst-ring { display: none; } }
 
+    /* The phone is on its side: the page stays upright in the hand */
+    html.turned { position: fixed; top: 0; left: 0; width: var(--tw); height: var(--th); min-height: 0; overflow: hidden; transform-origin: 0 0; }
+    html.turned body { width: 100%; height: 100%; min-height: 0 !important; overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+    @media print { html.turned { position: static; transform: none !important; width: auto; height: auto; overflow: visible; } html.turned body { height: auto; overflow: visible; } }
+
     /* Teacher's balance editor */
     .bal-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid #f0e8d6; }
     .bal-label { font-weight: 700; font-size: 15px; min-width: 0; }
@@ -2104,7 +2109,7 @@
           start_url: base,
           scope: scope,
           display: 'standalone',
-          orientation: 'any',
+          orientation: 'portrait',
           theme_color: '#1b5e43',
           background_color: '#faf7f0',
           icons: [
@@ -2575,7 +2580,7 @@
 
     function fireworks(cv, bursts, ms, power = 1, more = {}) {
       if (!cv || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
-      const w = cv.width = innerWidth, h = cv.height = innerHeight, g = cv.getContext('2d'), ps = [], t0 = performance.now();
+      const [w, h] = [cv.width, cv.height] = appSize(), g = cv.getContext('2d'), ps = [], t0 = performance.now();
       const colors = ['#ffd54a', '#ff6b6b', '#4dd4ac', '#5aa9ff', '#ff9ff3', '#ffffff', '#ffa94d'].concat(more.tint ? [more.tint, more.tint] : []);
       const boom = (x, y, n, v) => {
         for (let i = 0; i < n && ps.length < 1000; i++) {
@@ -3914,7 +3919,7 @@ park: { charge: '🎡', hint: 'مدينة الألعاب تفتح أبوابها
 
     function worldShow(cv, w, c, name) {
       if (!cv || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
-      const W = cv.width = innerWidth, H = cv.height = innerHeight, g = cv.getContext('2d'), ps = [], t0 = performance.now(), R = Math.random, unit = Math.min(W, H, 700);
+      const [W, H] = [cv.width, cv.height] = appSize(), g = cv.getContext('2d'), ps = [], t0 = performance.now(), R = Math.random, unit = Math.min(W, H, 700);
       const add = (x, y, vx, vy, life = 1) => {
         if (ps.length >= 750) return;
         const kind = w.kinds[R() < 0.6 ? 0 : 1];
@@ -3934,7 +3939,7 @@ park: { charge: '🎡', hint: 'مدينة الألعاب تفتح أبوابها
       const box = cv.parentElement;
       box.onpointerdown = e => {
         if (!cv.isConnected || e.target.closest('button')) return;
-        boom(e.clientX, e.clientY, 45, unit / 60);
+        boom(...appPoint(e), 45, unit / 60);
         burstSound(1, 0.45);
         if (navigator.vibrate) try { navigator.vibrate(25); } catch (err) {}
         if (!alive) { alive = true; prev = performance.now(); requestAnimationFrame(frame); }
@@ -5980,7 +5985,7 @@ park: { charge: '🎡', hint: 'مدينة الألعاب تفتح أبوابها
     function segWaveDown(e) {
       const ed = segEd;
       if (!ed || !ed.src || ed.busy) return;
-      const cv = e.currentTarget, box = cv.getBoundingClientRect(), x = e.clientX - box.left, per = segSpan() / box.width;
+      const cv = e.currentTarget, x = appPoint(e)[0] - appLeft(cv), per = segSpan() / cv.clientWidth;
       const px = t => (t - ed.waveLeft) / per;
       let k = -1, near = 24;
       ed.b.forEach((t, i) => { const d = Math.abs(px(t) - x) - (i === ed.sel ? 8 : 0); if (d < near) { near = d; k = i; } });
@@ -5998,7 +6003,7 @@ park: { charge: '🎡', hint: 'مدينة الألعاب تفتح أبوابها
     function segWaveMove(e) {
       const ed = segEd, d = ed && ed.drag;
       if (!d) return;
-      const dx = e.clientX - e.currentTarget.getBoundingClientRect().left - d.x;
+      const dx = appPoint(e)[0] - appLeft(e.currentTarget) - d.x;
       if (!d.moved && Math.abs(dx) < 4) return;
       if (d.k < 0) { d.moved = true; ed.src.seek(Math.min(ed.src.dur(), Math.max(0, d.from - dx * d.per))); return drawWave(); }
       if (!d.moved) { d.moved = true; segRemember(); ed.sel = d.k; }
@@ -7151,7 +7156,7 @@ park: { charge: '🎡', hint: 'مدينة الألعاب تفتح أبوابها
       activeTab = 'home';
       render();
       renderEditBar();
-      window.scrollTo(0, 0);
+      window.scrollTo(0, 0); document.body.scrollTop = 0;
     }
 
     function getPreviewStudent() {
@@ -7556,7 +7561,7 @@ park: { charge: '🎡', hint: 'مدينة الألعاب تفتح أبوابها
     function startReminder() {
       msgDraft = { to: notRecitedToday().map(x => x.id), text: MSG_REMIND, recite: true, audio: '' };
       setTab('msgs');
-      window.scrollTo(0, 0);
+      window.scrollTo(0, 0); document.body.scrollTop = 0;
     }
 
     function useTemplate(i) {
@@ -7742,6 +7747,73 @@ park: { charge: '🎡', hint: 'مدينة الألعاب تفتح أبوابها
       const names = msgDraft.to ? draftTargets().map(x => x.name).join('، ') + ':\n' : '';
       window.open('https://wa.me/?text=' + encodeURIComponent(names + text + '\n' + appUrl().split('?')[0]), '_blank', 'noopener');
     }
+
+    /* =====================================================================
+       ALWAYS UPRIGHT ON A PHONE: when the phone is turned on its side, the page is
+       turned back, so it stays still in the hand. (Phones only; tablets turn as usual.)
+    ===================================================================== */
+    let turned = 0; // 0 upright · 90 phone turned to its left · -90 to its right
+
+    function appSize() { return turned ? [innerHeight, innerWidth] : [innerWidth, innerHeight]; }
+
+    function appPoint(e) { // where a touch is, on the upright page
+      return turned === 90 ? [innerHeight - e.clientY, e.clientX] : turned ? [e.clientY, innerWidth - e.clientX] : [e.clientX, e.clientY];
+    }
+
+    function appLeft(el) {
+      const b = el.getBoundingClientRect();
+      return turned === 90 ? innerHeight - b.bottom : turned ? b.top : b.left;
+    }
+
+    function readTurn() {
+      if (!(navigator.maxTouchPoints > 0) || Math.min(screen.width, screen.height) >= 600) return 0;
+      const so = screen.orientation;
+      const a = typeof window.orientation === 'number' ? window.orientation : so && typeof so.angle === 'number' ? so.angle : 0;
+      return a === 90 ? 90 : a === -90 || a === 270 ? -90 : 0;
+    }
+
+    // The small-screen rules follow the width of the window, which is now the long side: repeat them for the turned page
+    function turnedRules() {
+      if (turnedRules.done) return;
+      turnedRules.done = true;
+      const out = [], swap = c => c.replace(/([\d.]+)(?:d|s|l)?v([hw])\b/g, (m, n, u) => n + (u === 'h' ? 'vw' : 'vh'));
+      const pre = sel => sel.split(/,(?![^(]*\))/).map(x => x.trim()).filter(x => !/^(html|:root)/.test(x)).map(x => 'html.turned ' + x).join(', ');
+      const add = (rule, all) => {
+        if (!rule.selectorText || !(all || /[\d.](?:d|s|l)?v[hw]\b/.test(rule.cssText))) return;
+        const sel = pre(rule.selectorText);
+        if (sel) out.push(sel + ' {' + swap(rule.style.cssText) + '}');
+      };
+      Array.from(document.styleSheets).forEach(sh => {
+        let rules;
+        try { rules = Array.from(sh.cssRules); } catch (e) { return; }
+        rules.forEach(x => {
+          if (x.media) { if (/max-width/.test(x.media.mediaText)) Array.from(x.cssRules).forEach(y => add(y, true)); }
+          else add(x, false);
+        });
+      });
+      out.push('html.turned .tiles, html.turned .tiles.t4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }');
+      const st = document.createElement('style');
+      st.textContent = out.join('\n');
+      document.head.appendChild(st);
+    }
+
+    function keepUpright() {
+      const was = turned, root = document.documentElement, y = was ? document.body.scrollTop : window.scrollY;
+      turned = readTurn();
+      if (turned) {
+        turnedRules();
+        root.style.setProperty('--tw', innerHeight + 'px');
+        root.style.setProperty('--th', innerWidth + 'px');
+        root.style.transform = turned === 90 ? `translateY(${innerHeight}px) rotate(-90deg)` : `translateX(${innerWidth}px) rotate(90deg)`;
+      } else root.style.transform = '';
+      root.classList.toggle('turned', !!turned);
+      if (!was !== !turned) { if (turned) document.body.scrollTop = y; else window.scrollTo(0, y); }
+    }
+
+    ['resize', 'orientationchange'].forEach(t => window.addEventListener(t, () => { keepUpright(); setTimeout(keepUpright, 250); }));
+    keepUpright();
+    // where the system allows it (installed app on Android), the screen itself is held upright
+    try { const k = Math.min(screen.width, screen.height) < 600 && screen.orientation && screen.orientation.lock && screen.orientation.lock('portrait'); if (k && k.catch) k.catch(() => {}); } catch (e) {}
 
     // Boot
     renderOpenBanner();
