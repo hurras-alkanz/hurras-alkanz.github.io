@@ -4998,7 +4998,7 @@
       stopVersePlayer();
       stopSegEditor();
       stopSend();
-      const textId = o.textId || (state.texts.find(t => recitationsOf(t.id).length) || {}).id, list = recitationsOf(textId || '');
+      const textId = o.textId || (segTexts().find(t => recitationsOf(t.id).length) || {}).id, list = recitationsOf(textId || '');
       if (!list.length) return showToast('قسّم صوتاً أولاً ثم أرسل منه.');
       const fits = x => !o.from || (o.from >= x.first && o.to <= x.first + x.b.length - 2);
       const r = list.find(x => x.id === o.recId) || list.find(x => !x.hidden && fits(x)) || list.find(fits) || list[0], last = r.first + r.b.length - 2;
@@ -5113,7 +5113,7 @@
         rows.push(`<div class="send-verse"><strong>${n}</strong><span class="book-font">${esc(tx) || 'البيت ' + n}</span>${hear('v' + n, n, n, 'اسمع')}</div>`);
       }
       const old = box.querySelector('.send-verses'), keep = old ? old.scrollTop : 0;
-      const withVoice = state.texts.filter(t => recitationsOf(t.id).length);
+      const withVoice = segTexts().filter(t => recitationsOf(t.id).length);
       box.innerHTML = `
         <label class="field-label" for="snText">المتن</label>
         <select id="snText" onchange="sendSwitch(this.value)">${withVoice.map(t => `<option value="${esc(t.id)}" ${t.id === sn.textId ? 'selected' : ''}>${esc(t.title)}</option>`).join('')}</select>
@@ -6213,9 +6213,63 @@
       showToast(!on ? 'عاد الصوت يظهر للطلاب' : alone ? 'أُخفي الصوت، ولا صوت آخر ظاهر لدروس هذه المنظومة' : 'أُخفي الصوت عن الطلاب، وبقي محفوظاً عندك');
     }
 
-    function moveVoiceFirst(textId, recId) {
-      changeVoice(textId, recId, (l, i) => { l.unshift(l.splice(i, 1)[0]); });
-      showToast('صار أول الأصوات');
+    // Texts in the order the teacher chose for his recordings; the rest keep the usual order
+    function segTexts() {
+      const o = Array.isArray(state.segOrder) ? state.segOrder : [], at = t => { const k = o.indexOf(t.id); return k < 0 ? 1000 : k; };
+      return state.texts.map((t, k) => ({ t, k })).sort((a, b) => at(a.t) - at(b.t) || a.k - b.k).map(x => x.t);
+    }
+
+    function segCardTexts() {
+      return segTexts().filter(t => recitationsOf(t.id).length || waitingVoices(t).length);
+    }
+
+    function openSegOrder() {
+      const texts = segCardTexts(), box = document.getElementById('globalModalContent'), again = document.getElementById('segOrderBox'), top = again ? box.scrollTop : 0;
+      const arrows = (call, first, last, name) => `
+        <span style="display:flex; gap:6px; flex-shrink:0;">
+          <button type="button" class="btn-soft bal-btn" ${first ? 'disabled' : ''} onclick="${call}, -1)" aria-label="ارفع ${name}">⬆️</button>
+          <button type="button" class="btn-soft bal-btn" ${last ? 'disabled' : ''} onclick="${call}, 1)" aria-label="أنزل ${name}">⬇️</button>
+        </span>`;
+      openModal(`
+        <div class="modal-head">
+          <h3 class="sec-title" style="margin:0;">↕️ ترتيب الأصوات</h3>
+          <button type="button" class="btn-soft btn-sm" onclick="closeModal()" aria-label="إغلاق">✕</button>
+        </div>
+        <p style="margin:0 0 12px; font-size:14px; color:var(--text-muted);">حرّك المتون أو أصوات كل متن بالسهمين. ويظهر أول صوت للطالب أولاً. يُحفظ الترتيب فوراً.</p>
+        <div id="segOrderBox" style="display:flex; flex-direction:column; gap:12px;">
+          ${texts.map((t, i) => {
+            const v = recitationsOf(t.id);
+            return `
+              <div style="border:1.5px solid var(--gold-border); border-radius:12px; padding:10px; background:#fffdf8;">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                  <strong style="font-size:17px; color:var(--emerald);">${i + 1}. ${esc(t.title)}</strong>
+                  ${arrows(`moveSegText('${esc(t.id)}'`, i === 0, i === texts.length - 1, 'المتن')}
+                </div>
+                ${v.map((x, k) => `
+                  <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; border-top:1px solid #eee4cf; margin-top:8px; padding:8px 12px 0 0;">
+                    <span>🎙️ ${esc(voiceName(x))}${x.hidden ? ' <small style="color:var(--danger);">(مخفي)</small>' : ''}</span>
+                    ${v.length > 1 ? arrows(`moveVoice('${esc(t.id)}', '${esc(x.id)}'`, k === 0, k === v.length - 1, 'الصوت') : ''}
+                  </div>`).join('')}
+              </div>`;
+          }).join('')}
+        </div>
+        <button type="button" class="btn-primary" style="width:100%; margin-top:14px;" onclick="closeModal()">تم</button>`);
+      box.scrollTop = top;
+    }
+
+    function moveSegText(id, d) {
+      const ids = segCardTexts().map(t => t.id), i = ids.indexOf(id);
+      if (i < 0 || !ids[i + d]) return;
+      [ids[i], ids[i + d]] = [ids[i + d], ids[i]];
+      state.segOrder = ids;
+      saveState();
+      render();
+      openSegOrder();
+    }
+
+    function moveVoice(textId, recId, d) {
+      changeVoice(textId, recId, (l, i) => { if (l[i + d]) [l[i], l[i + d]] = [l[i + d], l[i]]; });
+      openSegOrder();
     }
 
     function openRenameVoice(textId, recId) {
@@ -6245,14 +6299,20 @@
       showToast('تغيّر الاسم');
     }
 
+    function waitingVoices(t) {
+      return (SUGGESTED_VOICES[t.id] || []).map((v, i) => ({ v, i })).filter(({ v }) => !((state.hiddenVoices || {})[t.id] || []).includes(v) && !recitationsOf(t.id).some(r => r.kind === 'file' && r.voice === v));
+    }
+
     function renderSegCard() {
-      const waiting = t => (SUGGESTED_VOICES[t.id] || []).map((v, i) => ({ v, i })).filter(({ v }) => !((state.hiddenVoices || {})[t.id] || []).includes(v) && !recitationsOf(t.id).some(r => r.kind === 'file' && r.voice === v));
-      const items = state.texts.filter(t => recitationsOf(t.id).length || waiting(t).length);
+      const waiting = waitingVoices, items = segCardTexts();
       return `
         <div class="gold-card">
           <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:8px;">
             <h3 class="sec-title" style="margin:0;"><span class="sec-accent"></span>✂️ الصوت المقسّم إلى أبيات</h3>
-            <button class="btn-soft btn-sm" onclick="openSegEditor()">✂️ إضافة صوت آخر</button>
+            <span style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button class="btn-soft btn-sm" onclick="openSegEditor()">✂️ إضافة صوت آخر</button>
+              ${items.length > 1 || items.some(t => recitationsOf(t.id).length > 1) ? '<button class="btn-outline btn-sm" onclick="openSegOrder()">↕️ ترتيب الأصوات</button>' : ''}
+            </span>
           </div>
           ${items.some(t => recitationsOf(t.id).length) ? '<button class="btn-gold big-btn" style="width:100%; margin-bottom:12px;" onclick="openSend()">📤 إرسال أبيات للطلاب</button>' : ''}
           <p style="margin:0 0 12px; font-size:14px; color:var(--text-muted);">ارفع ملف كل صوت وقسّمه مرة واحدة، فيُحفظ داخل التطبيق، ثم اختر لكل درس كم بيتاً تريد. وإن كان للمنظومة أكثر من صوت اختار الطالب ما يحب.</p>
@@ -6265,7 +6325,7 @@
               </span>
             </div>
             <div style="display:flex; flex-direction:column; gap:8px;">
-              ${recitationsOf(t.id).map((r, k) => {
+              ${recitationsOf(t.id).map(r => {
                 const last = r.first + r.b.length - 2;
                 return `
                   <div class="lesson-row">
@@ -6277,7 +6337,6 @@
                       <button class="btn-soft btn-sm" onclick="editSeg('${esc(t.id)}', '${esc(r.id)}')">✏️ تعديل الأبيات</button>
                       <button class="btn-soft btn-sm" onclick="openRenameVoice('${esc(t.id)}', '${esc(r.id)}')">🏷️ الاسم</button>
                       <button class="btn-soft btn-sm" onclick="toggleVoiceHidden('${esc(t.id)}', '${esc(r.id)}')">${r.hidden ? EYE_OPEN + ' إظهار' : EYE_CLOSED + ' إخفاء'}</button>
-                      ${k ? `<button class="btn-soft btn-sm" onclick="moveVoiceFirst('${esc(t.id)}', '${esc(r.id)}')">⬆️ اجعله الأول</button>` : ''}
                       <button class="btn-danger btn-sm" onclick="deleteSeg('${esc(t.id)}', '${esc(r.id)}')" aria-label="حذف">🗑️</button>
                     </div>
                   </div>`;
