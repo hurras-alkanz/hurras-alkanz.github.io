@@ -1071,64 +1071,52 @@
     const LOGO_SVG_LARGE = `
       <svg viewBox="0 0 180 180" width="136" height="136" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="طفل صغير يقرأ من كتاب مفتوح">
         <defs>
-          <radialGradient id="bgGlow" cx="50%" cy="45%" r="55%">
-            <stop offset="0%" stop-color="#fffdf6"/>
-            <stop offset="100%" stop-color="#f4ebd4"/>
-          </radialGradient>
-          <linearGradient id="emeraldGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stop-color="#227352"/>
-            <stop offset="100%" stop-color="#154934"/>
-          </linearGradient>
-          <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stop-color="#e3be68"/>
-            <stop offset="100%" stop-color="#b48322"/>
-          </linearGradient>
+          <radialGradient id="bgGlow" cx="50%" cy="45%" r="55%"><stop offset="0%" stop-color="#fffdf6"/><stop offset="100%" stop-color="#f4ebd4"/></radialGradient>
+          <linearGradient id="emeraldGrad" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#227352"/><stop offset="100%" stop-color="#154934"/></linearGradient>
+          <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#e3be68"/><stop offset="100%" stop-color="#b48322"/></linearGradient>
+          <linearGradient id="pageGrad" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#fffdf7"/><stop offset="78%" stop-color="#fdf7e6"/><stop offset="100%" stop-color="#e2d2a8"/></linearGradient>
+          <clipPath id="medal"><circle cx="90" cy="90" r="82.5"/></clipPath>
         </defs>
-        <!-- Medallion frame -->
         <circle cx="90" cy="90" r="84" fill="url(#bgGlow)" stroke="url(#goldGrad)" stroke-width="3.5"/>
-        <!-- Young child (shoulders & thobe) -->
-        <path d="M56 116 C56 93, 69 83, 90 83 C111 83, 124 93, 124 116 Z" fill="url(#emeraldGrad)"/>
-        <!-- Neck -->
-        <rect x="83" y="74" width="14" height="12" rx="6" fill="#f1c7a0"/>
-        <!-- Child head -->
-        <circle cx="90" cy="62" r="20" fill="#f6d2b0" stroke="#dfb086" stroke-width="1"/>
-        <!-- Plain white cap; the face is left without features on purpose -->
-        <path d="M69 58 C68 32, 112 32, 111 58 C102 52, 78 52, 69 58 Z" fill="#ffffff" stroke="#d9bd78" stroke-width="1.5"/>
-        <!-- Open Book Cover (emerald & gold base) -->
-        <path d="M32 106 Q61 97 90 109 Q119 97 148 106 L144 144 Q117 134 90 146 Q63 134 36 144 Z" fill="#1b5e43" stroke="#b48322" stroke-width="2" stroke-linejoin="round"/>
-        <!-- Open Book Pages (cream white) -->
-        <path d="M37 101 Q63 92 90 105 Q117 92 143 101 L139 137 Q115 128 90 140 Q65 128 41 137 Z" fill="#fffdf7" stroke="#d5bb7c" stroke-width="1.8" stroke-linejoin="round"/>
-        <!-- Center spine crease -->
-        <line x1="90" y1="105" x2="90" y2="140" stroke="#c89b3c" stroke-width="2"/>
-        <!-- Subtle Arabic lines on left & right pages -->
-        <g stroke="#b8a885" stroke-width="1.7" stroke-linecap="round" opacity="0.85">
-          <path d="M49 111 Q65 107 80 113"/>
-          <path d="M48 119 Q65 115 81 121"/>
-          <path d="M49 127 Q65 123 79 128"/>
-          <path d="M100 113 Q115 107 131 111"/>
-          <path d="M99 121 Q115 115 132 119"/>
-          <path d="M101 128 Q115 123 131 127"/>
+        <g clip-path="url(#medal)">
+          <!-- Neck, thobe, and the head without features on purpose -->
+          <rect x="82" y="70" width="16" height="20" rx="7" fill="#e9bd93"/>
+          <path d="M52 176 L56 108 C57 93 70 86 82 84 Q90 91 98 84 C110 86 123 93 124 108 L128 176 Z" fill="url(#emeraldGrad)"/>
+          <circle cx="90" cy="58" r="20.5" fill="#f6d2b0" stroke="#dfb086" stroke-width="1"/>
+          <path d="M68.5 54 C67 26 113 26 111.5 54 C102 48.5 78 48.5 68.5 54 Z" fill="#ffffff" stroke="#d9bd78" stroke-width="1.5"/>
+          <path d="M84 84 C64 86 50 92 40 106 C32 117 27 126 27 136 L45 137 C46 128 50 121 58 113 L70 100 Z" fill="url(#emeraldGrad)"/>
+          <path d="M57 114 C50 121 46.5 128 45.5 136" fill="none" stroke="#0f3a29" stroke-width="1.3" stroke-linecap="round" opacity=".7"/>
+          <path d="M27.5 133 Q36 128 45 133 L45.5 138 Q36 133.5 28 138 Z" fill="#fff" stroke="#c9b27a" stroke-width=".8"/><g transform="matrix(-1 0 0 1 180 0)"><path d="M84 84 C64 86 50 92 40 106 C32 117 27 126 27 136 L45 137 C46 128 50 121 58 113 L70 100 Z" fill="url(#emeraldGrad)"/>
+          <path d="M57 114 C50 121 46.5 128 45.5 136" fill="none" stroke="#0f3a29" stroke-width="1.3" stroke-linecap="round" opacity=".7"/>
+          <path d="M27.5 133 Q36 128 45 133 L45.5 138 Q36 133.5 28 138 Z" fill="#fff" stroke="#c9b27a" stroke-width=".8"/></g>
+          <path d="M30 139 C29 132 41 130 47 134 C54 138 58 146 55 150 C51 155 39 154 34 149 C31 146 30 143 30 139 Z" fill="#f3cba4" stroke="#cf9d70" stroke-width="1.1"/><g transform="matrix(-1 0 0 1 180 0)"><path d="M30 139 C29 132 41 130 47 134 C54 138 58 146 55 150 C51 155 39 154 34 149 C31 146 30 143 30 139 Z" fill="#f3cba4" stroke="#cf9d70" stroke-width="1.1"/></g>
+          <!-- Open book: cover, page edges, page -->
+          <path d="M90 111 C78 101 60 100 45 104 L36 147 C55 142 76 144 90 154 Z" fill="#154934" stroke="#0f3a29" stroke-width="1.2" stroke-linejoin="round"/>
+          <path d="M90 111 C79 103 62 101.5 48.5 105 L40.5 144.5 C58 140 77 142 90 151 Z" fill="#e6d6ae" stroke="#bfa566" stroke-width=".8" stroke-linejoin="round"/>
+          <path d="M90 110 C79 101.5 63 100 49.5 103.5 L42 141 C59 137 78 139 90 148 Z" fill="url(#pageGrad)" stroke="#cbb27a" stroke-width=".9" stroke-linejoin="round"/>
+          <g fill="none" stroke="#a8946a" stroke-width="1.5" stroke-linecap="round"><path d="M56 110 C65 108.5 75 110 83.5 115"/><path d="M55 117 C64 115.5 75 117 83.5 122"/><path d="M62 124.5 C69 123.8 77 125.5 83.5 129.5"/><path d="M62 131.5 C69 131 77 132.5 83.5 136.5"/></g><g transform="matrix(-1 0 0 1 180 0)"><path d="M90 111 C78 101 60 100 45 104 L36 147 C55 142 76 144 90 154 Z" fill="#154934" stroke="#0f3a29" stroke-width="1.2" stroke-linejoin="round"/>
+          <path d="M90 111 C79 103 62 101.5 48.5 105 L40.5 144.5 C58 140 77 142 90 151 Z" fill="#e6d6ae" stroke="#bfa566" stroke-width=".8" stroke-linejoin="round"/>
+          <path d="M90 110 C79 101.5 63 100 49.5 103.5 L42 141 C59 137 78 139 90 148 Z" fill="url(#pageGrad)" stroke="#cbb27a" stroke-width=".9" stroke-linejoin="round"/>
+          <g fill="none" stroke="#a8946a" stroke-width="1.5" stroke-linecap="round"><path d="M56 110 C65 108.5 75 110 83.5 115"/><path d="M55 117 C64 115.5 75 117 83.5 122"/><path d="M62 124.5 C69 123.8 77 125.5 83.5 129.5"/><path d="M62 131.5 C69 131 77 132.5 83.5 136.5"/></g></g>
+          <path d="M90 110 L90 148" stroke="#b79a5a" stroke-width="1.6"/>
+          <path d="M87.5 149 L87.5 164 L90.5 161 L93.5 164 L93.5 149 Z" fill="url(#goldGrad)"/>
+          <!-- Thumbs over the pages -->
+          <path d="M33.5 138 C38 131.5 46 129.5 55 129.8 C59.8 130 59.8 136 55.2 136.4 C50 136.8 47 138 44.5 142 C41 146.5 32.5 144 33.5 138 Z" fill="#f3cba4" stroke="#cf9d70" stroke-width="1.1" stroke-linejoin="round"/>
+          <path d="M54 131.2 Q57.6 131.3 57.2 133.6" fill="none" stroke="#fbe6d0" stroke-width="1.3" stroke-linecap="round"/><g transform="matrix(-1 0 0 1 180 0)"><path d="M33.5 138 C38 131.5 46 129.5 55 129.8 C59.8 130 59.8 136 55.2 136.4 C50 136.8 47 138 44.5 142 C41 146.5 32.5 144 33.5 138 Z" fill="#f3cba4" stroke="#cf9d70" stroke-width="1.1" stroke-linejoin="round"/>
+          <path d="M54 131.2 Q57.6 131.3 57.2 133.6" fill="none" stroke="#fbe6d0" stroke-width="1.3" stroke-linecap="round"/></g>
         </g>
-        <!-- Golden bookmark ribbon -->
-        <path d="M90 139 L90 155 L94 151 L98 155 L98 138 Z" fill="url(#goldGrad)"/>
-        <!-- Child's small hands holding the open book edges -->
-        <ellipse cx="44" cy="119" rx="7" ry="5.5" fill="#f6d2b0" stroke="#d8a87e" stroke-width="1.2"/>
-        <ellipse cx="136" cy="119" rx="7" ry="5.5" fill="#f6d2b0" stroke="#d8a87e" stroke-width="1.2"/>
       </svg>
     `;
 
     const LOGO_SVG_SMALL = `
       <svg viewBox="0 0 64 64" width="48" height="48" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="نَقْش">
         <circle cx="32" cy="32" r="30" fill="#faf7f0" stroke="#d9bd78" stroke-width="2.5"/>
-        <!-- Child silhouette & head -->
-        <path d="M19 42 C19 33, 24 29, 32 29 C40 29, 45 33, 45 42 Z" fill="#1b5e43"/>
-        <circle cx="32" cy="21" r="7.5" fill="#f6d2b0"/>
-        <path d="M24 19.5 C23.6 10, 40.4 10, 40 19.5 C36 17.2, 28 17.2, 24 19.5 Z" fill="#fff" stroke="#c89b3c" stroke-width="1"/>
-        <!-- Open book -->
-        <path d="M11 37 Q21 33 32 38 Q43 33 53 37 L51 50 Q42 46 32 51 Q22 46 13 50 Z" fill="#fffdf7" stroke="#1b5e43" stroke-width="2" stroke-linejoin="round"/>
-        <line x1="32" y1="38" x2="32" y2="51" stroke="#c89b3c" stroke-width="1.8"/>
-        <circle cx="15" cy="43" r="2.6" fill="#f6d2b0"/>
-        <circle cx="49" cy="43" r="2.6" fill="#f6d2b0"/>
+        <path d="M18.5 50 L20 37 C20.5 31 26 29.5 32 29.5 C38 29.5 43.5 31 44 37 L45.5 50 Z" fill="#1b5e43"/>
+        <circle cx="32" cy="20.5" r="7.8" fill="#f6d2b0"/>
+        <path d="M23.7 19 C23.3 8.8 40.7 8.8 40.3 19 C36.5 16.8 27.5 16.8 23.7 19 Z" fill="#fff" stroke="#c89b3c" stroke-width="1"/>
+        <path d="M31 29.5 C23 29.5 17 32 13.5 37 C10.5 41.5 9.3 45 9.3 48 L15.5 48.5 C16 44 18 41 22 38 Z" fill="#1b5e43"/><g transform="matrix(-1 0 0 1 64 0)"><path d="M31 29.5 C23 29.5 17 32 13.5 37 C10.5 41.5 9.3 45 9.3 48 L15.5 48.5 C16 44 18 41 22 38 Z" fill="#1b5e43"/></g><path d="M32 38.5 C27 34 20 34 15 35.5 L11.5 51 C19 49 27 50 32 54 Z" fill="#123f2d"/><path d="M32 38 C27 34 21 34 16.5 35.3 L13.5 48.8 C20 47.3 27 48.3 32 51.8 Z" fill="#fffdf7" stroke="#cbb27a" stroke-width=".6"/><path d="M19.5 39.5 Q25 38.7 29.3 41.5 M21 43.7 Q25.5 43 29.3 45.7" fill="none" stroke="#a8946a" stroke-width="1" stroke-linecap="round"/><g transform="matrix(-1 0 0 1 64 0)"><path d="M32 38.5 C27 34 20 34 15 35.5 L11.5 51 C19 49 27 50 32 54 Z" fill="#123f2d"/><path d="M32 38 C27 34 21 34 16.5 35.3 L13.5 48.8 C20 47.3 27 48.3 32 51.8 Z" fill="#fffdf7" stroke="#cbb27a" stroke-width=".6"/><path d="M19.5 39.5 Q25 38.7 29.3 41.5 M21 43.7 Q25.5 43 29.3 45.7" fill="none" stroke="#a8946a" stroke-width="1" stroke-linecap="round"/></g>
+        <path d="M32 38 L32 51.8" stroke="#b79a5a" stroke-width="1"/>
+        <path d="M10.5 48 C12 44.8 15.5 44 18.8 44.2 C21 44.5 20.9 47 18.8 47.2 C17 47.4 16 48.5 15 50 C13.5 52 9.8 51 10.5 48 Z" fill="#f3cba4" stroke="#cf9d70" stroke-width=".6"/><g transform="matrix(-1 0 0 1 64 0)"><path d="M10.5 48 C12 44.8 15.5 44 18.8 44.2 C21 44.5 20.9 47 18.8 47.2 C17 47.4 16 48.5 15 50 C13.5 52 9.8 51 10.5 48 Z" fill="#f3cba4" stroke="#cf9d70" stroke-width=".6"/></g>
       </svg>
     `;
 
