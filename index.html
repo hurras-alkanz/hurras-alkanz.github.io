@@ -909,6 +909,71 @@
     .charge-star { font-size: 90px; animation: chargeUp 1.7s ease-in both; }
 #burst.rankup { animation: quake 0.55s linear var(--q, 0); }
     .burst-ring { position: absolute; left: 50%; top: 45%; width: 60px; height: 60px; margin: -30px 0 0 -30px; border: 10px solid #ffe79a; border-radius: 50%; animation: ringOut 1.5s ease-out both; }
+    /* The worlds */
+    #burst.w-garden { background: linear-gradient(#8fd8ff, #dff5ff 38%, #fff6cf 62%, #cdeeb4); }
+    #burst.w-ocean { background: linear-gradient(#04385a, #0a78a0 45%, #35c3d3); }
+    #burst.w-stadium { background: linear-gradient(#0b1a4a, #2b52a8 45%, #6fb3ff); }
+    #burst.w-sweets { background: linear-gradient(#ffd6ec, #fff3f9); }
+    #burst.w-ice { background: linear-gradient(#5fa8d8, #bfe4f7 45%, #f4fcff); }
+    #burst.w-balloons { background: linear-gradient(#4facfe, #a9e3ff 60%, #effbff); }
+    #burst.w-gold { background: radial-gradient(circle at 50% 42%, #fffbe0, #ffd95a 28%, #f5a80c 62%, #a85c04); }
+    #burst.w-park { background: linear-gradient(#2a1a6e, #7b2fa6 45%, #ff7eb6 82%, #ffc48a); }
+    #burst[class*=" w-"] { color: var(--ink); }
+    #burst[class*=" w-"] .burst-small { color: var(--soft); }
+    #burst .rankup-title { color: #fff; }
+    #burst.w-garden .burst-card, #burst.w-ice .burst-card, #burst.w-gold .burst-card, #burst.w-sweets .burst-card, #burst.w-balloons .burst-card { background: rgba(255, 255, 255, 0.68); border-radius: 28px; padding: 16px 18px; }
+    #burst.w-ocean .burst-card, #burst.w-stadium .burst-card, #burst.w-park .burst-card { background: rgba(4, 10, 30, 0.55); border-radius: 28px; padding: 16px 18px; }
+    #burst.rankup .burst-card { margin-bottom: 17vh; padding: 10px 16px 14px; }
+    #burst.rankup .big-crown { font-size: 84px; }
+    #burst.w-park .burst-card { background: rgba(30, 12, 70, 0.8) !important; }
+    .sc-sled { position: absolute; bottom: 9%; font-size: 70px; animation: sailGo 4.5s linear infinite; }
+    .rankup-say { font-size: 25px; font-weight: 800; margin-bottom: 4px; }
+    .scenery { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
+    .burst-ring { z-index: 1; }
+    .sc-land { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 30%; animation: riseUp 0.9s ease-out both; }
+    .sc-sun { position: absolute; width: 90px; height: 90px; border-radius: 50%; background: #ffe066; box-shadow: 0 0 70px 30px rgba(255, 224, 102, 0.7); animation: popIn 1s ease-out both; }
+    .sc-plant { position: absolute; bottom: 3%; transform-origin: 50% 100%; animation: sprout 0.9s cubic-bezier(.2,1.7,.4,1) both; }
+    .sc-wave { position: absolute; right: 0; width: 200%; height: 90px; animation: waveGo 6s linear infinite; }
+    .sc-sea { position: absolute; left: 0; right: 0; bottom: 0; height: 12px; background: #075e80; }
+    .sc-shine { position: absolute; inset: 0; background: repeating-linear-gradient(105deg, rgba(255,255,255,0.13) 0 24px, transparent 24px 90px); animation: shineGo 8s ease-in-out infinite alternate; }
+    .sc-crystal { position: absolute; bottom: 0; width: 46px; background: linear-gradient(100deg, #ffffff, #8fcdf0 60%, #4d9ccc); clip-path: polygon(50% 0, 100% 26%, 82% 100%, 18% 100%, 0 26%); transform-origin: 50% 100%; animation: sprout 0.7s cubic-bezier(.2,1.6,.4,1) both; }
+    .sc-bigsun { position: absolute; left: 50%; top: 42%; width: 330px; height: 330px; margin: -165px 0 0 -165px; border-radius: 50%; background: radial-gradient(#fff, #ffe678 55%, transparent 72%); animation: glowBeat 1s ease-in-out infinite alternate; }
+    .tap-more { font-size: 16px; font-weight: 700; margin-bottom: 12px; animation: hintPulse 0.9s ease-in-out infinite alternate; }
+    .sc-boat { position: absolute; bottom: 74px; font-size: 76px; animation: sailGo 13s linear infinite; }
+    .sc-fan { animation: fanJump 0.45s ease-in-out infinite alternate; }
+    .sc-goal { position: absolute; left: 50%; bottom: 27%; width: 210px; height: 92px; margin-left: -105px; border: 6px solid #fff; border-bottom: 0; background: repeating-linear-gradient(45deg, rgba(255,255,255,0.45) 0 2px, transparent 2px 13px), repeating-linear-gradient(-45deg, rgba(255,255,255,0.45) 0 2px, transparent 2px 13px); animation: popIn 0.8s ease-out both; }
+    .sc-beam { position: absolute; top: -3%; width: 46%; height: 95%; background: linear-gradient(rgba(255,255,220,0.6), transparent 85%); clip-path: polygon(44% 0, 56% 0, 100% 100%, 0 100%); animation: beamGo 2.6s ease-in-out infinite alternate; }
+    .sc-beam.b2 { animation-direction: alternate-reverse; }
+    .sc-kick { position: absolute; left: 50%; bottom: 4%; font-size: 74px; margin-left: -37px; animation: kickGo 1.5s cubic-bezier(.3,.6,.5,1) 0.2s both; }
+    .sc-kick.coaster { left: 6%; bottom: 40%; margin: 0; font-size: 60px; animation: popIn 1s 0.6s both; }
+    .sc-stripes { position: absolute; inset: 0; background: repeating-linear-gradient(90deg, rgba(255, 122, 184, 0.22) 0 34px, transparent 34px 68px); }
+    .sc-drip { position: absolute; top: 0; left: 0; width: 100%; height: 16%; transform-origin: 50% 0; animation: sprout 1.2s ease-out both; }
+    .sc-rainbow { position: absolute; left: 50%; bottom: -34vmax; width: 110vmax; height: 110vmax; margin-left: -55vmax; border-radius: 50%; background: radial-gradient(closest-side, transparent 76%, #b06ab3 76% 79%, #4facfe 79% 82%, #5fd38d 82% 85%, #ffe066 85% 88%, #ffa94d 88% 91%, #ff5f6d 91% 94%, transparent 94%); opacity: 0.75; animation: popIn 1.4s ease-out both; }
+    .sc-puff { position: absolute; animation: sailGo 18s linear infinite; }
+    .sc-wheel { animation: raysTurn 14s linear infinite; }
+    .sc-lights { position: absolute; top: 3%; left: 0; right: 0; display: flex; justify-content: space-around; }
+    .sc-lights i { width: 16px; height: 16px; border-radius: 50%; box-shadow: 0 0 16px 3px rgba(255, 255, 255, 0.55); animation: lampGo 0.9s ease-in-out infinite alternate; }
+    @keyframes sailGo { from { left: -30%; } to { left: 110%; } }
+    @keyframes fanJump { to { transform: translateY(-2.5px); } }
+    @keyframes beamGo { from { transform: rotate(-16deg); } to { transform: rotate(16deg); } }
+    @keyframes kickGo { 0% { transform: translate(0, 0) scale(2.2) rotate(0); } 100% { transform: translate(40px, -25vh) scale(0.55) rotate(1080deg); } }
+    @keyframes lampGo { from { opacity: 0.35; } to { opacity: 1; } }
+    .in-grow { transform-origin: 50% 100%; animation: sprout 1s cubic-bezier(.2,1.6,.4,1) 0.15s both; }
+    .in-float { animation: floatUp 1.5s cubic-bezier(.2,.9,.3,1) both; }
+    .in-erupt { animation: eruptIn 0.9s cubic-bezier(.2,1.5,.4,1) both; }
+    .in-freeze { animation: freezeIn 1.3s ease-out both; }
+    .in-coin { animation: coinIn 1.3s cubic-bezier(.2,1,.4,1) both; }
+    .in-warp { animation: warpIn 1.2s cubic-bezier(.1,1.1,.3,1) both; }
+    @keyframes riseUp { from { transform: translateY(100%); } to { transform: none; } }
+    @keyframes sprout { from { transform: scaleY(0); } to { transform: none; } }
+    @keyframes waveGo { to { transform: translateX(50%); } }
+    @keyframes shineGo { from { transform: translateX(-7%) skewY(-6deg); } to { transform: translateX(7%) skewY(4deg); } }
+    @keyframes glowBeat { from { transform: scale(0.88); } to { transform: scale(1.15); } }
+    @keyframes floatUp { from { transform: translateY(90vh) rotate(5deg); } 60% { transform: translateY(-16px) rotate(-2deg); } to { transform: none; } }
+    @keyframes eruptIn { from { transform: translateY(45vh) scale(0.1); opacity: 0; } to { transform: none; opacity: 1; } }
+    @keyframes freezeIn { from { transform: scale(1.7); filter: blur(22px) brightness(2); opacity: 0; } to { transform: none; filter: none; opacity: 1; } }
+    @keyframes coinIn { from { transform: perspective(700px) rotateY(1080deg) scale(0.1); } to { transform: perspective(700px) rotateY(0) scale(1); } }
+    @keyframes warpIn { from { transform: scale(9); filter: blur(16px); opacity: 0; } to { transform: none; filter: none; opacity: 1; } }
     .count-num { font-size: 190px; font-weight: 800; color: #ffe79a; text-shadow: 0 0 60px rgba(255, 214, 92, 0.9); animation: countIn 0.8s ease-out both; }
     .big-crown { font-size: 110px; line-height: 1.1; animation: crownDrop 1.1s cubic-bezier(.3,1.5,.5,1) 0.2s both !important; }
     .rankup-title.glow { animation: titleGlow 1.1s ease-in-out infinite alternate; }
@@ -2170,6 +2235,7 @@
     }
 
     function logout() {
+      hushWorld();
       const bx = document.getElementById('burst');
       bx.className = ''; bx.innerHTML = '';
       stopTextEdit(true);
@@ -2484,8 +2550,10 @@
     }
 
     function closeBurst() {
+      hushWorld();
       const box = document.getElementById('burst');
       box.className = '';
+      box.onpointerdown = null;
       box.innerHTML = '';
       setTimeout(showNextMessage, 500);
     }
@@ -3630,32 +3698,96 @@
       };
     }
 
+    /* Every title has a world of its own: picture, colours, sound, what flies about, and how the name appears.
+       No people or animals in any of them. */
+    const WORLDS = {
+      garden: { charge: '🌱', hint: 'بذرتك تنبت...', icon: '🌸', say: 'أول الثمار!', enter: 'grow', text: '#14502f', soft: '#1f6b3e', edge: '#ffffff', flash: '#fffbe0',
+        colors: ['#ff9ac1', '#ffd3e4', '#7ccf6b', '#b7e36a', '#ffffff', '#ffe27a'], kinds: ['petal', 'leaf'], g: 0.035, drift: 1.2, from: 'top' },
+      ocean: { charge: '🌊', hint: 'الموج يرتفع...', icon: '💧', say: 'أبحرتَ في بحر العلم!', enter: 'float', text: '#ffffff', soft: '#c9f6ff', edge: '#c9f6ff', flash: '#d8fbff',
+        colors: ['#e6fdff', '#9beaf5', '#5fd3e6', '#ffffff', '#2fb4d2'], kinds: ['bubble', 'drop'], g: -0.05, drift: 0.8, from: 'bottom' },
+      stadium: { charge: '⚽', hint: 'المدرجات تهتف...', icon: '🏅', say: 'هدف رائع!', enter: 'erupt', text: '#ffffff', soft: '#d8ffcf', edge: '#ffffff', flash: '#f4ffe9',
+        colors: ['#ffffff', '#ffd23f', '#ff5a4f', '#4fb3ff', '#7ee06a'], kinds: ['emoji', 'ribbon'], emoji: ['⚽', '🏀', '🏐', '🎾', '⚾'], g: 0.24, drift: 0.4, from: 'top', bounce: 0.72, rate: 0.5 },
+      sweets: { charge: '🍭', hint: 'شيء لذيذ قادم...', icon: '🍬', say: 'حفظك أحلى من الحلوى!', enter: 'grow', text: '#7a1450', soft: '#a3226c', edge: '#ffffff', flash: '#fff0f8',
+        colors: ['#ff7ab8', '#ffd166', '#7ce0d3', '#b99bff', '#ffffff'], kinds: ['emoji', 'ribbon'], emoji: ['🍬', '🍭', '🍩', '🍦', '🧁', '🍓'], g: 0.16, drift: 0.7, from: 'top', bounce: 0.45, rate: 0.6 },
+      ice: { charge: '❄️', hint: 'الجليد يتشقق...', icon: '❄️', say: 'سباق التزلج لك!', enter: 'freeze', text: '#0c2c47', soft: '#174a72', edge: '#ffffff', flash: '#ffffff',
+        colors: ['#ffffff', '#d6f1ff', '#a4d8f5', '#7cbfe8', '#eaf8ff'], kinds: ['flake', 'shard'], g: 0.05, drift: 0.9, from: 'top' },
+      balloons: { charge: '🎈', hint: 'استعدّ للتحليق...', icon: '🎈', say: 'حلّقتَ عالياً!', enter: 'float', text: '#0f3f6b', soft: '#1b5c94', edge: '#ffffff', flash: '#ffffff',
+        colors: ['#ff5f6d', '#ffc371', '#5fd38d', '#4facfe', '#b06ab3'], kinds: ['emoji', 'ribbon'], emoji: ['🎈', '🎈', '🪁', '🎉'], g: -0.06, drift: 1.1, from: 'bottom', rate: 0.6 },
+      gold: { charge: '🗺️', hint: 'الخريطة تقود إلى الكنز...', icon: '🏆', say: 'وجدتَ الكنز!', enter: 'coin', text: '#4a2a00', soft: '#6b3f00', edge: '#fff6c9', flash: '#fff6c9',
+        colors: ['#ffd23f', '#ffb703', '#fff1a8', '#e09000', '#ffffff'], kinds: ['coin', 'star'], g: 0.2, drift: 0.4, from: 'top' },
+park: { charge: '🎡', hint: 'مدينة الألعاب تفتح أبوابها...', icon: '👑', say: 'بلغتَ القمة!', enter: 'warp', text: '#ffffff', soft: '#ffe79a', edge: '#ffe79a', flash: '#fff3fb',
+        colors: ['#ffe14d', '#ff5fa2', '#4fd8ff', '#8dff7a', '#ffffff', '#ff9a3d'], kinds: ['ribbon', 'emoji'], emoji: ['🎈', '🎉', '🎁', '⭐', '🎊'], g: 0.06, drift: 0.9, from: 'top', rate: 1 }
+    };
+
+    function worldOf(key) { // the crown is always the amusement park; the rest are shared out from the gentlest to the strongest
+      const levels = getRanks().filter(r => r.key !== 'crown').sort(rankSort), n = levels.length, at = levels.findIndex(r => r.key === key);
+      if (at < 0) return 'park';
+      const main = ['garden', 'ocean', 'stadium', 'ice', 'gold'];
+      const all = n <= 5 ? main : n === 6 ? ['garden', 'sweets', 'ocean', 'stadium', 'ice', 'gold'] : ['garden', 'sweets', 'ocean', 'balloons', 'stadium', 'ice', 'gold'];
+      return all[n === 1 ? 0 : Math.round(at / (n - 1) * (all.length - 1))];
+    }
+
+    function scenery(w) {
+      const wave = (y, c, sec, o) => `<svg class="sc-wave" style="bottom:${y}; animation-duration:${sec}s; opacity:${o};" viewBox="0 0 1200 120" preserveAspectRatio="none"><path fill="${c}" d="M0 60 Q75 10 150 60 T300 60 T450 60 T600 60 T750 60 T900 60 T1050 60 T1200 60 V120 H0 Z"/></svg>`;
+      const rnd = (n, f) => Array.from({ length: n }, (_, k) => f(k, Math.random())).join('');
+      switch (w) {
+        case 'garden': return `<div class="sc-sun" style="top:7%; right:9%;"></div>
+          <svg class="sc-land" viewBox="0 0 100 40" preserveAspectRatio="none"><path fill="#a5dc8b" d="M0 18 Q25 2 52 16 T100 10 V40 H0 Z"/><path fill="#6dbd68" d="M0 27 Q30 12 60 25 T100 20 V40 H0 Z"/><path fill="#3f9455" d="M0 34 Q35 24 65 33 T100 30 V40 H0 Z"/></svg>
+          ${rnd(9, k => `<span class="sc-plant" style="right:${k * 11 + 2}%; font-size:${26 + (k * 7) % 22}px; animation-delay:${0.3 + k * 0.13}s;">${['🌷', '🌻', '🌿', '🌼', '🌹'][k % 5]}</span>`)}`;
+        case 'ocean': return `<div class="sc-shine"></div>${wave('13%', '#1597b8', 9, 0.6)}${wave('6%', '#0d7fa3', 7, 0.8)}${wave('0', '#075e80', 5, 1)}<div class="sc-sea"></div><span class="sc-boat">⛵</span>`;
+        case 'stadium': return `<svg class="sc-land" style="height:100%;" viewBox="0 0 100 200" preserveAspectRatio="none"><path fill="#2a3a6b" d="M0 70 Q50 92 100 70 V150 H0 Z"/>${rnd(90, k => `<circle cx="${(k * 37) % 100}" cy="${84 + (k * 13) % 38}" r="1.1" fill="${['#ffd23f', '#ff5a4f', '#4fb3ff', '#fff', '#7ee06a'][k % 5]}" class="sc-fan" style="animation-delay:${-(k % 7) * 0.13}s;"/>`)}<path fill="#2f9e44" d="M0 128 H100 V200 H0 Z"/>${rnd(4, k => `<path fill="#37b24d" d="M0 ${128 + k * 20} H100 V${138 + k * 20} H0 Z"/>`)}</svg>
+          <div class="sc-goal"></div><div class="sc-beam" style="right:-8%; transform-origin:100% 0;"></div><div class="sc-beam b2" style="left:-8%; transform-origin:0 0;"></div><span class="sc-kick">⚽</span>`;
+        case 'sweets': return `<div class="sc-stripes"></div><svg class="sc-drip" viewBox="0 0 100 20" preserveAspectRatio="none"><path fill="#7b3f22" d="M0 0 H100 V8 Q96 16 92 8 Q87 4 83 11 Q79 20 74 10 Q69 4 64 9 Q59 15 54 8 Q49 3 44 12 Q39 20 34 9 Q29 4 24 9 Q19 16 14 8 Q8 4 4 11 Q1 13 0 8 Z"/></svg>
+          ${rnd(8, k => `<span class="sc-plant" style="right:${k * 12.5 + 1}%; font-size:${46 + (k * 17) % 34}px; animation-delay:${0.2 + k * 0.12}s;">${['🍭', '🧁', '🍦', '🍩'][k % 4]}</span>`)}`;
+        case 'ice': return `<svg class="sc-land" style="height:44%;" viewBox="0 0 100 60" preserveAspectRatio="none"><path fill="#b9dff4" d="M0 60 L18 20 L32 42 L52 6 L72 40 L86 22 L100 60 Z"/><path fill="#fff" d="M18 20 L12 33 L18 30 L23 34 Z M52 6 L43 22 L51 18 L60 22 Z M86 22 L80 32 L86 29 L91 34 Z"/><path fill="#eaf8ff" d="M0 60 L0 46 Q30 36 60 48 T100 44 V60 Z"/></svg>
+          ${rnd(6, k => `<div class="sc-crystal" style="${k % 2 ? 'left' : 'right'}:${-3 + (k >> 1) * 8}%; height:${22 - (k >> 1) * 5}%; animation-delay:${0.2 + k * 0.12}s;"></div>`)}<span class="sc-sled">🛷</span>`;
+        case 'balloons': return `<div class="sc-sun" style="top:8%; left:10%;"></div><div class="sc-rainbow"></div>${rnd(4, k => `<span class="sc-puff" style="top:${8 + k * 19}%; animation-duration:${16 + k * 5}s; animation-delay:${-k * 6}s; font-size:${70 + k * 14}px;">☁️</span>`)}`;
+        case 'gold': return `<div class="burst-rays" style="background:repeating-conic-gradient(rgba(255,255,255,0.5) 0 8deg, transparent 8deg 18deg); animation-duration:14s;"></div><div class="sc-bigsun"></div>
+          <svg class="sc-land" style="height:24%;" viewBox="0 0 100 40" preserveAspectRatio="none"><path fill="#d98e12" d="M0 22 Q28 2 55 18 T100 12 V40 H0 Z"/><path fill="#a8650a" d="M0 32 Q35 16 70 30 T100 26 V40 H0 Z"/></svg>
+          <span class="sc-plant" style="right:2%; bottom:14%; font-size:120px;">🌴</span><span class="sc-plant" style="left:3%; bottom:10%; font-size:86px; animation-delay:0.25s;">🌴</span><span class="sc-plant" style="right:43%; bottom:3%; font-size:64px; animation-delay:0.6s;">💰</span><span class="sc-plant" style="right:27%; bottom:2%; font-size:46px; animation-delay:0.8s;">💎</span><span class="sc-plant" style="left:27%; bottom:2%; font-size:46px; animation-delay:0.9s;">🗝️</span>`;
+        default: return `
+          <svg class="sc-land" style="height:50%;" viewBox="0 0 390 420" preserveAspectRatio="xMidYMax slice">
+            <path fill="none" stroke="#ffd1ec" stroke-width="5" d="M-20 330 C40 120 90 120 130 300 S220 400 260 230 S340 110 410 320"/><path fill="none" stroke="#ff8ac4" stroke-width="2.5" stroke-dasharray="3 12" d="M-20 342 C40 132 90 132 130 312 S220 412 260 242 S340 122 410 332"/>
+            <path stroke="#d9c2ff" stroke-width="7" d="M285 190 L250 420 M285 190 L320 420"/>
+            <g class="sc-wheel" style="transform-origin:285px 190px;"><circle cx="285" cy="190" r="92" fill="none" stroke="#fff" stroke-width="6"/><circle cx="285" cy="190" r="74" fill="none" stroke="#ffe14d" stroke-width="3"/>
+              ${rnd(10, k => { const a = k * Math.PI / 5, X = 285 + Math.cos(a) * 92, Y = 190 + Math.sin(a) * 92; return `<path stroke="#fff" stroke-width="2.5" d="M285 190 L${X.toFixed(1)} ${Y.toFixed(1)}"/><circle cx="${X.toFixed(1)}" cy="${Y.toFixed(1)}" r="13" fill="${['#ff5fa2', '#ffe14d', '#4fd8ff', '#8dff7a', '#ff9a3d'][k % 5]}" stroke="#fff" stroke-width="2.5"/>`; })}<circle cx="285" cy="190" r="13" fill="#ff5fa2" stroke="#fff" stroke-width="4"/></g>
+            ${[[10, '#ff4f6d'], [122, '#3fa9ff']].map(([x, c]) => `<path fill="#fff" d="M${x} 420 V345 L${x + 55} 290 L${x + 110} 345 V420 Z"/><path fill="${c}" d="M${x} 345 L${x + 55} 290 L${x + 22} 345 V420 H${x} Z M${x + 44} 345 L${x + 55} 290 L${x + 66} 345 V420 H${x + 44} Z M${x + 88} 345 L${x + 55} 290 L${x + 110} 345 V420 H${x + 88} Z"/><path fill="#ffe14d" d="M${x + 55} 290 V266 L${x + 76} 274 L${x + 55} 282 Z"/>`).join('')}
+          </svg>
+          <div class="sc-lights">${rnd(14, k => `<i style="background:${['#ffe14d', '#ff5fa2', '#4fd8ff', '#8dff7a'][k % 4]}; animation-delay:${(k % 4) * 0.22}s; margin-top:${Math.round(14 * Math.sin(k / 13 * Math.PI * 2) ** 2)}px;"></i>`)}</div>
+          <span class="sc-kick coaster">🎢</span>`;
+      }
+    }
+
     function openRankUp(stu, save, tryKey = '') { // tryKey: the teacher is only trying it out
       const box = document.getElementById('burst'), st = stu ? getStudentStats(stu) : null, c = rankParty(tryKey || st.rank.key), rank = c.rank;
-      const color = c.crown ? RANK_COLORS.crown : rankColor(rank), last = c.crown, run = openRankUp.run = {};
+      const name = worldOf(rank.key), w = WORLDS[name], color = c.crown ? '#3b1a86' : rankColor(rank), last = c.crown, run = openRankUp.run = { out: null };
       const live = () => openRankUp.run === run && box.classList.contains('open');
       save();
-      box.className = 'open charge';
-      box.innerHTML = `<div class="charge-star" style="animation-duration:${c.wait}ms;">${last ? '👑' : '⭐'}</div><div class="burst-small chest-hint">${['أحسنت!', 'شيء جميل قادم...', 'شيء عظيم قادم...', 'استعدّ... إنجاز كبير!', 'هذه لحظة لا تُنسى...'][Math.min(4, Math.floor(c.f * 4.99))]}</div>`;
-      burstRumble(c.wait / 1000, 0.5 + 0.7 * c.f);
+      box.style.setProperty('--ink', w.text);
+      box.style.setProperty('--soft', w.soft);
+      box.className = 'open charge w-' + name;
+      box.innerHTML = `<div class="charge-star" style="animation-duration:${c.wait}ms;">${w.charge}</div><div class="burst-small chest-hint">${w.hint}</div>`;
+      run.out = worldSound(name, 'charge', c);
       const blast = () => {
         if (!live()) return;
-        box.className = 'open reveal rankup';
+        box.className = 'open reveal rankup w-' + name;
         box.style.setProperty('--q', c.quakes);
         box.style.setProperty('--a', c.shake + 'px');
         box.innerHTML = `
-          ${c.rays ? `<div class="burst-rays" style="opacity:${0.4 + 0.6 * c.f}; animation-duration:${Math.round(34 - 22 * c.f)}s;"></div>` : ''}
-          ${Array.from({ length: c.rings }, (_, k) => `<div class="burst-ring" style="animation-delay:${k * 0.22}s;${k % 2 ? '' : ` border-color:${color};`}"></div>`).join('')}
-          <canvas></canvas><div class="burst-flash"></div>
-          <div class="burst-card">
-            <div class="rankup-stars" style="font-size:${Math.round(38 + 14 * c.f)}px;">${last ? '<span class="big-crown">👑</span>' : Array.from({ length: c.stars }, (_, k) => `<span style="animation-delay:${0.5 + k * 0.22}s;">⭐</span>`).join('')}</div>
+          <div class="scenery">${scenery(name)}</div>
+          ${Array.from({ length: c.rings }, (_, k) => `<div class="burst-ring" style="animation-delay:${k * 0.22}s; border-color:${w.colors[k % w.colors.length]};"></div>`).join('')}
+          <canvas></canvas><div class="burst-flash" style="background:${w.flash};"></div>
+          <div class="burst-card in-${w.enter}">
+            <div class="rankup-stars" style="font-size:${Math.round(38 + 12 * c.f)}px;">${last ? '<span class="big-crown">👑</span>' : Array.from({ length: c.stars }, (_, k) => `<span style="animation-delay:${0.5 + k * 0.22}s;">${w.icon}</span>`).join('')}</div>
             <div class="burst-small">${stu ? `مبارك يا ${esc(stu.name)}! صرتَ` : 'مبارك! صرتَ'}</div>
-            <div class="burst-title book-font rankup-title ${c.f >= 0.55 ? 'glow' : ''}" style="background:${color}; font-size:${Math.round(34 + 16 * c.f)}px;">${esc(rank.title)}</div>
-            <div style="font-size:19px; margin-bottom:16px;">${st ? `حفظتَ ${versesCount(st.totalVerses)}، ما شاء الله!` : 'ما شاء الله!'}</div>
-            <button type="button" class="btn-gold big-btn" onclick="closeBurst();setTab('ladder')">${tryKey ? '✓ انتهت التجربة' : last ? 'الحمد لله' : '💪 إلى اللقب التالي'}</button>
+            <div class="burst-title book-font rankup-title ${c.f >= 0.55 ? 'glow' : ''}" style="background:${color}; border-color:${w.edge}; font-size:${Math.round(34 + 16 * c.f)}px;">${esc(rank.title)}</div>
+            <div class="rankup-say">${w.say}</div>
+            <div style="font-size:18px; margin-bottom:16px;">${st ? `حفظتَ ${versesCount(st.totalVerses)}، ما شاء الله!` : 'ما شاء الله!'}</div>
+            <div class="tap-more">👆 المس الشاشة لتطلق المزيد!</div>
+            <button type="button" class="btn-primary big-btn" style="border:2px solid ${w.edge};" onclick="closeBurst();setTab('ladder')">${tryKey ? '✓ انتهت التجربة' : last ? 'الحمد لله' : '💪 إلى اللقب التالي'}</button>
           </div>`;
-        burstSound(3 + Math.round(24 * c.f), 0.6 + 0.6 * c.f);
-        fireworks(box.querySelector('canvas'), c.bursts, c.ms, c.power, { tint: color, rain: c.rain });
+        run.out = worldSound(name, 'blast', c);
+        worldShow(box.querySelector('canvas'), w, c, name);
         if (navigator.vibrate) try { navigator.vibrate([80, 40, ...Array(c.stars).fill([80, 40]).flat(), 200 + Math.round(400 * c.f)]); } catch (e) {}
       };
       setTimeout(() => {
@@ -3665,13 +3797,178 @@
         const tick = () => {
           if (!live()) return;
           if (!n) return blast();
-          box.className = 'open charge';
           box.innerHTML = `<div class="count-num">${['', '١', '٢', '٣'][n--]}</div>`;
           burstSound(1, 0.5);
           setTimeout(tick, 800);
         };
         tick();
       }, c.wait);
+    }
+
+    /* Sounds of each world, made here from noise and drops: nature and blasts, no tunes */
+    function worldSound(name, part, c) {
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext, x = chime.ctx || (chime.ctx = new AC());
+        x.resume();
+        const out = x.createGain(), t0 = x.currentTime + 0.02, R = Math.random, secs = part === 'charge' ? c.wait / 1000 : c.ms / 1000;
+        out.gain.value = 0.55 + 0.45 * c.f;
+        out.connect(x.destination);
+        if (!worldSound.buf) {
+          const b = worldSound.buf = x.createBuffer(1, x.sampleRate * 2, x.sampleRate), d = b.getChannelData(0);
+          for (let i = 0; i < d.length; i++) d[i] = R() * 2 - 1;
+        }
+        // noise: at, length, filter, from Hz, to Hz, loudness, how fast it rises (0..1)
+        const noise = (at, len, type, f0, f1, vol, rise = 0.02, q = 0.8) => {
+          const n = x.createBufferSource(), f = x.createBiquadFilter(), g = x.createGain(), a = t0 + at;
+          n.buffer = worldSound.buf; n.loop = true;
+          f.type = type; f.Q.value = q;
+          f.frequency.setValueAtTime(f0, a); f.frequency.exponentialRampToValueAtTime(Math.max(20, f1), a + len);
+          g.gain.setValueAtTime(0.0001, a); g.gain.exponentialRampToValueAtTime(vol, a + Math.max(0.005, len * rise)); g.gain.exponentialRampToValueAtTime(0.0001, a + len);
+          n.connect(f).connect(g).connect(out);
+          n.start(a, R()); n.stop(a + len + 0.05);
+        };
+        const blip = (at, len, f0, f1, vol, type = 'sine') => {
+          const o = x.createOscillator(), g = x.createGain(), a = t0 + at;
+          o.type = type;
+          o.frequency.setValueAtTime(f0, a); o.frequency.exponentialRampToValueAtTime(f1, a + len);
+          g.gain.setValueAtTime(0.0001, a); g.gain.exponentialRampToValueAtTime(vol, a + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, a + len);
+          o.connect(g).connect(out);
+          o.start(a); o.stop(a + len + 0.03);
+        };
+        const boom = (at, vol) => { noise(at, 1.3, 'lowpass', 900, 50, vol, 0.01); blip(at, 0.7, 95, 32, vol * 0.8); };
+        const pop = (at, vol) => { noise(at, 0.5, 'lowpass', 2200, 200, vol, 0.01); for (let k = 0; k < 7; k++) noise(at + 0.25 + R() * 0.7, 0.035, 'highpass', 3500, 5000, vol * 0.5, 0.1); };
+        const many = (n, f) => { for (let k = 0; k < n; k++) f(k, R() * secs * 0.9); };
+        const drop = (at, v) => { const f = 500 + R() * 900; blip(at, 0.09, f, f * 2.1, v); };
+        const clink = (at, v) => { const f = 3300 + R() * 2600; [1, 1.47, 2.09].forEach(m => blip(at, 0.16 + R() * 0.12, f * m, f * m * 0.995, v / m)); };
+        const bounce = (at, v) => { blip(at, 0.16, 210, 70, v); noise(at, 0.05, 'lowpass', 1400, 300, v * 0.7, 0.05); };
+        const cheer = (at, len, v, rise = 0.15) => { noise(at, len, 'bandpass', 700, 1100, v, rise, 0.9); noise(at, len, 'bandpass', 1700, 2300, v * 0.5, rise, 1.2); }; // the roar of a crowd
+        const claps = (at, len, n, v) => { for (let k = 0; k < n; k++) noise(at + R() * len, 0.03, 'bandpass', 1300 + R() * 900, 900, v * (0.4 + R()), 0.05, 1.5); };
+        const rocket = at => { blip(at, 0.7, 500, 2400, 0.05); pop(at + 0.7, 0.6); };
+        if (part === 'charge') {
+          if (name === 'garden') { noise(0, secs, 'bandpass', 500, 1400, 0.12, 0.7); for (let k = 0; k < 5; k++) drop(k * secs / 6, 0.12); }
+          else if (name === 'ocean') noise(0, secs, 'lowpass', 200, 1500, 0.5, 0.95);
+          else if (name === 'ice') { noise(0, secs, 'bandpass', 700, 2600, 0.16, 0.8, 4); for (let k = 0; k < 9; k++) noise(R() * secs, 0.05, 'highpass', 4000, 7000, 0.3, 0.05); }
+          else if (name === 'gold') { noise(0, secs, 'lowpass', 90, 400, 0.6, 0.95); for (let k = 0; k < 14; k++) clink(secs * (k / 14) ** 0.6, 0.05); }
+          else if (name === 'park') { cheer(0, secs + 0.4, 0.5, 0.9); for (let k = 0; k < 5; k++) blip(k * secs / 5, 0.07, 700, 1500, 0.12); }
+          else if (name === 'stadium') { cheer(0, secs + 0.4, 0.5, 0.9); for (let k = 0; k < 5; k++) bounce(secs * (1 - 0.6 ** k), 0.5); }
+          else if (name === 'sweets') for (let k = 0; k < 16; k++) blip(secs * (k / 16) ** 0.6, 0.05, 260 + R() * 200, 900 + R() * 500, 0.14);
+          else noise(0, secs, 'lowpass', 60, 260, 1, 0.95);
+        } else if (name === 'garden') {
+          pop(0, 0.35); noise(0, secs, 'bandpass', 600, 900, 0.1, 0.3); many(26, (k, t) => drop(t, 0.1));
+        } else if (name === 'ocean') {
+          noise(0, 2.6, 'lowpass', 2600, 200, 0.8, 0.05);
+          for (let t = 1.6; t < secs - 1; t += 2.1) noise(t, 3, 'lowpass', 300, 1100, 0.45, 0.45);
+          many(38, (k, t) => blip(t, 0.05 + R() * 0.05, 250 + R() * 300, 700 + R() * 700, 0.08));
+        } else if (name === 'stadium') {
+          boom(0, 0.8); cheer(0, Math.min(secs, 6), 0.9, 0.05); if (secs > 7) cheer(5, secs - 5, 0.5, 0.3);
+          claps(0.5, secs * 0.8, 150, 0.35); many(16, (k, t) => bounce(t, 0.4)); many(5, (k, t) => pop(t, 0.4));
+        } else if (name === 'sweets') {
+          pop(0, 0.6); many(90, (k, t) => blip(t * t / secs + 0.05, 0.05, 240 + R() * 260, 700 + R() * 900, 0.13)); claps(0.4, 3, 50, 0.25);
+        } else if (name === 'ice') {
+          noise(0, 0.5, 'highpass', 5000, 2500, 0.7, 0.01); boom(0, 0.6);
+          many(60, (k, t) => { const f = 3800 + R() * 4000; blip(t * (R() < 0.5 ? 0.25 : 1), 0.06, f, f * 0.9, 0.035); });
+          many(16, (k, t) => noise(t, 0.12, 'highpass', 4500, 7000, 0.25, 0.02));
+          for (let t = 0.8; t < secs - 2; t += 2.8) noise(t, 3.2, 'bandpass', 500, 1000, 0.18, 0.5, 5);
+        } else if (name === 'balloons') {
+          noise(0, 2.5, 'bandpass', 300, 1800, 0.5, 0.4); many(22, (k, t) => noise(t, 0.07, 'lowpass', 3500, 400, 0.8, 0.02)); claps(0.4, 4, 70, 0.28);
+        } else if (name === 'gold') {
+          boom(0, 1); many(8, (k, t) => pop(t, 0.45)); for (let t = 2; t < secs - 1; t += 2.6) boom(t, 0.5);
+          many(120, (k, t) => clink(t, 0.022 + R() * 0.03));
+        } else {
+          boom(0, 1.1); cheer(0, 7, 1, 0.05); cheer(6, Math.max(2, secs - 6), 0.6, 0.3); claps(0.3, secs * 0.9, 260, 0.4);
+          [1, 2.3, 3.4, 4.8, 6, 7.3, 8.8, 10.2, 11.8, 13.5, 15].forEach(t => { if (t < secs - 1) rocket(t); }); many(16, (k, t) => pop(t, 0.45));
+          [4, 9, 14].forEach(t => { if (t < secs) boom(t, 0.8); });
+        }
+        return out;
+      } catch (e) { return null; }
+    }
+
+    function hushWorld() {
+      const run = openRankUp.run;
+      if (run && run.out) try { run.out.gain.setTargetAtTime(0, chime.ctx.currentTime, 0.12); } catch (e) {}
+      openRankUp.run = null;
+    }
+
+    const emojiPics = {};
+    function emojiPic(e) { // drawn once, then stamped
+      if (emojiPics[e]) return emojiPics[e];
+      const c = document.createElement('canvas'), g = c.getContext('2d');
+      c.width = c.height = 80;
+      g.font = '62px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(e, 40, 44);
+      return emojiPics[e] = c;
+    }
+
+    const FLY = { // how each thing is drawn, around 0,0
+      petal: (g, p) => { g.scale(1, 0.4 + 0.6 * Math.abs(Math.cos(p.s))); g.beginPath(); g.ellipse(0, 0, p.r * 1.5, p.r * 0.85, 0, 0, 7); g.fill(); },
+      leaf: (g, p) => { g.scale(1, 0.3 + 0.7 * Math.abs(Math.cos(p.s * 0.8))); g.beginPath(); g.moveTo(-p.r * 1.8, 0); g.quadraticCurveTo(0, -p.r * 1.4, p.r * 1.8, 0); g.quadraticCurveTo(0, p.r * 1.4, -p.r * 1.8, 0); g.fill(); },
+      bubble: (g, p) => { g.lineWidth = 2; g.strokeStyle = p.c; g.beginPath(); g.arc(0, 0, p.r * 1.7, 0, 7); g.stroke(); g.globalAlpha *= 0.25; g.fill(); g.globalAlpha *= 4; g.beginPath(); g.arc(-p.r * 0.6, -p.r * 0.6, p.r * 0.35, 0, 7); g.fill(); },
+      drop: (g, p) => { g.beginPath(); g.arc(0, 0, p.r * 0.8, 0, 7); g.fill(); },
+      ribbon: (g, p) => { const k = Math.cos(p.s * 2); g.scale(1, 0.25 + 0.75 * Math.abs(k)); g.fillRect(-p.r * 1.3, -p.r * 0.6, p.r * 2.6, p.r * 1.2); },
+      emoji: (g, p) => { const q = p.r * 5.2; g.drawImage(emojiPic(p.e), -q / 2, -q / 2, q, q); },
+      flake: (g, p) => { g.strokeStyle = p.c; g.lineWidth = 1.8; g.beginPath(); for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3, X = Math.cos(a), Y = Math.sin(a), R = p.r * 1.7; g.moveTo(0, 0); g.lineTo(X * R, Y * R); g.moveTo(X * R * 0.6, Y * R * 0.6); g.lineTo(Math.cos(a + 0.5) * R * 0.9, Math.sin(a + 0.5) * R * 0.9); } g.stroke(); },
+      shard: (g, p) => { g.beginPath(); g.moveTo(0, -p.r * 2.2); g.lineTo(p.r * 0.8, 0); g.lineTo(0, p.r * 1.6); g.lineTo(-p.r * 0.7, 0); g.fill(); },
+      star: (g, p) => { g.beginPath(); for (let k = 0; k < 10; k++) { const a = k * Math.PI / 5 - Math.PI / 2, R = k % 2 ? p.r * 0.7 : p.r * 1.6; g.lineTo(Math.cos(a) * R, Math.sin(a) * R); } g.fill(); },
+      coin: (g, p) => { const k = Math.max(0.12, Math.abs(Math.cos(p.s * 1.6))); g.rotate(-p.s); g.scale(k, 1); g.fillStyle = '#c98200'; g.beginPath(); g.arc(0, 0, p.r * 1.7, 0, 7); g.fill(); g.fillStyle = '#ffd84a'; g.beginPath(); g.arc(0, 0, p.r * 1.35, 0, 7); g.fill(); g.fillStyle = '#fff3b0'; g.fillRect(-p.r * 0.25, -p.r * 0.8, p.r * 0.5, p.r * 1.6); }
+    };
+
+    function worldShow(cv, w, c, name) {
+      if (!cv || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+      const W = cv.width = innerWidth, H = cv.height = innerHeight, g = cv.getContext('2d'), ps = [], t0 = performance.now(), R = Math.random, unit = Math.min(W, H, 700);
+      const add = (x, y, vx, vy, life = 1) => {
+        if (ps.length >= 750) return;
+        const kind = w.kinds[R() < 0.6 ? 0 : 1];
+        ps.push({ x, y, vx, vy, kind, r: 3 + R() * (4 + 4 * c.f), c: w.colors[Math.floor(R() * w.colors.length)], s: R() * 6, life, sway: R() * 6, e: w.emoji ? w.emoji[Math.floor(R() * w.emoji.length)] : '' });
+      };
+      const boom = (x, y, n, v) => { for (let i = 0; i < n; i++) { const a = R() * 6.283, q = v * (0.2 + R()); add(x, y, Math.cos(a) * q, Math.sin(a) * q - 1.5); } };
+      const erupt = (x, y, n, v) => { for (let i = 0; i < n; i++) add(x + (R() - 0.5) * 30, y, (R() - 0.5) * v * 0.9, -v * (0.7 + R() * 0.9)); };
+      const up = name === 'balloons', sea = name === 'ocean';
+      if (up) erupt(W / 2, H * 0.95, 110 * c.power, unit / 30); else boom(W / 2, H * 0.42, 130 * c.power, unit / 45 * (1 + (c.power - 1) * 0.35));
+      for (let k = 1; k < c.bursts; k++) setTimeout(() => {
+        if (!cv.isConnected) return;
+        if (up) erupt(W * R(), H, 30, unit / 40);
+        else if (sea) erupt(W * R(), H * 0.88, 40, unit / 45);
+        else boom(W * (0.12 + R() * 0.76), H * (0.1 + R() * 0.45), 45 * (1 + (c.power - 1) * 0.4), unit / (75 - (c.power - 1) * 10));
+      }, 250 + k * 450);
+      // every tap of the student sets off one more
+      const box = cv.parentElement;
+      box.onpointerdown = e => {
+        if (!cv.isConnected || e.target.closest('button')) return;
+        boom(e.clientX, e.clientY, 45, unit / 60);
+        burstSound(1, 0.45);
+        if (navigator.vibrate) try { navigator.vibrate(25); } catch (err) {}
+        if (!alive) { alive = true; prev = performance.now(); requestAnimationFrame(frame); }
+      };
+      let alive = true;
+      let prev = t0;
+      function frame(now) {
+        if (!cv.isConnected) return;
+        const dt = Math.min(3, (now - prev) / 16.7), on = now - t0 < c.ms;
+        prev = now;
+        g.clearRect(0, 0, W, H);
+        if (on) for (let k = R() * 1.2 + 0.4 + c.f * 2.2; k > 0.6 && ps.length < 700; k--) {
+          if (w.rate && R() > w.rate) continue;
+          if (w.from === 'top') add(R() * W, -12, (R() - 0.5) * w.drift, 1 + R() * 2.4, 1.5);
+          else add(R() * W, H + 10, (R() - 0.5) * w.drift, -(1 + R() * 3), 1.4);
+        }
+        for (let i = ps.length - 1; i >= 0; i--) {
+          const p = ps[i], grav = w.g;
+          p.vx *= 0.985 ** dt; p.vy = p.vy * 0.985 ** dt + grav * dt;
+          p.x += (p.vx + Math.sin(now / 500 + p.sway) * w.drift * 0.5) * dt; p.y += p.vy * dt; p.s += 0.07 * dt; p.life -= 0.0065 * dt;
+          if (w.bounce && p.kind === 'emoji' && p.y > H - 24 && p.vy > 0.6) { p.y = H - 24; p.vy *= -w.bounce; }
+          if (p.life <= 0 || p.y > H + 30 || p.y < -80) { ps.splice(i, 1); continue; }
+          g.save();
+          g.globalAlpha = Math.min(1, p.life * 2);
+          g.fillStyle = p.c;
+          g.translate(p.x, p.y);
+          g.rotate(p.s);
+          FLY[p.kind](g, p);
+          g.restore();
+        }
+        g.globalAlpha = 1;
+        if (on || ps.length) requestAnimationFrame(frame); else alive = false;
+      }
+      requestAnimationFrame(frame);
     }
 
     function tryRankUp(key) { openRankUp(null, () => {}, key); }
@@ -3889,6 +4186,59 @@
     /* =====================================================================
        STUDENTS MANAGEMENT (TEACHER FULL ADD / EDIT / DELETE)
     ===================================================================== */
+    /* The order of the names: used everywhere the students are listed */
+    function openStudentOrder() {
+      const box = document.getElementById('globalModalContent'), top = document.getElementById('stuOrderBox') ? box.scrollTop : 0, list = activeStudents();
+      openModal(`
+        <div class="modal-head">
+          <h3 class="sec-title" style="margin:0;">↕️ ترتيب أسماء الطلاب</h3>
+          <button type="button" class="btn-soft btn-sm" onclick="closeModal()" aria-label="إغلاق">✕</button>
+        </div>
+        <p style="margin:0 0 10px; font-size:14px; color:var(--text-muted);">حرّك الاسم بالسهمين، أو اكتب رقم مكانه. يُحفظ الترتيب فوراً، ويظهر في كل الصفحات.</p>
+        <div class="chip-row">
+          <button type="button" class="btn-soft btn-sm" onclick="sortStudents('name')">أ ← ي أبجدياً</button>
+          <button type="button" class="btn-soft btn-sm" onclick="sortStudents('stars')">⭐ الأكثر حفظاً أولاً</button>
+          <button type="button" class="btn-soft btn-sm" onclick="sortStudents('track')">الصغار ثم الكبار</button>
+        </div>
+        <div id="stuOrderBox" style="display:flex; flex-direction:column; gap:8px;">
+          ${list.map((x, i) => `
+            <div class="lesson-row" style="flex-wrap:nowrap;">
+              <input class="seg-num" type="text" inputmode="numeric" value="${i + 1}" aria-label="ترتيب ${esc(x.name)}" onfocus="this.select()" onchange="placeStudent('${x.id}', Number(normalizeDigits(this.value)) - 1)" style="width:52px; flex-shrink:0;" />
+              <div class="lr-main"><strong style="font-size:18px;">${esc(x.name)}</strong></div>
+              <span style="display:flex; gap:6px; flex-shrink:0;">
+                <button type="button" class="btn-soft bal-btn" ${i ? '' : 'disabled'} onclick="placeStudent('${x.id}', ${i - 1})" aria-label="ارفع ${esc(x.name)}">⬆️</button>
+                <button type="button" class="btn-soft bal-btn" ${i < list.length - 1 ? '' : 'disabled'} onclick="placeStudent('${x.id}', ${i + 1})" aria-label="أنزل ${esc(x.name)}">⬇️</button>
+              </span>
+            </div>`).join('')}
+        </div>
+        <button type="button" class="btn-primary" style="width:100%; margin-top:14px;" onclick="closeModal()">تم</button>`);
+      box.scrollTop = top;
+    }
+
+    function orderStudents(list) { // hidden students stay after the others
+      state.students = [...list, ...state.students.filter(x => !list.includes(x))];
+      saveState();
+      render();
+      openStudentOrder();
+    }
+
+    function placeStudent(id, to) {
+      const list = activeStudents().slice(), i = list.findIndex(x => x.id === id);
+      if (i < 0) return;
+      if (!Number.isInteger(to)) { showToast('اكتب رقماً صحيحاً'); return openStudentOrder(); }
+      const [x] = list.splice(i, 1);
+      list.splice(Math.max(0, Math.min(list.length, to)), 0, x);
+      orderStudents(list);
+    }
+
+    function sortStudents(by) {
+      const list = activeStudents().slice();
+      if (by === 'name') list.sort((a, b) => String(a.name).localeCompare(String(b.name), 'ar'));
+      if (by === 'stars') list.sort((a, b) => getStudentStats(b).totalVerses - getStudentStats(a).totalVerses);
+      if (by === 'track') list.sort((a, b) => (a.trackType !== 'junior') - (b.trackType !== 'junior'));
+      orderStudents(list);
+    }
+
     function renderStudentsView() {
       return `
         <div class="gold-card">
@@ -3897,7 +4247,10 @@
               <h3 class="sec-title" style="margin:0;"><span class="sec-accent"></span>إدارة الطلاب وحسابات الدخول</h3>
               <p style="margin:4px 0 0; font-size:13.5px; color:var(--text-muted);">يمكنك إضافة طلاب جدد، تعديل الأسماء أو المسارات أو كلمات السر، أو حذف أي طالب.</p>
             </div>
-            <button class="btn-primary" onclick="openStudentModal()">+ إضافة طالب جديد</button>
+            <span style="display:flex; gap:8px; flex-wrap:wrap;">
+              ${activeStudents().length > 1 ? '<button class="btn-outline" onclick="openStudentOrder()">↕️ ترتيب الأسماء</button>' : ''}
+              <button class="btn-primary" onclick="openStudentModal()">+ إضافة طالب جديد</button>
+            </span>
           </div>
 
           <div class="table-wrap">
