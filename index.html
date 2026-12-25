@@ -2441,7 +2441,8 @@
             <button type="button" class="btn-soft" style="width:100%; margin-top:12px;" onclick="openShareModal()">
               🌐 فتح في Google Chrome ومشاركة الرابط
             </button>
-            ${getClassKey() ? '' : `<p class="join-hint">إن كنت طالباً فافتح «رابط الحلقة» الذي أرسله لك المعيّد ليرتبط جهازك ببيانات الحلقة.</p>`}
+            ${getClassKey() ? '' : `<button type="button" class="btn-gold" style="width:100%; margin-top:12px; min-height:48px;" onclick="openBringBack()">↩️ استرجاع بيانات الحلقة</button>
+            <p class="join-hint">إن كنت طالباً فافتح «رابط الحلقة» الذي أرسله لك المعيّد ليرتبط جهازك ببيانات الحلقة.</p>`}
           </div>
         </div>
       `;
@@ -4801,6 +4802,69 @@ park: { charge: '🎡', hint: 'مدينة الألعاب تفتح أبوابها
       } catch (e) {
         copyText(json, 'تم نسخ النسخة الاحتياطية كنص');
       }
+    }
+
+    // A device without the class key: paste any old class link (or its key), or open a backup file
+    function openBringBack() {
+      openModal(`
+        <div class="modal-head">
+          <h3 class="sec-title" style="margin:0;">↩️ استرجاع بيانات الحلقة</h3>
+          <button type="button" class="btn-soft btn-sm" onclick="closeModal()" aria-label="إغلاق">✕</button>
+        </div>
+        <label class="field-label" for="oldLinkInp">الصق رابط الحلقة القديم كما هو</label>
+        <textarea id="oldLinkInp" rows="4" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false" style="width:100%; box-sizing:border-box; font-size:16px;" placeholder="https://…#k=…"></textarea>
+        <div id="bringMsg" role="status" style="min-height:24px; margin:8px 0; font-weight:700; line-height:1.7;"></div>
+        <button type="button" id="bringBtn" class="btn-primary" style="width:100%; min-height:50px;" onclick="bringBack()">استرجاع</button>
+        <label class="btn btn-soft" style="width:100%; margin-top:14px; box-sizing:border-box; text-align:center; cursor:pointer;">
+          📁 أو من ملف النسخة الاحتياطية
+          <input type="file" accept=".json,application/json" style="display:none;" onchange="bringBackFile(event)" />
+        </label>
+      `);
+    }
+
+    async function bringBack() {
+      const say = t => { const el = document.getElementById('bringMsg'); if (el) el.textContent = t; };
+      const raw = document.getElementById('oldLinkInp').value.trim(), btn = document.getElementById('bringBtn');
+      const m = raw.match(/[#?&]k=([A-Za-z0-9_-]{32,64})(?![A-Za-z0-9_-])/) || raw.match(/^([A-Za-z0-9_-]{32,64})$/);
+      if (!m) return say('هذا الرابط ليس فيه رمز الحلقة. ابحث عن رابط في آخره ‎#k= وبعده حروف وأرقام كثيرة.');
+      btn.disabled = true;
+      say('⏳ جارٍ البحث عن بياناتك...');
+      let data = null, failed = false;
+      try {
+        const res = await fetch(endpointForKey(m[1]) + '?t=' + Date.now(), { cache: 'no-store' });
+        if (res.ok) data = await res.json(); else failed = true;
+      } catch (e) { failed = true; }
+      btn.disabled = false;
+      if (failed) return say('تعذّر الاتصال بالبيانات. تأكد من الإنترنت ثم أعد المحاولة.');
+      if (!data || !data.payload) return say('لا توجد بيانات محفوظة بهذا الرمز. لعله رابط أقدم؛ جرّب أحدث رابط أرسلتَه.');
+      setClassKey(m[1]);
+      cloudReady = false;
+      lastCloudUpdatedAt = 0;
+      await pullFromRtdb(true);
+      closeModal();
+      render();
+      pullMessages();
+      showToast(cloudReady ? 'رجعت بيانات الحلقة. ادخل الآن برقمك وكلمة سرك.' : 'ارتبط الجهاز بالحلقة، وستظهر البيانات بعد لحظات.');
+    }
+
+    function bringBackFile(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (!parsed.students || !parsed.settings) throw new Error();
+          state = normalizeState(parsed);
+          saveState(true); // on this device only
+          closeModal();
+          render();
+          showToast('رجعت بيانات النسخة إلى هذا الجهاز. ادخل برقمك وكلمة سرك.');
+        } catch (err) {
+          showToast('الملف غير صالح للنسخ الاحتياطي');
+        }
+      };
+      reader.readAsText(file);
     }
 
     function importBackup(e) {
