@@ -1065,61 +1065,46 @@
 
   <script>
     /* =====================================================================
-       CUSTOM SVG ILLUSTRATIONS: OPEN BOOK + YOUNG CHILD READING FROM IT
-       (Zero flags anywhere — strictly an open book and a child reading)
+       THE EMBLEM: a carved stone, a reed pen and an inkwell
     ===================================================================== */
     const LOGO_SVG_LARGE = `
-      <svg viewBox="0 0 180 180" width="136" height="136" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="طفل صغير يقرأ من كتاب مفتوح">
-        <defs>
-          <radialGradient id="bgGlow" cx="50%" cy="45%" r="55%"><stop offset="0%" stop-color="#fffdf6"/><stop offset="100%" stop-color="#f4ebd4"/></radialGradient>
-          <linearGradient id="emeraldGrad" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#227352"/><stop offset="100%" stop-color="#154934"/></linearGradient>
-          <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#e3be68"/><stop offset="100%" stop-color="#b48322"/></linearGradient>
-          <linearGradient id="pageGrad" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#fffdf7"/><stop offset="78%" stop-color="#fdf7e6"/><stop offset="100%" stop-color="#e2d2a8"/></linearGradient>
-          <clipPath id="medal"><circle cx="90" cy="90" r="82.5"/></clipPath>
-        </defs>
-        <circle cx="90" cy="90" r="84" fill="url(#bgGlow)" stroke="url(#goldGrad)" stroke-width="3.5"/>
-        <g clip-path="url(#medal)">
-          <!-- Neck, thobe, and the head without features on purpose -->
-          <rect x="82" y="70" width="16" height="20" rx="7" fill="#e9bd93"/>
-          <path d="M52 176 L56 108 C57 93 70 86 82 84 Q90 91 98 84 C110 86 123 93 124 108 L128 176 Z" fill="url(#emeraldGrad)"/>
-          <circle cx="90" cy="58" r="20.5" fill="#f6d2b0" stroke="#dfb086" stroke-width="1"/>
-          <path d="M68.5 54 C67 26 113 26 111.5 54 C102 48.5 78 48.5 68.5 54 Z" fill="#ffffff" stroke="#d9bd78" stroke-width="1.5"/>
-          <path d="M84 84 C62 86 47 93 37 107 C28 120 21 132 23.5 141 C26 150 38 151 45 145 L62 128 L70 100 Z" fill="url(#emeraldGrad)"/>
-          <path d="M28.5 129.5 C33 128 40 130.5 43.5 135 L40 140 C36 135.5 31 134 25.8 135.3 Z" fill="#fff" stroke="#c9b27a" stroke-width=".8" stroke-linejoin="round"/><g transform="matrix(-1 0 0 1 180 0)"><path d="M84 84 C62 86 47 93 37 107 C28 120 21 132 23.5 141 C26 150 38 151 45 145 L62 128 L70 100 Z" fill="url(#emeraldGrad)"/>
-          <path d="M28.5 129.5 C33 128 40 130.5 43.5 135 L40 140 C36 135.5 31 134 25.8 135.3 Z" fill="#fff" stroke="#c9b27a" stroke-width=".8" stroke-linejoin="round"/></g>
-          <path d="M30 131 C29.5 125 32 119 35.5 116 C37.5 112.8 41 111.5 44 112.5 L52 118 L48 134 L41.5 136 C38 133 34 131.3 30 131 Z" fill="#f3cba4" stroke="#cf9d70" stroke-width="1.1" stroke-linejoin="round"/>
-          <path d="M36.3 116.3 L42 118.3 M33.6 120.3 L41 122.3" stroke="#cf9d70" stroke-width=".9" stroke-linecap="round"/><g transform="matrix(-1 0 0 1 180 0)"><path d="M30 131 C29.5 125 32 119 35.5 116 C37.5 112.8 41 111.5 44 112.5 L52 118 L48 134 L41.5 136 C38 133 34 131.3 30 131 Z" fill="#f3cba4" stroke="#cf9d70" stroke-width="1.1" stroke-linejoin="round"/>
-          <path d="M36.3 116.3 L42 118.3 M33.6 120.3 L41 122.3" stroke="#cf9d70" stroke-width=".9" stroke-linecap="round"/></g>
-          <!-- Open book: cover, page edges, page -->
-          <path d="M90 111 C78 101 60 100 45 104 L36 147 C55 142 76 144 90 154 Z" fill="#154934" stroke="#0f3a29" stroke-width="1.2" stroke-linejoin="round"/>
-          <path d="M90 111 C79 103 62 101.5 48.5 105 L40.5 144.5 C58 140 77 142 90 151 Z" fill="#e6d6ae" stroke="#bfa566" stroke-width=".8" stroke-linejoin="round"/>
-          <path d="M90 110 C79 101.5 63 100 49.5 103.5 L42 141 C59 137 78 139 90 148 Z" fill="url(#pageGrad)" stroke="#cbb27a" stroke-width=".9" stroke-linejoin="round"/>
-          <g fill="none" stroke="#a8946a" stroke-width="1.5" stroke-linecap="round"><path d="M56 110 C65 108.5 75 110 83.5 115"/><path d="M62 116.3 C69 115.8 76.5 117.5 83.5 122"/><path d="M62.5 123.6 C69 123.3 77 125 83.5 129.2"/><path d="M52 131.3 C63 129.3 75 131.5 83.5 136.3"/></g><g transform="matrix(-1 0 0 1 180 0)"><path d="M90 111 C78 101 60 100 45 104 L36 147 C55 142 76 144 90 154 Z" fill="#154934" stroke="#0f3a29" stroke-width="1.2" stroke-linejoin="round"/>
-          <path d="M90 111 C79 103 62 101.5 48.5 105 L40.5 144.5 C58 140 77 142 90 151 Z" fill="#e6d6ae" stroke="#bfa566" stroke-width=".8" stroke-linejoin="round"/>
-          <path d="M90 110 C79 101.5 63 100 49.5 103.5 L42 141 C59 137 78 139 90 148 Z" fill="url(#pageGrad)" stroke="#cbb27a" stroke-width=".9" stroke-linejoin="round"/>
-          <g fill="none" stroke="#a8946a" stroke-width="1.5" stroke-linecap="round"><path d="M56 110 C65 108.5 75 110 83.5 115"/><path d="M62 116.3 C69 115.8 76.5 117.5 83.5 122"/><path d="M62.5 123.6 C69 123.3 77 125 83.5 129.2"/><path d="M52 131.3 C63 129.3 75 131.5 83.5 136.3"/></g></g>
-          <path d="M90 110 L90 148" stroke="#b79a5a" stroke-width="1.6"/>
-          <path d="M87.5 149 L87.5 164 L90.5 161 L93.5 164 L93.5 149 Z" fill="url(#goldGrad)"/>
-          <!-- Thumbs over the pages -->
-          <path d="M31 131 C33 127.5 37 126 40.5 123.8 C44.5 121.2 47.5 117.3 51 114.3 C54.6 111.4 59 115 56.6 118.6 C53.7 122.8 51.5 127.5 48.3 131.3 C46 134 43.8 135.6 41.6 136 C38.3 133 34.8 131.4 31 131 Z" fill="#f3cba4" stroke="#f3cba4" stroke-width=".6"/>
-          <path d="M37.5 125.7 C44 122.5 47 117.7 51 114.3 C54.6 111.4 59 115 56.6 118.6 C53.7 122.8 51.5 127.5 48.3 131.3 C46 134 43.8 135.6 41.6 136" fill="none" stroke="#cf9d70" stroke-width="1.1" stroke-linecap="round"/>
-          <path d="M52.3 115.3 Q55 113.8 56 116.2" fill="none" stroke="#fbe6d0" stroke-width="1.3" stroke-linecap="round"/><g transform="matrix(-1 0 0 1 180 0)"><path d="M31 131 C33 127.5 37 126 40.5 123.8 C44.5 121.2 47.5 117.3 51 114.3 C54.6 111.4 59 115 56.6 118.6 C53.7 122.8 51.5 127.5 48.3 131.3 C46 134 43.8 135.6 41.6 136 C38.3 133 34.8 131.4 31 131 Z" fill="#f3cba4" stroke="#f3cba4" stroke-width=".6"/>
-          <path d="M37.5 125.7 C44 122.5 47 117.7 51 114.3 C54.6 111.4 59 115 56.6 118.6 C53.7 122.8 51.5 127.5 48.3 131.3 C46 134 43.8 135.6 41.6 136" fill="none" stroke="#cf9d70" stroke-width="1.1" stroke-linecap="round"/>
-          <path d="M52.3 115.3 Q55 113.8 56 116.2" fill="none" stroke="#fbe6d0" stroke-width="1.3" stroke-linecap="round"/></g>
-        </g>
-      </svg>
+      <svg viewBox="0 0 180 180" width="136" height="136" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="حجر منقوش وقلم ودواة">
+<defs>
+<radialGradient id="bgGlow" cx="50%" cy="42%" r="58%"><stop offset="0%" stop-color="#fffdf6"/><stop offset="100%" stop-color="#f1e6cb"/></radialGradient>
+<linearGradient id="emeraldGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#227352"/><stop offset="1" stop-color="#154934"/></linearGradient>
+<linearGradient id="goldGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e3be68"/><stop offset="1" stop-color="#b48322"/></linearGradient>
+<linearGradient id="rockGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e9dfca"/><stop offset=".55" stop-color="#cfc1a2"/><stop offset="1" stop-color="#a99a7a"/></linearGradient>
+<clipPath id="medal"><circle cx="90" cy="90" r="82.5"/></clipPath></defs>
+<circle cx="90" cy="90" r="84" fill="url(#bgGlow)" stroke="url(#goldGrad)" stroke-width="3.5"/><g clip-path="url(#medal)"><g transform="rotate(-4 82 90)">
+<path d="M50 57 L58 41 L74 34 L93 36 L109 45 L117 62 L115 88 L119 112 L113 135 L96 142 L72 140 L53 143 L43 130 L46 104 L42 80 Z" transform="translate(5 5)" fill="#7d6f52" stroke="#7d6f52" stroke-width="5" stroke-linejoin="round"/>
+<path d="M50 57 L58 41 L74 34 L93 36 L109 45 L117 62 L115 88 L119 112 L113 135 L96 142 L72 140 L53 143 L43 130 L46 104 L42 80 Z" fill="url(#rockGrad)" stroke="#7d6f52" stroke-width="2.500" stroke-linejoin="round"/>
+<path d="M52.500 58 L60 43.500 L74.500 37 L92 39 L106.500 47" fill="none" stroke="#fffaf0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" opacity=".9"/>
+<path d="M115 88 L108 92 L110 98 M46 104 L52 107 L51 112 M93 36 L91 43" fill="none" stroke="#7d6f52" stroke-width="1.300" stroke-linecap="round" stroke-linejoin="round"/>
+<g fill="#8f8061" opacity=".6"><circle cx="66" cy="49" r="1.300"/><circle cx="101" cy="55" r="1.100"/><circle cx="53" cy="93" r="1.200"/><circle cx="84" cy="134" r="1.300"/><circle cx="104" cy="126" r="1.200"/><circle cx="58" cy="127" r="1"/></g>
+<path d="M58 67.53 H76" stroke="#fffaf0" stroke-width="3.4" stroke-linecap="round"/><path d="M58 66 H76" stroke="#4a3716" stroke-width="3.4" stroke-linecap="round"/><path d="M85 67.53 H103" stroke="#fffaf0" stroke-width="3.4" stroke-linecap="round"/><path d="M85 66 H103" stroke="#4a3716" stroke-width="3.4" stroke-linecap="round"/><path d="M58 82.53 H76" stroke="#fffaf0" stroke-width="3.4" stroke-linecap="round"/><path d="M58 81 H76" stroke="#4a3716" stroke-width="3.4" stroke-linecap="round"/><path d="M85 82.53 H103" stroke="#fffaf0" stroke-width="3.4" stroke-linecap="round"/><path d="M85 81 H103" stroke="#4a3716" stroke-width="3.4" stroke-linecap="round"/><path d="M58 97.53 H76" stroke="#fffaf0" stroke-width="3.4" stroke-linecap="round"/><path d="M58 96 H76" stroke="#4a3716" stroke-width="3.4" stroke-linecap="round"/><path d="M85 97.53 H103" stroke="#fffaf0" stroke-width="3.4" stroke-linecap="round"/><path d="M85 96 H103" stroke="#4a3716" stroke-width="3.4" stroke-linecap="round"/><path d="M58 112.53 H76" stroke="#fffaf0" stroke-width="3.4" stroke-linecap="round"/><path d="M58 111 H76" stroke="#4a3716" stroke-width="3.4" stroke-linecap="round"/><path d="M85 112.53 H103" stroke="#fffaf0" stroke-width="3.4" stroke-linecap="round"/><path d="M85 111 H103" stroke="#4a3716" stroke-width="3.4" stroke-linecap="round"/></g>
+<path d="M112 146 C111 130 121 126 121 121 H137 C137 126 147 130 146 146 Q146 152 139 152 H119 Q112 152 112 146 Z" fill="url(#emeraldGrad)" stroke="#0f3a29"/><rect x="118.500" y="116" width="21" height="6" rx="3" fill="url(#goldGrad)"/>
+<g transform="rotate(24 129 110)"><path d="M125.500 116 V52 Q129 46 132.500 52 V116 Z" fill="#c98f4c" stroke="#6d431b"/><path d="M125.500 70 H132.500 M125.500 92 H132.500" stroke="#6d431b" stroke-width="1.200"/></g><rect x="118.500" y="116" width="21" height="6" rx="3" fill="url(#goldGrad)"/></g>
+</svg>
     `;
 
     const LOGO_SVG_SMALL = `
-      <svg viewBox="0 0 64 64" width="48" height="48" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="نَقْش">
-        <circle cx="32" cy="32" r="30" fill="#faf7f0" stroke="#d9bd78" stroke-width="2.5"/>
-        <path d="M18.5 50 L20 37 C20.5 31 26 29.5 32 29.5 C38 29.5 43.5 31 44 37 L45.5 50 Z" fill="#1b5e43"/>
-        <circle cx="32" cy="20.5" r="7.8" fill="#f6d2b0"/>
-        <path d="M23.7 19 C23.3 8.8 40.7 8.8 40.3 19 C36.5 16.8 27.5 16.8 23.7 19 Z" fill="#fff" stroke="#c89b3c" stroke-width="1"/>
-        <path d="M31 29.5 C23 29.5 17 32 13.5 37 C10 42 7.5 46 8.3 49 C9.3 52.3 13.5 52.5 16 50.5 L22 44 Z" fill="#1b5e43"/><path d="M10.5 45.5 C10 42.5 11.2 39.5 13.5 39 L17 40 L16 47 Z" fill="#f3cba4" stroke="#cf9d70" stroke-width=".6"/><g transform="matrix(-1 0 0 1 64 0)"><path d="M31 29.5 C23 29.5 17 32 13.5 37 C10 42 7.5 46 8.3 49 C9.3 52.3 13.5 52.5 16 50.5 L22 44 Z" fill="#1b5e43"/><path d="M10.5 45.5 C10 42.5 11.2 39.5 13.5 39 L17 40 L16 47 Z" fill="#f3cba4" stroke="#cf9d70" stroke-width=".6"/></g><path d="M32 38.5 C27 34 20 34 15 35.5 L11.5 51 C19 49 27 50 32 54 Z" fill="#123f2d"/><path d="M32 38 C27 34 21 34 16.5 35.3 L13.5 48.8 C20 47.3 27 48.3 32 51.8 Z" fill="#fffdf7" stroke="#cbb27a" stroke-width=".6"/><path d="M21.5 38 Q26 37.9 29.3 40.6 M22.5 42.2 Q26.3 42.2 29.3 44.7" fill="none" stroke="#a8946a" stroke-width="1" stroke-linecap="round"/><g transform="matrix(-1 0 0 1 64 0)"><path d="M32 38.5 C27 34 20 34 15 35.5 L11.5 51 C19 49 27 50 32 54 Z" fill="#123f2d"/><path d="M32 38 C27 34 21 34 16.5 35.3 L13.5 48.8 C20 47.3 27 48.3 32 51.8 Z" fill="#fffdf7" stroke="#cbb27a" stroke-width=".6"/><path d="M21.5 38 Q26 37.9 29.3 40.6 M22.5 42.2 Q26.3 42.2 29.3 44.7" fill="none" stroke="#a8946a" stroke-width="1" stroke-linecap="round"/></g>
-        <path d="M32 38 L32 51.8" stroke="#b79a5a" stroke-width="1"/>
-        <path d="M10.5 45.8 C11.5 44.3 13.3 43.9 14.5 42.9 C15.8 41.8 16.8 40.4 18.2 39.5 C19.9 38.5 21.4 40.2 20.4 41.7 C19.3 43.3 18.5 45 17.2 46.4 C16.4 47.3 15.5 47.9 14.5 48 C13.2 46.8 12 46 10.5 45.8 Z" fill="#f3cba4" stroke="#cf9d70" stroke-width=".6"/><g transform="matrix(-1 0 0 1 64 0)"><path d="M10.5 45.8 C11.5 44.3 13.3 43.9 14.5 42.9 C15.8 41.8 16.8 40.4 18.2 39.5 C19.9 38.5 21.4 40.2 20.4 41.7 C19.3 43.3 18.5 45 17.2 46.4 C16.4 47.3 15.5 47.9 14.5 48 C13.2 46.8 12 46 10.5 45.8 Z" fill="#f3cba4" stroke="#cf9d70" stroke-width=".6"/></g>
-      </svg>
+      <svg viewBox="0 0 180 180" width="48" height="48" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="حجر منقوش وقلم ودواة">
+<defs>
+<radialGradient id="bgGlowS" cx="50%" cy="42%" r="58%"><stop offset="0%" stop-color="#fffdf6"/><stop offset="100%" stop-color="#f1e6cb"/></radialGradient>
+<linearGradient id="emeraldGradS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#227352"/><stop offset="1" stop-color="#154934"/></linearGradient>
+<linearGradient id="goldGradS" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e3be68"/><stop offset="1" stop-color="#b48322"/></linearGradient>
+<linearGradient id="rockGradS" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e9dfca"/><stop offset=".55" stop-color="#cfc1a2"/><stop offset="1" stop-color="#a99a7a"/></linearGradient>
+<clipPath id="medalS"><circle cx="90" cy="90" r="82.5"/></clipPath></defs>
+<circle cx="90" cy="90" r="84" fill="url(#bgGlowS)" stroke="url(#goldGradS)" stroke-width="6"/><g clip-path="url(#medalS)"><g transform="rotate(-4 82 90)">
+<path d="M50 57 L58 41 L74 34 L93 36 L109 45 L117 62 L115 88 L119 112 L113 135 L96 142 L72 140 L53 143 L43 130 L46 104 L42 80 Z" transform="translate(5 5)" fill="#7d6f52" stroke="#7d6f52" stroke-width="5" stroke-linejoin="round"/>
+<path d="M50 57 L58 41 L74 34 L93 36 L109 45 L117 62 L115 88 L119 112 L113 135 L96 142 L72 140 L53 143 L43 130 L46 104 L42 80 Z" fill="url(#rockGradS)" stroke="#7d6f52" stroke-width="2.500" stroke-linejoin="round"/>
+<path d="M52.500 58 L60 43.500 L74.500 37 L92 39 L106.500 47" fill="none" stroke="#fffaf0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" opacity=".9"/>
+<path d="M115 88 L108 92 L110 98 M46 104 L52 107 L51 112 M93 36 L91 43" fill="none" stroke="#7d6f52" stroke-width="1.300" stroke-linecap="round" stroke-linejoin="round"/>
+<g fill="#8f8061" opacity=".6"><circle cx="66" cy="49" r="1.300"/><circle cx="101" cy="55" r="1.100"/><circle cx="53" cy="93" r="1.200"/><circle cx="84" cy="134" r="1.300"/><circle cx="104" cy="126" r="1.200"/><circle cx="58" cy="127" r="1"/></g>
+<path d="M60 70.925 H101" stroke="#fffaf0" stroke-width="6.5" stroke-linecap="round"/><path d="M60 68 H101" stroke="#4a3716" stroke-width="6.5" stroke-linecap="round"/><path d="M60 90.925 H101" stroke="#fffaf0" stroke-width="6.5" stroke-linecap="round"/><path d="M60 88 H101" stroke="#4a3716" stroke-width="6.5" stroke-linecap="round"/><path d="M60 110.925 H101" stroke="#fffaf0" stroke-width="6.5" stroke-linecap="round"/><path d="M60 108 H101" stroke="#4a3716" stroke-width="6.5" stroke-linecap="round"/></g>
+<path d="M112 146 C111 130 121 126 121 121 H137 C137 126 147 130 146 146 Q146 152 139 152 H119 Q112 152 112 146 Z" fill="url(#emeraldGradS)" stroke="#0f3a29"/><rect x="118.500" y="116" width="21" height="6" rx="3" fill="url(#goldGradS)"/>
+<g transform="rotate(24 129 110)"><path d="M125.500 116 V52 Q129 46 132.500 52 V116 Z" fill="#c98f4c" stroke="#6d431b"/><path d="M125.500 70 H132.500 M125.500 92 H132.500" stroke="#6d431b" stroke-width="1.200"/></g><rect x="118.500" y="116" width="21" height="6" rx="3" fill="url(#goldGradS)"/></g>
+</svg>
     `;
 
     /* =====================================================================
