@@ -827,6 +827,13 @@
     .track-item button { min-height: 34px; padding: 4px 9px; }
     .stu-check { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid #e7decb; border-radius: 10px; background: #fffdf8; cursor: pointer; }
     .stu-check input { width: 20px; height: 20px; flex: none; }
+    .seg-panel { border: 2px solid; border-radius: 12px; background: #fff; padding: 10px; margin-bottom: 12px; }
+    .seg-panel p { margin: 6px 0; font-size: 13.5px; color: var(--text-muted); }
+    .seg-line { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
+    .seg-panel .seg-line[dir=ltr] { justify-content: center; flex-wrap: nowrap; }
+    .seg-panel .seg-line[dir=ltr] button { padding: 6px 8px; }
+    .seg-time { width: 96px; text-align: center; font-weight: 800; padding: 8px 4px; font-size: 18px; }
+    .seg-num { width: 64px; text-align: center; font-weight: 800; padding: 8px 4px; font-size: 18px; }
     .seg-more { width: 100%; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; background: #f5efe0; border-radius: 10px; padding: 8px; }
 
     .rank-row { display: grid; grid-template-columns: 16px minmax(0, 1fr) 84px 40px; gap: 8px; align-items: center; }
@@ -4493,6 +4500,7 @@
           play: () => { const p = a.play(); if (p && p.catch) p.catch(() => {}); },
           pause: () => a.pause(),
           seek: t => { a.currentTime = Math.max(0, t); },
+          rate: v => { a.playbackRate = v; },
           destroy: () => { a.pause(); a.removeAttribute('src'); URL.revokeObjectURL(url); }
         });
         a.onerror = () => { URL.revokeObjectURL(url); bad(new Error('audio')); };
@@ -4849,7 +4857,7 @@
           </div>
         </div>
         <div id="sgSource"></div>
-        <canvas id="sgWave" height="110" style="display:none; width:100%; height:110px; border-radius:12px; background:#f3faf6; direction:ltr; cursor:pointer;" onclick="segWaveTap(event)"></canvas>
+        <canvas id="sgWave" height="110" style="display:none; width:100%; height:110px; border-radius:12px; background:#f3faf6; direction:ltr; cursor:pointer; touch-action:pan-y;" onpointerdown="segWaveDown(event)" onpointermove="segWaveMove(event)" onpointerup="segWaveUp(event)" onpointercancel="segWaveUp(event)"></canvas>
         <div id="sgBody"><p style="text-align:center; font-size:17px;">⏳ جارٍ فتح الصوت...</p></div>
       `);
       // unfinished work goes on from its last mark
@@ -4873,6 +4881,9 @@
         }
         if (segEd !== ed || !document.getElementById('sgBody') || !document.getElementById('globalModal').classList.contains('open')) return src.destroy();
         ed.src = src;
+        if (ed.rate && src.rate) src.rate(ed.rate);
+        ed.sel = -1;
+        ed.from = ed.drag = null;
         ed.tick = setInterval(segTick, 60);
         if (ed.kind === 'file') document.getElementById('sgWave').style.display = 'block';
         renderSeg();
@@ -4890,15 +4901,16 @@
       return Math.max(1, (t ? Number(t.verses) || 1 : 1) - segEd.first + 1);
     }
 
-    function fmtT(s) {
-      s = Math.max(0, s || 0);
-      return `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
+    function fmtT(s, digits = 1) {
+      const p = 10 ** digits;
+      s = Math.round(Math.max(0, s || 0) * p) / p;
+      return `${Math.floor(s / 60)}:${(s % 60).toFixed(digits).padStart(3 + digits, '0')}`;
     }
 
     function segTick() {
       if (!segEd || !segEd.src) return;
       const c = document.getElementById('sgClock');
-      if (c) c.textContent = fmtT(segEd.src.now()) + ' / ' + fmtT(segEd.src.dur());
+      if (c && !(segEd.drag && segEd.drag.hold)) c.textContent = fmtT(segEd.src.now()) + ' / ' + fmtT(segEd.src.dur());
       const on = segEd.src.playing();
       if (on !== segEd.wasOn) { segEd.wasOn = on; const p = document.getElementById('sgPlay'); if (p) p.textContent = on ? '⏸ إيقاف مؤقت' : '▶️ تشغيل'; }
       drawWave();
@@ -4912,8 +4924,8 @@
       const g = cv.getContext('2d');
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       g.clearRect(0, 0, w, H);
-      const now = segEd.src.now(), dur = segEd.pcm.length / SEG_RATE, span = Math.min(24, dur);
-      const left = segEd.waveLeft = Math.max(0, Math.min(dur - span, now - span / 2)), X = t => (t - left) / span * w;
+      const now = segEd.src.now(), dur = segEd.pcm.length / SEG_RATE, span = segSpan();
+      const left = segEd.waveLeft = segEd.drag && segEd.drag.k >= 0 ? segEd.waveLeft : Math.max(0, Math.min(dur - span, now - span / 2)), X = t => (t - left) / span * w;
       g.fillStyle = '#4c9a7a';
       for (let x = 0; x < w; x += 3) {
         const h = Math.max(2, (segEd.env[Math.floor((left + x / w * span) * 50)] || 0) / segEd.peak * 74);
@@ -4926,18 +4938,253 @@
           const m = X((t + segEd.b[i + 1]) / 2);
           if (m > 0 && m < w) { g.fillStyle = '#8c620b'; g.fillText(String(segEd.first + i), m, 17); }
         }
-        if (x > -2 && x < w + 2) { g.fillStyle = '#b48426'; g.fillRect(x - 1.5, 0, 3, H); }
+        if (x > -12 && x < w + 12) {
+          const on = segEd.sel === i;
+          g.fillStyle = on ? '#1f5fbf' : '#b48426';
+          g.fillRect(x - (on ? 2 : 1.5), 0, on ? 4 : 3, H);
+          g.beginPath(); g.arc(x, H - 13, on ? 11 : 8, 0, 7); g.fill(); // the handle to hold
+        }
       });
       g.fillStyle = '#c0392b';
       g.fillRect(X(now) - 1, 0, 2, H);
     }
 
-    function segWaveTap(e) {
-      if (!segEd || !segEd.src) return;
-      const r = e.currentTarget.getBoundingClientRect();
-      const span = Math.min(24, segEd.pcm.length / SEG_RATE);
+    const SEG_ZOOM = [3, 6, 12, 24, 60];
+
+    function segSpan() { return Math.min(segEd.span || 24, segEd.pcm.length / SEG_RATE); }
+
+    function segZoom(d) {
+      const i = SEG_ZOOM.indexOf(segEd.span || 24);
+      segEd.span = SEG_ZOOM[Math.max(0, Math.min(SEG_ZOOM.length - 1, i + d))];
+      renderSeg();
+    }
+
+    // Hold a mark and slide it · slide anywhere else to move along the sound · tap to jump there
+    function segWaveDown(e) {
+      const ed = segEd;
+      if (!ed || !ed.src || ed.busy) return;
+      const cv = e.currentTarget, box = cv.getBoundingClientRect(), x = e.clientX - box.left, per = segSpan() / box.width;
+      const px = t => (t - ed.waveLeft) / per;
+      let k = -1, near = 24;
+      ed.b.forEach((t, i) => { const d = Math.abs(px(t) - x) - (i === ed.sel ? 8 : 0); if (d < near) { near = d; k = i; } });
       segHalt();
-      segEd.src.seek(segEd.waveLeft + (e.clientX - r.left) / r.width * span);
+      ed.src.pause();
+      try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+      ed.drag = { k, x, per, left: ed.waveLeft, from: k >= 0 ? ed.b[k] : ed.src.now(), moved: false };
+    }
+
+    function segLimits(k) { // how far mark k may go
+      const b = segEd.b;
+      return [k > 0 ? b[k - 1] + 0.5 : 0, k < b.length - 1 ? b[k + 1] - 0.5 : segEd.src.dur() || Infinity];
+    }
+
+    function segWaveMove(e) {
+      const ed = segEd, d = ed && ed.drag;
+      if (!d) return;
+      const dx = e.clientX - e.currentTarget.getBoundingClientRect().left - d.x;
+      if (!d.moved && Math.abs(dx) < 4) return;
+      if (d.k < 0) { d.moved = true; ed.src.seek(Math.min(ed.src.dur(), Math.max(0, d.from - dx * d.per))); return drawWave(); }
+      if (!d.moved) { d.moved = true; segRemember(); ed.sel = d.k; }
+      const [lo, hi] = segLimits(d.k);
+      ed.b[d.k] = Math.max(lo, Math.min(hi, d.from + dx * d.per));
+      const box = document.getElementById('sgClock');
+      if (box) box.textContent = '✋ ' + fmtT(ed.b[d.k], 2);
+      d.hold = true;
+      drawWave();
+    }
+
+    function segWaveUp(e) {
+      const ed = segEd, d = ed && ed.drag;
+      if (!d) return;
+      ed.drag = null;
+      if (d.k < 0) { if (!d.moved && e.type === 'pointerup') ed.src.seek(d.left + d.x * d.per); return drawWave(); }
+      segPick(d.k, false);
+      if (d.moved) segHear(d.k, d.k ? 'end' : 'start');
+    }
+
+    /* Fine work on one mark: by hand, by typing the time, or with small steps */
+    function segPick(k, scroll = true) {
+      segHalt();
+      segEd.src.pause();
+      segEd.sel = k;
+      segEd.from = null;
+      segEd.src.seek(segEd.b[k]);
+      if (scroll && !segEd.span) segEd.span = 6;
+      renderSeg();
+      if (scroll) document.getElementById('globalModalContent').scrollTop = 0;
+    }
+
+    function segHear(k, side) {
+      const t = segEd.b[k], dur = segEd.src.dur() || t + 2.5;
+      segHalt();
+      segEd.cancel = playSpan(segEd.src, side === 'start' ? t : Math.max(0, t - 2.5), side === 'end' ? t : Math.min(dur, t + 2.5), () => { segEd.cancel = null; });
+    }
+
+    function segMoveTo(t, side) {
+      const k = segEd.sel;
+      if (!(k >= 0) || Math.abs(t - segEd.b[k]) < 0.005) return; // nothing to move
+      const [lo, hi] = segLimits(k);
+      if (!(t >= lo && t <= hi)) return showToast(`يجب أن يكون الحد بين ${fmtT(lo)} و${hi === Infinity ? 'آخر الصوت' : fmtT(hi)}`);
+      segRemember();
+      segEd.sel = k;
+      segEd.b[k] = t;
+      segEd.src.pause();
+      segEd.src.seek(t);
+      renderSeg();
+      segHear(k, side || (k ? 'end' : 'start'));
+    }
+
+    function parseTime(v) { // 1:23.4 or 83.4
+      const m = normalizeDigits(v).replace(/[٫،,]/g, '.').replace(/\s/g, '').match(/^(?:(\d+):)?(\d+(?:\.\d+)?)$/);
+      return m ? Number(m[1] || 0) * 60 + Number(m[2]) : NaN;
+    }
+
+    function segTypeTime(inp) {
+      const t = parseTime(inp.value);
+      if (Number.isNaN(t)) { inp.value = fmtT(segEd.b[segEd.sel], 2); return showToast('اكتب الوقت هكذا: 1:23.4'); }
+      segMoveTo(t);
+    }
+
+    function segToPause() { // the quietest moment within a second
+      const t = segEd.b[segEd.sel], [lo, hi] = segLimits(segEd.sel);
+      let best = t, low = Infinity;
+      for (let i = Math.ceil(Math.max(lo, t - 1) * 50); i <= Math.min(segEd.env.length - 1, Math.floor(Math.min(hi, t + 1) * 50) - 1); i++) if (segEd.env[i] < low) { low = segEd.env[i]; best = (i + 0.5) / 50; }
+      segMoveTo(Math.max(lo, Math.min(hi, best)));
+    }
+
+    function segDropMark() {
+      const k = segEd.sel;
+      segHalt();
+      segRemember();
+      segEd.b.splice(k, 1);
+      renderSeg();
+      showToast('حُذف الحد؛ يمكنك التراجع');
+    }
+
+    function segMarkHtml() {
+      const ed = segEd, k = ed.sel, b = ed.b;
+      if (!(k >= 0 && k < b.length)) return '';
+      const name = k === 0 ? `بداية البيت ${ed.first}` : k === b.length - 1 ? `نهاية البيت ${ed.first + k - 1}` : `الحد بين البيت ${ed.first + k - 1} والبيت ${ed.first + k}`;
+      const step = (d, label) => `<button type="button" class="btn-soft btn-sm" onclick="segMoveTo(segEd.b[segEd.sel] + ${d})">${label}</button>`;
+      return `
+        <div class="seg-panel" style="border-color:#1f5fbf;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+            <strong>✋ ${name}</strong>
+            <button type="button" class="btn-soft btn-sm" onclick="segEd.sel=-1;renderSeg()" aria-label="إغلاق">✕</button>
+          </div>
+          ${ed.env ? '<p>امسك الدائرة الزرقاء في الرسم وحرّكها يميناً أو يساراً، أو اكتب الوقت.</p>' : ''}
+          <div class="seg-line" dir="ltr">
+            ${step(-1, '−1')}${step(-0.1, '−0.1')}
+            <input class="seg-time" type="text" inputmode="text" dir="ltr" aria-label="وقت الحد" value="${fmtT(b[k], 2)}" onfocus="this.select()" onchange="segTypeTime(this)" />
+            ${step(0.1, '+0.1')}${step(1, '+1')}
+          </div>
+          <div class="seg-line">
+            ${k ? `<button type="button" class="btn-outline btn-sm" onclick="segHear(${k}, 'end')">▶️ اسمع ما قبله</button>` : ''}
+            ${k < b.length - 1 ? `<button type="button" class="btn-outline btn-sm" onclick="segHear(${k}, 'start')">▶️ اسمع ما بعده</button>` : ''}
+            ${ed.env ? '<button type="button" class="btn-soft btn-sm" onclick="segToPause()">🧲 إلى أقرب وقفة</button>' : ''}
+            <button type="button" class="btn-soft btn-sm" onclick="segMoveTo(segEd.src.now())">📍 ضعه عند المؤشر الأحمر</button>
+            <button type="button" class="btn-danger btn-sm" onclick="segDropMark()">🗑️ احذف الحد</button>
+          </div>
+          <div class="seg-line">
+            <button type="button" class="btn-soft btn-sm" ${k ? '' : 'disabled'} onclick="segPick(${k - 1}, false)">الحد السابق</button>
+            <button type="button" class="btn-soft btn-sm" ${k < b.length - 1 ? '' : 'disabled'} onclick="segPick(${k + 1}, false)">الحد التالي</button>
+          </div>
+        </div>`;
+    }
+
+    /* Start from any place: "verse n begins here", then cut the rest by itself or by hand */
+    function segFromHere() {
+      const ed = segEd, b = ed.b;
+      segHalt();
+      ed.src.pause();
+      let t = ed.src.now(), i = b.length ? b.length - 1 : 0;
+      if (b.length && t < b[b.length - 1] - 1) { i = 0; b.forEach((x, j) => { if (Math.abs(x - t) < Math.abs(b[i] - t)) i = j; }); }
+      if (b.length && Math.abs(b[i] - t) < 0.7) t = b[i];
+      segOpenFrom(Math.min(i, segMax() - 1), t);
+    }
+
+    function segOpenFrom(i, t) {
+      segHalt();
+      segEd.src.pause();
+      segEd.sel = -1;
+      segEd.from = { n: segEd.first + i, t, to: segEd.first + segMax() - 1 };
+      segEd.src.seek(t);
+      renderSeg();
+      document.getElementById('globalModalContent').scrollTop = 0;
+    }
+
+    function segFromSet(field, inp) {
+      const f = segEd.from, last = segEd.first + segMax() - 1, n = Math.floor(Number(normalizeDigits(inp.value)));
+      if (!(n >= (field === 'to' ? f.n : segEd.first) && n <= last)) {
+        inp.value = f[field];
+        return showToast(`اكتب رقماً من ${field === 'to' ? f.n : segEd.first} إلى ${last}`);
+      }
+      f[field] = n;
+      if (f.to < f.n) f.to = last;
+      renderSeg();
+    }
+
+    function segFromHtml() {
+      const f = segEd.from;
+      if (!f) return '';
+      const mark = segEd.b[f.n - segEd.first];
+      return `
+        <div class="seg-panel" style="border-color:var(--emerald);">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+            <strong>📍 التقسيم من هنا</strong>
+            <button type="button" class="btn-soft btn-sm" onclick="segEd.from=null;renderSeg()" aria-label="إغلاق">✕</button>
+          </div>
+          <div class="seg-line" style="font-weight:700;">
+            <label for="sfN">البيت</label><input id="sfN" class="seg-num" type="text" inputmode="numeric" value="${f.n}" onfocus="this.select()" onchange="segFromSet('n', this)" />
+            <span>يبدأ عند <span dir="ltr">${fmtT(f.t)}</span></span>
+          </div>
+          <div class="seg-line">
+            <button type="button" class="btn-soft btn-sm" onclick="segEd.from.t=segEd.src.now();renderSeg()">📍 خذ موضع المؤشر الأحمر</button>
+            ${mark !== undefined && Math.abs(mark - f.t) > 0.05 ? `<button type="button" class="btn-soft btn-sm" onclick="segEd.from.t=segEd.b[${f.n - segEd.first}];segEd.src.seek(segEd.from.t);renderSeg()">🚩 خذ علامته الحالية ${fmtT(mark)}</button>` : ''}
+          </div>
+          ${segEd.env ? `
+            <div class="seg-line" style="font-weight:700;">
+              <label for="sfTo">إلى البيت</label><input id="sfTo" class="seg-num" type="text" inputmode="numeric" value="${f.to}" onfocus="this.select()" onchange="segFromSet('to', this)" />
+            </div>
+            <button type="button" class="btn-gold" style="width:100%; margin-top:8px;" onclick="segRunFrom(true)">🪄 قسّم تلقائياً من ${f.n} إلى ${f.to}</button>` : ''}
+          <button type="button" class="btn-primary" style="width:100%; margin-top:8px;" onclick="segRunFrom(false)">✂️ سأقسّم بيدي من البيت ${f.n}</button>
+          <p>ما قبل هذا الموضع يبقى كما قسّمته.</p>
+        </div>`;
+    }
+
+    function segRunFrom(auto) {
+      const ed = segEd, f = ed.from, i = f.n - ed.first, t = f.t;
+      const fail = () => showToast('لم أجد وقفات كافية في الصوت لهذا العدد؛ تأكد من الأرقام، أو قسّمه بيدك.');
+      let head = ed.b.slice(0, i).filter(x => x < t - 0.5);
+      if (head.length < i) { // verses before this place that have no marks yet
+        const m = ed.env && (head.length ? autoMarks(ed.env, i - head.length + 1, head[head.length - 1], t) : autoMarks(ed.env, i, null, t));
+        if (!m) return showToast(`الأبيات التي قبل البيت ${f.n} لم تُقسم بعد، ولا يتسع لها ما قبل هذا الموضع.`);
+        head = head.slice(0, -1).concat(m.slice(0, -1));
+      }
+      let b = [...head, t];
+      if (auto) {
+        const endAt = ed.b[f.to - ed.first + 1], keep = f.to - ed.first + 1 < ed.b.length - 1 && endAt > t + 1;
+        const m = autoMarks(ed.env, f.to - f.n + 1, t, keep ? endAt : null);
+        if (!m) return fail();
+        b = [...head, ...m, ...(keep ? ed.b.slice(f.to - ed.first + 2) : [])];
+        b[head.length] = t;
+      }
+      segHalt();
+      segRemember();
+      ed.b = b;
+      ed.src.seek(t);
+      renderSeg();
+      const list = document.getElementById('sgList'), row = list && list.children[Math.max(0, i - (auto ? 0 : 1))];
+      if (row) list.scrollTop = row.offsetTop - list.offsetTop;
+      if (auto) showToast(`قُسم من البيت ${f.n} إلى ${f.to}؛ استمع لكل بيت وتأكد منه`);
+      else { ed.src.play(); showToast(`اضغط «انتهى البيت ${f.n}» عند نهايته`); }
+    }
+
+    function segRate() {
+      const all = [1, 0.75, 0.5, 1.5];
+      segEd.rate = all[(all.indexOf(segEd.rate || 1) + 1) % all.length];
+      segEd.src.rate(segEd.rate);
+      renderSeg();
     }
 
     function segHalt() { if (segEd.cancel) { segEd.cancel(); segEd.cancel = null; } }
@@ -4947,7 +5194,7 @@
       if (segEd.src.playing()) segEd.src.pause(); else segEd.src.play();
     }
 
-    function segBack() { segHalt(); segEd.src.seek(segEd.src.now() - 5); }
+    function segJump(d) { segHalt(); segEd.src.seek(Math.max(0, Math.min(segEd.src.dur() || Infinity, segEd.src.now() + d))); }
 
     function segContinue() { // carry on from the last mark
       segHalt();
@@ -4958,12 +5205,17 @@
     function segRemember(sp = null) { // sp: the change made to the sound itself, if any
       segEd.undo.push({ b: segEd.b.slice(), first: segEd.first, sp });
       if (segEd.undo.length > 60) segEd.undo.shift();
+      segEd.sel = -1;
+      segEd.from = null;
       segEd.dirty = true;
     }
 
     function segUndo() {
       if (!segEd.undo.length || segEd.busy) return;
       const u = segEd.undo.pop();
+      segHalt();
+      segEd.sel = -1;
+      segEd.from = null;
       segEd.b = u.b;
       segEd.first = u.first;
       const f = document.getElementById('sgFrom');
@@ -5005,7 +5257,7 @@
       try {
         const src = await openAudioSource(wavBlob(ed.pcm));
         if (segEd !== ed || !ed.src) src.destroy();
-        else { ed.src.destroy(); ed.src = src; if (at) src.seek(at); }
+        else { ed.src.destroy(); ed.src = src; if (ed.rate) src.rate(ed.rate); if (at) src.seek(at); }
       } catch (e) { showToast('تعذّر فتح الصوت بعد التعديل، أغلق النافذة وافتحها.'); }
       ed.busy = false;
       if (segEd === ed) renderSeg();
@@ -5054,7 +5306,7 @@
       segEd.b.splice(i + 1, 0, t);
       segEd.open = -1;
       renderSeg();
-      showToast('قُسم إلى بيتين؛ اضبط الفاصل بـ«أقصر» و«أطول»');
+      showToast('قُسم إلى بيتين؛ اضبط الفاصل بـ«✋ اضبط نهايته»');
     }
 
     function segDeleteVerse(i) {
@@ -5176,7 +5428,8 @@
         </div>`;
       return `
         <div class="seg-more">
-          ${i === 0 ? '<button type="button" class="btn-soft btn-sm" onclick="segNudge(0, -0.3)">قدّم بدايته</button><button type="button" class="btn-soft btn-sm" onclick="segNudge(0, 0.3)">أخّر بدايته</button>' : ''}
+          <button type="button" class="btn-soft btn-sm" onclick="segPick(${i})">✋ اضبط بدايته</button>
+          <button type="button" class="btn-gold btn-sm" onclick="segOpenFrom(${i}, segEd.b[${i}])">🪄 قسّم من هذا البيت إلى الآخر</button>
           <button type="button" class="btn-soft btn-sm" onclick="segSplit(${i})">✂️ اقسمه بيتين</button>
           ${i < done - 1 ? `<button type="button" class="btn-soft btn-sm" onclick="segMerge(${i})">🔗 ضمّه لما بعده</button>` : ''}
           ${ed.pcm ? `
@@ -5231,11 +5484,11 @@
     function segMerge(i) { segRemember(); segEd.b.splice(i + 1, 1); segEd.open = -1; renderSeg(); }
 
     // Choose the pauses that split the recording into the known number of verses of similar length
-    function autoMarks(env, count, startAt) {
+    function autoMarks(env, count, startAt, endAt = null) {
       const sorted = Array.from(env).sort((x, y) => x - y), loud = sorted[Math.floor(sorted.length * 0.7)] || 1e-6;
-      let s = Math.round((startAt || 0) * 50), e = env.length - 1;
+      let s = Math.round((startAt || 0) * 50), e = endAt == null ? env.length - 1 : Math.min(env.length - 1, Math.round(endAt * 50));
       if (startAt == null) while (s < e && env[s] < loud * 0.25) s++;
-      while (e > s && env[e] < loud * 0.2) e--;
+      if (endAt == null) while (e > s && env[e] < loud * 0.2) e--;
       const total = e - s, mean = total / count;
       if (mean < 50) return null;
       let c = [];
@@ -5272,7 +5525,7 @@
       if (prev[n - 1] === -Infinity) return null;
       const out = [];
       for (let k = count - 1, j = n - 1; k >= 0; k--) { out.unshift(pts[j].i / 50); j = from[k][j]; }
-      return [Math.max(0, s / 50 - (startAt == null ? 0.15 : 0)), ...out.slice(0, -1), Math.min(env.length / 50, e / 50 + 0.3)];
+      return [Math.max(0, s / 50 - (startAt == null ? 0.15 : 0)), ...out.slice(0, -1), endAt == null ? Math.min(env.length / 50, e / 50 + 0.3) : endAt];
     }
 
     function segAuto() {
@@ -5293,10 +5546,19 @@
       box.innerHTML = `
         <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:center; margin:12px 0;">
           <button type="button" id="sgPlay" class="btn-outline" onclick="segToggle()">${segEd.src.playing() ? '⏸ إيقاف مؤقت' : '▶️ تشغيل'}</button>
-          <button type="button" class="btn-soft" onclick="segBack()">⏪ 5 ثوانٍ</button>
+          <button type="button" class="btn-soft" onclick="segJump(-5)" aria-label="رجوع 5 ثوانٍ">⏪ 5</button>
+          <button type="button" class="btn-soft" onclick="segJump(5)" aria-label="تقديم 5 ثوانٍ">5 ⏩</button>
           <button type="button" class="btn-soft" onclick="segUndo()" ${segEd.undo.length ? '' : 'disabled'}>↩️ تراجع</button>
           <span id="sgClock" dir="ltr" style="font-weight:700; font-variant-numeric:tabular-nums;"></span>
         </div>
+        <div class="seg-line" style="justify-content:center; margin:0 0 10px;">
+          ${segEd.env ? `
+            <button type="button" class="btn-soft btn-sm" onclick="segZoom(-1)" ${(segEd.span || 24) === SEG_ZOOM[0] ? 'disabled' : ''}>🔍 تكبير الرسم</button>
+            <button type="button" class="btn-soft btn-sm" onclick="segZoom(1)" ${(segEd.span || 24) === SEG_ZOOM[SEG_ZOOM.length - 1] ? 'disabled' : ''}>تصغيره</button>` : ''}
+          ${segEd.src.rate ? `<button type="button" class="btn-soft btn-sm" onclick="segRate()">🐢 السرعة ${segEd.rate || 1}×</button>` : ''}
+          ${segEd.from ? '' : '<button type="button" class="btn-outline btn-sm" onclick="segFromHere()">📍 قسّم من هنا</button>'}
+        </div>
+        ${segMarkHtml()}${segFromHtml()}
         ${full ? '<div class="note-warn" style="background:#eaf6ef; border-color:#b7decb; color:#1b5e43;">✓ اكتملت الأبيات. استمع لكل بيت، ثم احفظ التقسيم.</div>'
           : `<button type="button" class="btn-gold big-btn" style="width:100%; min-height:76px;" onclick="segCut()">${b.length ? `✂️ انتهى البيت ${segEd.first + done}` : `🚩 هنا يبدأ البيت ${segEd.first}`}</button>
              <p style="margin:8px 0; font-size:14px; color:var(--text-muted);">${b.length ? 'اضغط الزر عند نهاية كل بيت وأنت تستمع.' : 'شغّل الصوت، واضغط الزر حين يبدأ البيت، ثم عند نهاية كل بيت.'}</p>
@@ -5312,6 +5574,7 @@
                 <div><strong>البيت ${segEd.first + i}</strong> <span dir="ltr" style="font-size:12.5px; color:var(--text-muted);">${fmtT(t)} – ${fmtT(b[i + 1])}</span></div>
                 <div style="display:flex; flex-wrap:wrap; gap:5px;">
                   <button type="button" class="btn-outline btn-sm" onclick="segPlayVerse(${i})">▶️ اسمع</button>
+                  <button type="button" class="btn-outline btn-sm" onclick="segPick(${i + 1})">✋ اضبط نهايته</button>
                   <button type="button" class="btn-soft btn-sm" onclick="segNudge(${i + 1}, -0.3)">أقصر</button>
                   <button type="button" class="btn-soft btn-sm" onclick="segNudge(${i + 1}, 0.3)">أطول</button>
                   <button type="button" class="btn-${segEd.open === i ? 'primary' : 'soft'} btn-sm" aria-expanded="${segEd.open === i}" onclick="segMore(${i})">⋯ المزيد</button>
