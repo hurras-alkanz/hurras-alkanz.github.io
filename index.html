@@ -1131,10 +1131,10 @@
     ];
 
     const DEFAULT_GAMES = [
-      { id: 'g1', title: 'أكمل الشطر', desc: 'يقرأ المعلم الشطر الأول من بيت عشوائي، ويكمل الطالب الشطر الثاني بسرعة.' },
-      { id: 'g2', title: 'البيت المفقود', desc: 'يقرأ المعلم بيتين متتاليين ويحذف كلمة منهما، وعلى الطالب اكتشافها.' },
+      { id: 'g1', title: 'أكمل الشطر', desc: 'يقرأ المعيّد الشطر الأول من بيت عشوائي، ويكمل الطالب الشطر الثاني بسرعة.' },
+      { id: 'g2', title: 'البيت المفقود', desc: 'يقرأ المعيّد بيتين متتاليين ويحذف كلمة منهما، وعلى الطالب اكتشافها.' },
       { id: 'g3', title: 'سباق السلسلة', desc: 'يقرأ الطالب الأول بيتاً، ويكمل الذي بعده البيت التالي دون توقف.' },
-      { id: 'g4', title: 'من أي منظومة؟', desc: 'يقرأ المعلم بيتاً من المحفوظ القديم، وعلى الطالب تسمية المنظومة وإكمال بيت بعدها.' },
+      { id: 'g4', title: 'من أي منظومة؟', desc: 'يقرأ المعيّد بيتاً من المحفوظ القديم، وعلى الطالب تسمية المنظومة وإكمال بيت بعدها.' },
       { id: 'g5', title: 'صوت همس وصوت جهر', desc: 'نقرأ بيتاً بصوت خافت جداً، والبيت التالي بصوت جهوري واضح لتثبيت اللحن.' },
       { id: 'g6', title: 'اختبار الكنز السريع', desc: 'اختر رقماً من 1 إلى آخر بيت حفظته، واسرد 3 أبيات متصلة من ذلك الموضع.' }
     ];
@@ -1214,7 +1214,7 @@
       return {
         settings: {
           appName: 'حُرّاس الكنز',
-          teacherName: 'المعيّد / المعلم',
+          teacherName: 'المعيّد',
           teacherCode: '1000',
           teacherPin: '1234',
           riyalPerVerse: 1,
@@ -1272,6 +1272,15 @@
           if (rawh) out.texts.push(JSON.parse(JSON.stringify(rawh)));
         }
         flags.rawhAdded = true;
+      }
+      // One-time rename (Dec 2026): «المعيّد» replaces the older word in the texts kept with the data (never in the poems)
+      if (!flags.muidWord) {
+        const old = new RegExp('(ال|لل)معل' + 'م', 'g'), fix = v => typeof v === 'string' ? v.replace(old, '$1معيّد').replace('المعيّد / المعيّد', 'المعيّد')
+          : Array.isArray(v) ? v.map(fix) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [fix(k), fix(x)])) : v;
+        ['games', 'rules', 'ranks', 'week', 'textEdits', 'tiles'].forEach(k => { if (out[k]) out[k] = fix(out[k]); });
+        out.settings.teacherName = fix(out.settings.teacherName);
+        if (out.settings.remind) out.settings.remind = fix(out.settings.remind);
+        flags.muidWord = true;
       }
       // One-time addition (Dec 2026): a new title before «البرونزي»; once added, deleting it sticks
       if (!flags.mujtahidAdded) {
@@ -2094,13 +2103,13 @@
         activeTab = 'home';
         if (state.students.length && !selectedStudentId) selectedStudentId = state.students[0].id;
         render();
-        showToast('أهلاً بك في لوحة المعلم');
+        showToast('أهلاً بك في لوحة المعيّد');
         return;
       }
 
       const stu = state.students.find(s => String(s.code) === code && String(s.pin) === pin);
       if (stu && stu.archived) {
-        errEl.textContent = 'هذا الحساب موقوف حالياً، راجع المعلم.';
+        errEl.textContent = 'هذا الحساب موقوف حالياً، راجع المعيّد.';
         errEl.style.display = 'block';
         return;
       }
@@ -2123,7 +2132,7 @@
         return;
       }
 
-      errEl.textContent = 'رقم الحساب أو كلمة السر غير صحيحة، تأكد من المعلم وحاول مرة أخرى.';
+      errEl.textContent = 'رقم الحساب أو كلمة السر غير صحيحة، تأكد من المعيّد وحاول مرة أخرى.';
       errEl.style.display = 'block';
     }
 
@@ -2165,7 +2174,7 @@
             <button type="button" class="btn-soft" style="width:100%; margin-top:12px;" onclick="openShareModal()">
               🌐 فتح في Google Chrome ومشاركة الرابط
             </button>
-            ${getClassKey() ? '' : `<p class="join-hint">إن كنت طالباً فافتح «رابط الحلقة» الذي أرسله لك المعلم ليرتبط جهازك ببيانات الحلقة.</p>`}
+            ${getClassKey() ? '' : `<p class="join-hint">إن كنت طالباً فافتح «رابط الحلقة» الذي أرسله لك المعيّد ليرتبط جهازك ببيانات الحلقة.</p>`}
           </div>
         </div>
       `;
@@ -2345,7 +2354,7 @@
               const ok = !!(stu.completedTexts && stu.completedTexts[t.id] && stu.completedTexts[t.id].doubled);
               return `
                 <div class="lesson-row">
-                  <div class="lr-main"><strong class="book-font" style="font-size:20px;">${esc(t.title)}</strong><div style="font-size:13px; color:var(--text-muted);">${ok ? '✓ خُتمت' : 'حفظتها، وبقي ختمها عند المعلم'}</div></div>
+                  <div class="lr-main"><strong class="book-font" style="font-size:20px;">${esc(t.title)}</strong><div style="font-size:13px; color:var(--text-muted);">${ok ? '✓ خُتمت' : 'حفظتها، وبقي ختمها عند المعيّد'}</div></div>
                   ${ok ? `<div class="lr-actions"><button class="btn-gold btn-sm" onclick="openCertificate('${stu.id}','${t.id}')">🖨️ شهادتي</button></div>` : ''}
                 </div>`;
             }).join('')}
@@ -3297,8 +3306,8 @@
             ${l ? `
                 <div class="book-font" style="font-size:24px; font-weight:700; color:var(--emerald-dark); margin-bottom:10px;">${esc(portionLabel(l.textId, l.from, l.to))}</div>
                 ${lessonPlayerHtml(l, 'استمع إلى درسك', true)}`
-              : p && p.done ? `<p style="margin:0;">أتممت حفظ «${esc(p.text.title)}»، ما شاء الله! بانتظار اعتماد المعلم للختم.</p>`
-              : '<p style="margin:0; font-size:17px;">لا درس جديد الآن. راجع محفوظك حتى يرسل لك المعلم درسك 🌟</p>'}
+              : p && p.done ? `<p style="margin:0;">أتممت حفظ «${esc(p.text.title)}»، ما شاء الله! بانتظار اعتماد المعيّد للختم.</p>`
+              : '<p style="margin:0; font-size:17px;">لا درس جديد الآن. راجع محفوظك حتى يرسل لك المعيّد درسك 🌟</p>'}
           </div>
 
           <div class="gold-card">
@@ -3324,7 +3333,7 @@
       return `
         ${!isTeacher && stu ? `
           <div class="gold-card">
-            <h3 class="sec-title"><span class="sec-accent"></span>🎙️ سمّع للمعلم</h3>
+            <h3 class="sec-title"><span class="sec-accent"></span>🎙️ سمّع للمعيّد</h3>
             <div class="grid-2" style="margin-bottom:12px;">
               <div>
                 <label class="field-label" for="subTextId">المنظومة</label>
@@ -3356,13 +3365,13 @@
               ` : ''}
             </div>
             <button class="btn-primary big-btn" onclick="submitRecitation()" ${submittingRecitation ? 'disabled' : ''}>
-              ${submittingRecitation ? '⏳ جارٍ الإرسال...' : 'أرسل للمعلم ✓'}
+              ${submittingRecitation ? '⏳ جارٍ الإرسال...' : 'أرسل للمعيّد ✓'}
             </button>
           </div>
         ` : ''}
 
         <div class="gold-card">
-          <h3 class="sec-title"><span class="sec-accent"></span>${isTeacher ? 'صندوق التسميعات والتقييم' : 'تسميعاتي وتقييم المعلم'}</h3>
+          <h3 class="sec-title"><span class="sec-accent"></span>${isTeacher ? 'صندوق التسميعات والتقييم' : 'تسميعاتي وتقييم المعيّد'}</h3>
           ${isTeacher && notRecitedToday().length ? `
             <div class="note-warn" style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px;">
               <span>لم يسمّع اليوم: ${notRecitedToday().map(x => esc(x.name)).join('، ')}</span>
@@ -3387,10 +3396,10 @@
                     ${sub.note ? `<p style="margin:8px 0; white-space:pre-line;">${esc(sub.note)}</p>` : ''}
                     ${isPlayableAudio(sub.audioData) ? `<audio controls src="${esc(sub.audioData)}" style="width:100%; margin:8px 0;"></audio>` : ''}
                     ${sub.audioId ? `<div style="margin:8px 0;">${mediaPlayerHtml(sub.audioId, 'استماع للتسميع')}</div>` : ''}
-                    ${sub.feedback ? `<div style="background:var(--emerald-light); padding:10px 12px; border-radius:10px; margin-top:8px;"><strong>تقييم المعلم:</strong> ${esc(sub.feedback)}</div>` : ''}
+                    ${sub.feedback ? `<div style="background:var(--emerald-light); padding:10px 12px; border-radius:10px; margin-top:8px;"><strong>تقييم المعيّد:</strong> ${esc(sub.feedback)}</div>` : ''}
                     ${isTeacher ? `
                       <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap;">
-                        <input id="fb_${sub.id}" type="text" value="${esc(sub.feedback || '')}" placeholder="اكتب تقييمك وتشجيعك للطالب..." style="flex:1; min-width:200px;" aria-label="تقييم المعلم" />
+                        <input id="fb_${sub.id}" type="text" value="${esc(sub.feedback || '')}" placeholder="اكتب تقييمك وتشجيعك للطالب..." style="flex:1; min-width:200px;" aria-label="تقييم المعيّد" />
                         <button class="btn-primary btn-sm" onclick="gradeSubmission('${sub.id}')">حفظ التقييم</button>
                         <button class="btn-danger btn-sm" onclick="deleteSubmission('${sub.id}')">🗑️ حذف</button>
                       </div>
@@ -3502,7 +3511,7 @@
       reciteDraft.text = reciteDraft.range = '';
       saveState();
       render();
-      showToast('تم إرسال تسميعك للمعلم بنجاح!');
+      showToast('تم إرسال تسميعك للمعيّد بنجاح!');
     }
 
     function gradeSubmission(subId) {
@@ -3855,23 +3864,23 @@
 
         <div class="grid-2">
           <div class="gold-card">
-            <h3 class="sec-title"><span class="sec-accent"></span>إعدادات التطبيق وحساب المعلم</h3>
+            <h3 class="sec-title"><span class="sec-accent"></span>إعدادات التطبيق وحساب المعيّد</h3>
             <form onsubmit="saveGeneralSettings(event)" style="display:flex; flex-direction:column; gap:12px;">
               <div>
                 <label class="field-label">اسم التطبيق</label>
                 <input id="setAppName" value="${esc(cfg.appName)}" required />
               </div>
               <div>
-                <label class="field-label">اسم المعلم / المعيّد (يظهر في الشهادات)</label>
+                <label class="field-label">اسم المعيّد (يظهر في الشهادات)</label>
                 <input id="setTeacherName" value="${esc(cfg.teacherName)}" required />
               </div>
               <div class="grid-2">
                 <div>
-                  <label class="field-label">رقم حساب المعلم</label>
+                  <label class="field-label">رقم حساب المعيّد</label>
                   <input id="setTeacherCode" type="tel" inputmode="numeric" value="${esc(cfg.teacherCode)}" required />
                 </div>
                 <div>
-                  <label class="field-label">كلمة سر المعلم</label>
+                  <label class="field-label">كلمة سر المعيّد</label>
                   <input id="setTeacherPin" type="text" inputmode="numeric" value="${esc(cfg.teacherPin)}" required />
                 </div>
               </div>
@@ -4088,7 +4097,7 @@
     function saveGeneralSettings(e) {
       e.preventDefault();
       state.settings.appName = document.getElementById('setAppName').value.trim() || 'حُرّاس الكنز';
-      state.settings.teacherName = document.getElementById('setTeacherName').value.trim() || 'المعلم';
+      state.settings.teacherName = document.getElementById('setTeacherName').value.trim() || 'المعيّد';
       state.settings.teacherCode = normalizeDigits(document.getElementById('setTeacherCode').value) || '1000';
       state.settings.teacherPin = normalizeDigits(document.getElementById('setTeacherPin').value) || '1234';
       state.settings.riyalPerVerse = Number(document.getElementById('setRiyalVerse').value) || 1;
@@ -4292,7 +4301,7 @@
       const aqeedahChoice = document.getElementById('stuAqeedah').value;
 
       if (code === String(state.settings.teacherCode)) {
-        return showToast('لا يمكن استخدام رقم حساب المعلم لطالب.');
+        return showToast('لا يمكن استخدام رقم حساب المعيّد لطالب.');
       }
       const dup = state.students.find(x => String(x.code) === code && x.id !== stuId);
       if (dup) return showToast(`رقم الحساب ${code} مستخدم بالفعل للطالب ${dup.name}`);
@@ -4972,7 +4981,7 @@
         await pullFromRtdb(false);
         l = state.lessons.find(x => x.id === id);
       }
-      if (!l) return showToast('هذا الدرس غير متاح الآن؛ ربما حذفه المعلم.');
+      if (!l) return showToast('هذا الدرس غير متاح الآن؛ ربما حذفه المعيّد.');
       if (l.audioId) return setTab('lessons');
       openVersePlayer(l.textId, Number(l.from), Number(l.to), l.recId || '', l.parts);
     }
@@ -6493,7 +6502,7 @@
                 </span>
               ` : ''}
               ${session.role === 'student' ? `
-                <button class="notif-btn" onclick="openMyMessages()" title="رسائل المعلم" aria-label="رسائل المعلم">
+                <button class="notif-btn" onclick="openMyMessages()" title="رسائل المعيّد" aria-label="رسائل المعيّد">
                   🔔
                   ${unreadFor(session.studentId).length ? `<span class="notif-count">${unreadFor(session.studentId).length}</span>` : ''}
                 </button>
@@ -6542,7 +6551,7 @@
       if (textEdit) setEditView('teacher');
       closeModal();
       setTab('settings');
-      showToast('غيّره من «إعدادات التطبيق وحساب المعلم»');
+      showToast('غيّره من «إعدادات التطبيق وحساب المعيّد»');
     }
 
     let namesCache = null; // rebuilt for each pass over the page
@@ -6656,7 +6665,7 @@
       bar.style.display = 'block';
       bar.innerHTML = `
         <div class="eb-row">${b(textEdit.on, 'setEditOn(true)', '✏️ عدّل')}${b(!textEdit.on, 'setEditOn(false)', '👆 تنقّل')}<button type="button" class="btn-primary btn-sm" style="border:1px solid #fff;" onclick="stopTextEdit()">✓ إنهاء</button></div>
-        <div class="eb-row">${b(textEdit.view === 'teacher', "setEditView('teacher')", 'شاشة المعلم')}${b(textEdit.view === 'student', "setEditView('student')", 'شاشة الطالب')}${b(textEdit.view === 'login', "setEditView('login')", 'شاشة الدخول')}</div>
+        <div class="eb-row">${b(textEdit.view === 'teacher', "setEditView('teacher')", 'شاشة المعيّد')}${b(textEdit.view === 'student', "setEditView('student')", 'شاشة الطالب')}${b(textEdit.view === 'login', "setEditView('login')", 'شاشة الدخول')}</div>
         <div class="eb-hint">${textEdit.on ? 'المس أي نص أو مربع لتغييره' : 'تنقّل بين الصفحات، ثم ارجع إلى «عدّل»'}</div>`;
     }
 
@@ -6847,7 +6856,7 @@
        overwrites anything else: { id, text, to: [student ids], recite, audioId, at, seen: { studentId: time } }
     ===================================================================== */
     var msgs = (() => { try { const a = JSON.parse(safeStorageGet('hurras_msgs') || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } })();
-    const MSG_REMIND = 'حان وقت التسميع! سمّع وِردك اليوم وأرسله للمعلم 🎙️';
+    const MSG_REMIND = 'حان وقت التسميع! سمّع وِردك اليوم وأرسله للمعيّد 🎙️';
     const MSG_TEMPLATES = [
       { label: '🎙️ تذكير بالتسميع', text: MSG_REMIND, recite: true },
       { label: '🔁 المراجعة', text: 'لا تنسَ مراجعة محفوظك القديم اليوم.', recite: false },
@@ -6944,9 +6953,9 @@
       openModal(`
         <div style="text-align:center;">
           <div class="msg-bell">${m.lessonId ? '🎧' : m.recite ? '🔔' : '📣'}</div>
-          <h3 class="book-font" style="font-size:27px; color:var(--emerald); margin:4px 0 10px;">${m.lessonId ? 'درس جديد من المعلم' : m.recite ? 'تنبيه من المعلم' : 'رسالة من المعلم'}</h3>
+          <h3 class="book-font" style="font-size:27px; color:var(--emerald); margin:4px 0 10px;">${m.lessonId ? 'درس جديد من المعيّد' : m.recite ? 'تنبيه من المعيّد' : 'رسالة من المعيّد'}</h3>
           ${m.text ? `<p dir="auto" style="font-size:21px; line-height:1.8; margin:0 0 14px; white-space:pre-line; overflow-wrap:anywhere;" data-noedit>${esc(m.text)}</p>` : ''}
-          ${m.audioId ? `<div style="margin-bottom:14px;"><button type="button" class="btn-gold big-btn" style="width:100%;" onclick="playMsgVoice(this, '${m.audioId}')">🔊 اسمع رسالة المعلم</button></div>` : ''}
+          ${m.audioId ? `<div style="margin-bottom:14px;"><button type="button" class="btn-gold big-btn" style="width:100%;" onclick="playMsgVoice(this, '${m.audioId}')">🔊 اسمع رسالة المعيّد</button></div>` : ''}
           ${m.lessonId ? `<button type="button" class="btn-gold big-btn" style="width:100%; margin-bottom:10px;" onclick="doneMessage('${m.id}'); playLesson('${m.lessonId}')">🎧 اسمع الدرس الآن</button>` : ''}
           ${m.recite ? `<button type="button" class="btn-primary big-btn" style="width:100%; margin-bottom:10px;" onclick="doneMessage('${m.id}', true)">🎙️ سمّع الآن</button>` : ''}
           <button type="button" class="btn-${m.recite || m.lessonId ? 'soft' : 'primary big-btn'}" style="width:100%;" onclick="doneMessage('${m.id}')">${m.recite || m.lessonId ? 'لاحقاً' : 'فهمت 👍'}</button>
@@ -7011,7 +7020,7 @@
       const mine = messagesFor(session.studentId), fresh = unreadFor(session.studentId).map(m => m.id);
       openModal(`
         <div class="modal-head">
-          <h3 class="sec-title" style="margin:0;">🔔 رسائل المعلم</h3>
+          <h3 class="sec-title" style="margin:0;">🔔 رسائل المعيّد</h3>
           <button type="button" class="btn-soft btn-sm" onclick="closeModal(); render();" aria-label="إغلاق">✕</button>
         </div>
         ${mine.length ? mine.slice(0, 30).map(m => `
@@ -7179,7 +7188,7 @@
       let audioId = '', ok = true;
       if (msgDraft.audio) {
         audioId = newMediaId('ms');
-        ok = await putMedia(audioId, { dataUrl: msgDraft.audio, name: 'رسالة المعلم', size: Math.round(msgDraft.audio.length * 0.75), type: (msgDraft.audio.match(/^data:([^;,]+)/) || [])[1] || '' });
+        ok = await putMedia(audioId, { dataUrl: msgDraft.audio, name: 'رسالة المعيّد', size: Math.round(msgDraft.audio.length * 0.75), type: (msgDraft.audio.match(/^data:([^;,]+)/) || [])[1] || '' });
         if (ok) mediaCache[audioId] = msgDraft.audio;
       }
       const m = { id: newMediaId('m'), text, to, recite: msgDraft.recite, audioId, at: Date.now(), seen: {} };
