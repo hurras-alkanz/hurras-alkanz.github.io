@@ -2960,7 +2960,10 @@
     // The student's next portion: from the first unmemorized verse, as many verses as his daily amount
     function nextPortion(stu) {
       const st = getStudentStats(stu);
-      const t = st.currentText;
+      // track order: the first text that still has verses to memorize, even if its completion is not approved yet
+      const isDone = x => !!(stu.completedTexts && stu.completedTexts[x.id] && stu.completedTexts[x.id].doubled);
+      const count = x => ((stu.memorized && stu.memorized[x.id]) || []).length;
+      const t = st.trackTexts.find(x => !isDone(x) && count(x) < Number(x.verses)) || st.currentText;
       if (!t) return null;
       const mem = new Set((stu.memorized && stu.memorized[t.id]) || []);
       let from = 1;
@@ -2974,6 +2977,19 @@
       const t = getTextById(textId);
       const name = t ? (t.shortTitle || t.title) : 'منظومة محذوفة';
       return `${name} — ${Number(from) === Number(to) ? 'البيت ' + from : 'الأبيات ' + from + ' إلى ' + to}`;
+    }
+
+    // What the student works on now: the last lesson sent to him that he has not memorized yet, otherwise his track's next portion
+    function currentPortion(stu) {
+      const l = state.lessons
+        .filter(x => (x.studentIds || []).includes(stu.id) && getTextById(x.textId))
+        .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
+        .find(x => {
+          const mem = new Set((stu.memorized && stu.memorized[x.textId]) || []);
+          for (let n = Number(x.from); n <= Number(x.to); n++) if (!mem.has(n)) return true;
+          return false;
+        });
+      return l ? { text: getTextById(l.textId), from: Number(l.from), to: Number(l.to), lesson: l } : nextPortion(stu);
     }
 
     function lessonForPortion(stu, p) {
@@ -3015,6 +3031,7 @@
                     <div class="lr-main">
                       <strong>${esc(s.name)}</strong>
                       <div style="font-size:13.5px; color:var(--text-muted);">${info}</div>
+                      ${(c => c && c.lesson && c.lesson !== l ? `<div style="font-size:13px; color:var(--emerald); font-weight:700;">يظهر له الآن الدرس الذي أرسلته: ${esc(portionLabel(c.text.id, c.from, c.to))}</div>` : '')(currentPortion(s))}
                     </div>
                     <div class="lr-actions">
                       ${l ? `${lessonPlayerHtml(l, 'استماع')}<button class="btn-soft btn-sm" onclick="editLesson('${l.id}')" aria-label="تعديل الدرس">✏️</button>`
@@ -3050,18 +3067,17 @@
           </div>
         `;
       } else if (stu) {
-        const p = nextPortion(stu);
-        const l = lessonForPortion(stu, p);
+        const p = currentPortion(stu);
+        const l = (p && p.lesson) || lessonForPortion(stu, p);
         const mine = lessonsSorted.filter(x => (x.studentIds || []).includes(stu.id));
         top = `
           <div class="gold-card" style="background:linear-gradient(180deg,#fffdf8,#f3faf6);">
-            <h3 class="sec-title"><span class="sec-accent"></span>🎧 درس وِردك القادم</h3>
-            ${!p ? '<p style="margin:0; color:var(--text-muted);">لا توجد متون في مسارك بعد.</p>'
-              : p.done ? `<p style="margin:0;">أتممت حفظ «${esc(p.text.title)}»، ما شاء الله! بانتظار اعتماد المعلم للختم.</p>`
-              : `
-                <div class="book-font" style="font-size:24px; font-weight:700; color:var(--emerald-dark); margin-bottom:10px;">${esc(portionLabel(p.text.id, p.from, p.to))}</div>
-                ${l ? lessonPlayerHtml(l, 'استمع إلى درسك', true) : '<p style="margin:0; color:var(--text-muted); font-size:17px;">لم يرفع المعلم صوت هذا الدرس بعد.</p>'}
-              `}
+            <h3 class="sec-title"><span class="sec-accent"></span>🎧 درسك الآن</h3>
+            ${l ? `
+                <div class="book-font" style="font-size:24px; font-weight:700; color:var(--emerald-dark); margin-bottom:10px;">${esc(portionLabel(l.textId, l.from, l.to))}</div>
+                ${lessonPlayerHtml(l, 'استمع إلى درسك', true)}`
+              : p && p.done ? `<p style="margin:0;">أتممت حفظ «${esc(p.text.title)}»، ما شاء الله! بانتظار اعتماد المعلم للختم.</p>`
+              : '<p style="margin:0; font-size:17px;">لا درس جديد الآن. راجع محفوظك حتى يرسل لك المعلم درسك 🌟</p>'}
           </div>
 
           <div class="gold-card">
@@ -3081,7 +3097,7 @@
       }
 
       const subTexts = stu && !isTeacher ? getStudentTrackTexts(stu) : state.texts;
-      const myNext = stu && !isTeacher ? nextPortion(stu) : null;
+      const myNext = stu && !isTeacher ? currentPortion(stu) : null;
       if (part === 'lessons') return top;
       return `
         ${!isTeacher && stu ? `
@@ -3091,7 +3107,7 @@
               <div>
                 <label class="field-label" for="subTextId">المنظومة</label>
                 <select id="subTextId">
-                  ${subTexts.map(t => `<option value="${t.id}" ${myNext && myNext.text.id === t.id ? 'selected' : ''}>${esc(t.title)}</option>`).join('')}
+                  ${(myNext && !subTexts.includes(myNext.text) ? [myNext.text, ...subTexts] : subTexts).map(t => `<option value="${t.id}" ${myNext && myNext.text.id === t.id ? 'selected' : ''}>${esc(t.title)}</option>`).join('')}
                 </select>
               </div>
               <div>
