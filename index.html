@@ -900,6 +900,24 @@
     .next-tag { display: inline-block; background: #fff; color: #7c5609; border-radius: 99px; padding: 5px 14px; font-weight: 800; font-size: 15px; margin-top: 4px; }
     .rung-secret { width: 100%; text-align: center; border: 2px dashed var(--gold-border); border-radius: 14px; padding: 14px; color: #8c6b22; font-weight: 700; background: #fffaf0; }
 
+    .rank-counter { width: 100%; justify-content: flex-start; gap: 14px; background: #fff; border: 2px solid; border-radius: 18px; padding: 10px 16px; box-shadow: var(--shadow); text-align: right; }
+    .rank-counter svg { flex-shrink: 0; }
+    .rc-text { display: flex; flex-direction: column; gap: 2px; color: var(--text-main); font-size: 17px; }
+    .rc-text small { font-size: 14px; color: var(--text-muted); }
+    .rc-text strong { font-size: 24px; font-family: var(--font-book); }
+    #burst.charge { background: radial-gradient(circle at 50% 45%, #14513a, #04130c 70%); }
+    .charge-star { font-size: 90px; animation: chargeUp 1.7s ease-in both; }
+    #burst.rankup { animation: quake 0.7s linear 2; }
+    .burst-ring { position: absolute; left: 50%; top: 45%; width: 60px; height: 60px; margin: -30px 0 0 -30px; border: 10px solid #ffe79a; border-radius: 50%; animation: ringOut 1.5s ease-out both; }
+    .burst-ring.r2 { animation-delay: 0.25s; } .burst-ring.r3 { animation-delay: 0.5s; }
+    .rankup-stars { font-size: 46px; min-height: 60px; }
+    .rankup-stars span { display: inline-block; animation: popIn 0.5s cubic-bezier(.2,2,.4,1) both; }
+    .burst-card .rankup-title { display: inline-block; border: 4px solid #ffe79a; border-radius: 22px; padding: 8px 26px; font-size: 42px; margin: 10px 0 14px; box-shadow: 0 0 50px rgba(255, 214, 92, 0.8); }
+    @keyframes chargeUp { 0% { transform: scale(0.3) rotate(0); opacity: 0.3; } 80% { transform: scale(1.7) rotate(700deg); filter: drop-shadow(0 0 50px #ffd54a); } 100% { transform: scale(0.1) rotate(900deg); } }
+    @keyframes quake { 0%, 100% { transform: translate(0); } 15% { transform: translate(-9px, 6px); } 30% { transform: translate(8px, -7px); } 45% { transform: translate(-7px, -5px); } 60% { transform: translate(6px, 7px); } 80% { transform: translate(-4px, 3px); } }
+    @keyframes ringOut { from { transform: scale(0.2); opacity: 1; } to { transform: scale(26); opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) { #burst.rankup { animation: none; } .burst-ring { display: none; } }
+
     /* Teacher's balance editor */
     .bal-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid #f0e8d6; }
     .bal-label { font-weight: 700; font-size: 15px; min-width: 0; }
@@ -2277,6 +2295,7 @@
             </div>
           ` : ''}
         </div>
+        ${stu ? rankCounterHtml(stu) : ''}
         <div class="tiles kid">${tiles(navItems)}</div>
       `;
     }
@@ -2402,7 +2421,7 @@
       let was = null;
       try { was = JSON.parse(safeStorageGet(key) || 'null'); } catch (e) {}
       const save = () => safeStorageSet(key, JSON.stringify(now));
-      if (was && was.text === now.text && was.i === now.i) return false;
+      if (was && was.text === now.text && was.i === now.i) return checkRankUp(stu);
       if (was && !cloudReady) return false; // the copy on this device may be old
       const old = was && m.done.find(t => t.id === was.text);
       if (old) { openTreasure(old, m, save); return true; }
@@ -2415,6 +2434,15 @@
         setTimeout(() => { closeBurst(); if (activeTab === 'map') render(); }, 2600);
         return true;
       }
+      return checkRankUp(stu);
+    }
+
+    function checkRankUp(stu) {
+      const key = 'hurras_rank_seen_' + stu.id, rank = getStudentStats(stu).rank, seen = safeStorageGet(key);
+      if (seen === rank.key || (seen && !cloudReady)) return false;
+      const order = ['none', ...getRanks().slice().sort(rankSort).map(r => r.key)], was = order.indexOf(seen), save = () => safeStorageSet(key, rank.key);
+      if (seen && was >= 0 && order.indexOf(rank.key) > was) { openRankUp(stu, save); return true; }
+      save();
       return false;
     }
 
@@ -2466,7 +2494,7 @@
       } catch (e) {}
     }
 
-    function fireworks(cv, bursts, ms) {
+    function fireworks(cv, bursts, ms, power = 1) {
       if (!cv || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
       const w = cv.width = innerWidth, h = cv.height = innerHeight, g = cv.getContext('2d'), ps = [], t0 = performance.now();
       const colors = ['#ffd54a', '#ff6b6b', '#4dd4ac', '#5aa9ff', '#ff9ff3', '#ffffff', '#ffa94d'];
@@ -2476,8 +2504,8 @@
           ps.push({ x, y, vx: Math.cos(a) * q, vy: Math.sin(a) * q - 2, r: 3 + Math.random() * 6, c: colors[i % colors.length], s: Math.random() * 6, life: 1, star: i % 3 === 0 });
         }
       };
-      boom(w / 2, h * 0.45, 150, Math.min(w, h) / 45);
-      for (let k = 1; k < bursts; k++) setTimeout(() => { if (cv.isConnected) boom(w * (0.15 + Math.random() * 0.7), h * (0.12 + Math.random() * 0.45), 60, Math.min(w, h) / 75); }, 250 + k * 450);
+      boom(w / 2, h * 0.45, 150 * power, Math.min(w, h) / 45 * (power > 1 ? 1.5 : 1));
+      for (let k = 1; k < bursts; k++) setTimeout(() => { if (cv.isConnected) boom(w * (0.15 + Math.random() * 0.7), h * (0.12 + Math.random() * 0.45), 60 * (power > 1 ? 1.4 : 1), Math.min(w, h) / (power > 1 ? 58 : 75)); }, 250 + k * 450);
       let prev = t0;
       (function frame(now) {
         if (!cv.isConnected) return;
@@ -2559,6 +2587,7 @@
           ` : ''}
         </div>
 
+        ${isTeacher ? '' : rankCounterHtml(stu)}
         ${isTeacher ? renderFridayCards(stu, st, isTeacher) : ''}
 
         ${!isTeacher ? renderMyStage(stu, st) : st.trackTexts.map(text => {
@@ -3545,6 +3574,79 @@
        RANK LADDER & RULES (سُلَّم الألقاب وقوانين تحدّي الحُفّاظ)
     ===================================================================== */
 
+    function versesCount(n) {
+      return n === 1 ? 'بيت واحد' : n === 2 ? 'بيتان' : n + (n % 100 >= 3 && n % 100 <= 10 ? ' أبيات' : n % 100 > 10 ? ' بيتاً' : ' بيت');
+    }
+
+    /* How far the student is from his next title */
+    function rankProgress(stu) {
+      const st = getStudentStats(stu), order = getRanks().slice().sort(rankSort), at = order.findIndex(r => r.key === st.rank.key);
+      const next = order[at + 1] || null;
+      if (!next) return { st, next: null, left: 0, pct: 100 };
+      const from = at < 0 ? 0 : Number(order[at].min) || 0, to = next.key === 'crown' ? st.trackTotal : Number(next.min);
+      return { st, next, left: Math.max(0, to - st.totalVerses), pct: Math.max(0, Math.min(100, (st.totalVerses - from) / Math.max(1, to - from) * 100)) };
+    }
+
+    function rankCounterHtml(stu) {
+      const p = rankProgress(stu);
+      if (!p.next) return '';
+      const color = p.next.key === 'crown' ? RANK_COLORS.crown : rankColor(p.next), C = 2 * Math.PI * 42;
+      return `
+        <button type="button" class="rank-counter" style="border-color:${color};" onclick="setTab('ladder')">
+          <svg viewBox="0 0 100 100" width="96" height="96" aria-hidden="true">
+            <circle cx="50" cy="50" r="42" fill="none" stroke="#efe6d0" stroke-width="11"/>
+            <circle cx="50" cy="50" r="42" fill="none" stroke="${color}" stroke-width="11" stroke-linecap="round" stroke-dasharray="${(C * p.pct / 100).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 50 50)"/>
+            <text x="50" y="${p.left ? 61 : 63}" text-anchor="middle" font-size="${p.left > 99 ? 28 : 34}" font-weight="800" fill="${color}">${p.left || '✓'}</text>
+          </svg>
+          <span class="rc-text">
+            <small>🎯 لقبك التالي</small>
+            <strong style="color:${color};">${esc(p.next.title)}</strong>
+            <span>${p.left ? `بقي لك ${versesCount(p.left)}${p.left <= 3 ? ' فقط! 🔥' : ''}` : 'بقي اعتماد ختم متونك'}</span>
+          </span>
+        </button>`;
+    }
+
+    // The biggest surprise of all: a new title
+    function openRankUp(stu, save) {
+      const box = document.getElementById('burst'), p = rankProgress(stu), rank = p.st.rank, order = getRanks().slice().sort(rankSort), stars = order.findIndex(r => r.key === rank.key) + 1;
+      save();
+      box.className = 'open charge';
+      box.innerHTML = '<div class="charge-star">⭐</div><div class="burst-small chest-hint">شيء عظيم قادم...</div>';
+      burstRumble();
+      setTimeout(() => {
+        if (!box.classList.contains('charge')) return;
+        box.className = 'open reveal rankup';
+        box.innerHTML = `
+          <div class="burst-rays"></div>
+          <div class="burst-ring" style="border-color:${rank.color};"></div><div class="burst-ring r2"></div><div class="burst-ring r3" style="border-color:${rank.color};"></div>
+          <canvas></canvas><div class="burst-flash"></div>
+          <div class="burst-card">
+            <div class="rankup-stars">${rank.key === 'crown' ? '👑' : Array.from({ length: stars }, (_, k) => `<span style="animation-delay:${0.5 + k * 0.22}s;">⭐</span>`).join('')}</div>
+            <div class="burst-small">مبارك يا ${esc(stu.name)}! صرتَ</div>
+            <div class="burst-title book-font rankup-title" style="background:${rank.color};">${esc(rank.title)}</div>
+            <div style="font-size:19px; margin-bottom:16px;">حفظتَ ${versesCount(p.st.totalVerses)}، ما شاء الله!</div>
+            <button type="button" class="btn-gold big-btn" onclick="closeBurst();setTab('ladder')">💪 إلى اللقب التالي</button>
+          </div>`;
+        if (!p.next) box.querySelector('.big-btn').textContent = 'الحمد لله';
+        burstSound(14);
+        fireworks(box.querySelector('canvas'), 16, 9000, 2);
+        if (navigator.vibrate) try { navigator.vibrate([80, 40, 80, 40, 80, 40, 400]); } catch (e) {}
+      }, 1700);
+    }
+
+    function burstRumble() { // a low rumble that grows before the blast
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext, c = chime.ctx || (chime.ctx = new AC());
+        c.resume();
+        const len = Math.floor(c.sampleRate * 1.7), buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (i / len) ** 2;
+        const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+        src.buffer = buf; f.type = 'lowpass'; f.frequency.value = 160; g.gain.value = 1;
+        src.connect(f).connect(g).connect(c.destination);
+        src.start();
+      } catch (e) {}
+    }
+
     function renderLadderView() {
       const isTeacher = session.role === 'teacher';
       const activeStu = getActiveStudent();
@@ -3575,7 +3677,7 @@
       const rules = state.rules.filter(x => !secret.some(q => String(x).includes(q.title.replace(/^الحافظ\s+/, ''))));
       const leftFor = lv => {
         const n = (lv.key === 'crown' ? myStats.trackTotal : lv.min) - myStats.totalVerses;
-        return n < 1 ? 'بقي اعتماد ختم متونك' : `بقي لك ${n === 1 ? 'بيت واحد' : n === 2 ? 'بيتان' : n + (n % 100 >= 3 && n % 100 <= 10 ? ' أبيات' : n % 100 > 10 ? ' بيتاً' : ' بيت')}`;
+        return n < 1 ? 'بقي اعتماد ختم متونك' : 'بقي لك ' + versesCount(n);
       };
 
       return `
@@ -3739,15 +3841,6 @@
       document.body.setAttribute('data-rank', rank.key);
       if (!RANK_COLORS[rank.key]) { // an added title: a light tint of its colour
         document.body.style.backgroundColor = 'rgb(' + [1, 3, 5].map(i => Math.round(255 - (255 - parseInt(rank.color.slice(i, i + 2), 16)) * 0.15)).join(',') + ')';
-      }
-      const k = 'hurras_rank_seen_' + stu.id;
-      const seen = safeStorageGet(k);
-      if (seen === rank.key) return;
-      safeStorageSet(k, rank.key);
-      const order = ['none', ...getRanks().slice().sort(rankSort).map(r => r.key)];
-      const was = order.indexOf(seen || 'none');
-      if (was >= 0 && order.indexOf(rank.key) > was) {
-        setTimeout(() => showToast(`🎉 مبارك! وصلتَ إلى «${rank.title}»`), 2200);
       }
     }
 
