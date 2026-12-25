@@ -2441,8 +2441,8 @@
             <button type="button" class="btn-soft" style="width:100%; margin-top:12px;" onclick="openShareModal()">
               🌐 فتح في Google Chrome ومشاركة الرابط
             </button>
-            ${getClassKey() ? '' : `<button type="button" class="btn-gold" style="width:100%; margin-top:12px; min-height:48px;" onclick="openBringBack()">↩️ استرجاع بيانات الحلقة</button>
-            <p class="join-hint">إن كنت طالباً فافتح «رابط الحلقة» الذي أرسله لك المعيّد ليرتبط جهازك ببيانات الحلقة.</p>`}
+            <button type="button" class="${getClassKey() ? 'btn-soft' : 'btn-gold'}" style="width:100%; margin-top:12px; min-height:48px;" onclick="openBringBack()">↩️ استرجاع بيانات الحلقة</button>
+            ${getClassKey() ? '' : `<p class="join-hint">إن كنت طالباً فافتح «رابط الحلقة» الذي أرسله لك المعيّد ليرتبط جهازك ببيانات الحلقة.</p>`}
           </div>
         </div>
       `;
@@ -4606,6 +4606,7 @@ park: { charge: '🎡', hint: 'مدينة الألعاب تفتح أبوابها
             <hr style="border:none; border-top:1px solid #eee4cf; margin:18px 0;" />
             <h4 style="margin:0 0 8px; color:var(--emerald);">النسخ الاحتياطي ونقل البيانات</h4>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button class="btn-gold btn-sm" onclick="openBringBack()">↩️ استرجاع بيانات حلقة سابقة</button>
               <button class="btn-outline btn-sm" onclick="exportBackup()">⬇️ تصدير نسخة احتياطية (JSON)</button>
               <label class="btn btn-soft btn-sm" style="cursor:pointer;">
                 ⬆️ استيراد نسخة احتياطية
