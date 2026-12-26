@@ -4275,6 +4275,7 @@ ${spans.length ? `
                                 <input id="subRange" type="${spans.length && !reciteDraft.other ? 'hidden' : 'text'}" value="${esc(reciteDraft.range)}" oninput="reciteDraft.range=this.value" placeholder="${chosen ? reciteHint(chosen.text.id) : 'اكتب اسم المتن والأبيات (اختياري)'}" />
               </div>
             </div>
+            ${reciteManners(chosen && chosen.text)}
             <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:12px;">
               <button type="button" class="btn-${isRecording ? 'danger' : 'gold'} big-btn" onclick="toggleRecording()">
                 ${isRecording ? '⏹ أوقف التسجيل' : clips.length ? '🎙️ سجّل مرة أخرى' : '🎙️ سجّل صوتك'}
@@ -4393,6 +4394,20 @@ ${esc(sub.feedback || '')}</textarea>
     }
 
     let recordingOf = null; // what was chosen when the recording began
+
+    // Is the poet living or dead? The teacher can change it in the poem's window
+    const POETS = { munirah: 'alive', akhlaq: 'alive', tawheed: 'alive', rawh: 'alive', lamiyah: 'dead', tuhfah: 'dead', haiyah: 'dead', miiyah: 'dead' };
+    const poetOf = t => !t ? '' : t.poet || POETS[t.id] || (/^الروح والريحان/.test(t.title || '') ? 'alive' : '');
+
+    function reciteManners(t) {
+      const is = poetOf(t), say = is === 'alive' ? 'قال الناظم وفّقه الله وأعانه:' : is === 'dead' ? 'قال الناظم رحمه الله:' : '';
+      return `
+        <div style="background:#fff9eb; border:1.5px solid var(--gold-border); border-radius:14px; padding:12px 14px; margin-bottom:12px; line-height:1.9;">
+          <strong style="color:var(--emerald);">🌿 من أدب الطالب</strong>
+          <div style="font-size:15.5px;">أن يبتدئ المتن بالبسملة: «بسم الله الرحمن الرحيم»، ثم يقول: «قال الناظم»، ويسأل الله له التوفيق والإعانة إن كان حيّاً، ويترحّم عليه إن كان ميتاً، ثم يشرع بما قال.</div>
+          ${say ? `<div class="book-font" style="font-size:20px; font-weight:700; color:var(--emerald-dark); border-top:1px dashed var(--gold-border); margin-top:8px; padding-top:8px;">قل: بسم الله الرحمن الرحيم، ${say}</div>` : ''}
+        </div>`;
+    }
 
     function reciteSpans(c) {
       if (!c.from) return [];
@@ -6105,6 +6120,10 @@ ${esc(sub.feedback || '')}</textarea>
               <input id="txAuthor" value="${esc(t ? t.author : '')}" />
             </div>
             <div>
+              <label class="field-label" for="txPoet">الدعاء للناظم عند التسميع</label>
+              <select id="txPoet">${[['none', 'لم يُحدَّد'], ['alive', 'حيّ: وفّقه الله وأعانه'], ['dead', 'متوفّى: رحمه الله']].map(([k, n]) => `<option value="${k}" ${(poetOf(t) || 'none') === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
+            </div>
+            <div>
               <label class="field-label" for="txMeter">البحر</label>
               <input id="txMeter" value="${esc(t ? t.meter : 'الرجز')}" />
             </div>
@@ -6153,14 +6172,14 @@ ${esc(sub.feedback || '')}</textarea>
       if (!title) return showToast('اكتب اسم المنظومة');
       const shortTitle = document.getElementById('txShort').value.trim() || title;
       const author = document.getElementById('txAuthor').value.trim();
-      const meter = document.getElementById('txMeter').value.trim();
+      const meter = document.getElementById('txMeter').value.trim(), poet = document.getElementById('txPoet').value;
       const verses = Math.max(1, Number(normalizeDigits(document.getElementById('txVerses').value)) || 1);
       const audience = document.getElementById('txAudience').value.trim();
       const content = tidyVerses(document.getElementById('txContent').value, verses).join('\n');
       if (t) {
-        Object.assign(t, { title, shortTitle, author, meter, verses, audience, content, halfRecite: verses > 50 });
+        Object.assign(t, { title, shortTitle, author, poet, meter, verses, audience, content, halfRecite: verses > 50 });
       } else {
-        state.texts.push({ id: 'tx_' + Date.now(), title, shortTitle, author, meter, verses, audience, category: 'عام', halfRecite: verses > 50, content, audioUrl: '', pdfUrl: '' });
+        state.texts.push({ id: 'tx_' + Date.now(), title, shortTitle, author, poet, meter, verses, audience, category: 'عام', halfRecite: verses > 50, content, audioUrl: '', pdfUrl: '' });
       }
       saveState();
       closeModal();
