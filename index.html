@@ -6040,6 +6040,7 @@
 
     function stopSegEditor() {
       stopSend();
+      if (sgRec) { sgRec.cancelled = true; try { sgRec.recorder.stop(); } catch (e) {} sgRec = null; }
       if (!segEd) return;
       if (segEd.cancel) { segEd.cancel(); segEd.cancel = null; }
       if (segEd.rec) { segEd.rec.cancelled = true; try { segEd.rec.recorder.stop(); } catch (e) {} segEd.rec = null; }
@@ -6083,7 +6084,7 @@
       const pick = textId || (state.texts[0] || {}).id;
       openModal(`
         <div class="modal-head">
-          <h3 class="sec-title" style="margin:0;">✂️ تقسيم صوت إلى أبيات</h3>
+          <h3 class="sec-title" style="margin:0;">🎙️ تسجيل صوت</h3>
           <button type="button" class="btn-soft btn-sm" onclick="closeModal()" aria-label="إغلاق">✕</button>
         </div>
         <div style="display:flex; flex-direction:column; gap:14px;">
@@ -6099,8 +6100,10 @@
             <label class="field-label" for="sgFirst">أول بيت في المقطع رقمه</label>
             <input id="sgFirst" type="number" inputmode="numeric" min="1" value="1" />
           </div>
-          <label class="btn btn-gold" style="cursor:pointer; text-align:center;">
-            📁 رفع ملف صوتي
+          <button type="button" id="sgRecBtn" class="btn-gold big-btn" onclick="segFromMic()">🎙️ سجّل بصوتك الآن</button>
+          <div id="sgRecNote" role="status" style="text-align:center; font-weight:700; font-size:14.5px; color:var(--text-muted);">اقرأ الأبيات متتابعة، وقف وقفة قصيرة بعد كل بيت ليسهل تقسيمها.</div>
+          <label class="btn btn-soft" style="cursor:pointer; text-align:center;">
+            📁 أو ارفع ملفاً صوتياً
             <input type="file" accept="audio/*,video/mp4,.mp3,.m4a,.wav,.aac,.ogg" style="display:none;" onchange="segFromFile(event)" />
           </label>
         </div>
@@ -6125,6 +6128,38 @@
       if (!file) return null;
       if (file.size > 150 * 1024 * 1024) { showToast('حجم الملف كبير (الحد 150 ميجا).'); return null; }
       return file;
+    }
+
+    // A new recording made here; when it stops it opens in the cutter like an uploaded file
+    let sgRec = null;
+    async function segFromMic() {
+      if (sgRec) { try { sgRec.recorder.stop(); } catch (e) {} return; }
+      // checked before recording, so a finished recording is never lost over a missing field
+      const name = document.getElementById('sgVoice'), firstInp = document.getElementById('sgFirst'), poem = getTextById(document.getElementById('sgText').value);
+      if (!name.value.trim()) name.value = state.settings.teacherName || 'المعيّد';
+      if (poem && Number(normalizeDigits(firstInp.value)) > Number(poem.verses)) return showToast(`«${poem.shortTitle || poem.title}» فيها ${poem.verses} بيتاً فقط.`);
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') return showToast('التسجيل لا يعمل هنا؛ افتح التطبيق في Safari أو Google Chrome، أو ارفع ملفاً.');
+      let stream;
+      try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+      catch (e) { return showToast('تعذّر الوصول للميكروفون؛ اسمح للمتصفح باستخدامه أو ارفع ملفاً.'); }
+      const btn = document.getElementById('sgRecBtn'), note = document.getElementById('sgRecNote');
+      if (!btn || sgRec) return stream.getTracks().forEach(t => t.stop());
+      const mime = pickRecorderMime(), chunks = [], recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+      const rec = sgRec = { recorder, cancelled: false }, t0 = Date.now();
+      rec.tick = setInterval(() => { note.textContent = `🔴 يسجّل الآن.. ${fmtT((Date.now() - t0) / 1000, 0)}`; }, 300);
+      recorder.ondataavailable = x => { if (x.data.size) chunks.push(x.data); };
+      recorder.onstop = () => {
+        clearInterval(rec.tick);
+        stream.getTracks().forEach(t => t.stop());
+        if (sgRec === rec) sgRec = null;
+        if (rec.cancelled || !btn.isConnected) return;
+        if (!name.value.trim()) name.value = state.settings.teacherName || 'المعيّد';
+        if (poem && Number(normalizeDigits(firstInp.value)) > Number((getTextById(document.getElementById('sgText').value) || poem).verses)) firstInp.value = 1;
+        segNew({ kind: 'file', blob: new Blob(chunks, { type: recorder.mimeType || mime || 'audio/webm' }), name: 'تسجيل صوت' });
+      };
+      recorder.start();
+      btn.className = 'btn-danger big-btn';
+      btn.textContent = '⏹ أنهيت، قسّمه إلى أبيات';
     }
 
     function segFromFile(e) {
