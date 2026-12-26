@@ -1735,6 +1735,110 @@
       }
     }
 
+    /* ---------- Without internet: lessons are kept on the phone, recitations wait in it ---------- */
+    let boxDb = null;
+    const savedAudio = new Set(); // ids whose sound is kept on this phone
+    let outbox = [], outboxBusy = false, keepBusy = false; // outbox: [{ id, sub, media }]
+
+    function openBox() {
+      return boxDb = boxDb || new Promise((done, fail) => {
+        const q = indexedDB.open('naqsh', 1);
+        q.onupgradeneeded = () => { q.result.createObjectStore('audio'); q.result.createObjectStore('outbox'); };
+        q.onsuccess = () => done(q.result);
+        q.onerror = () => { boxDb = null; fail(q.error); };
+      });
+    }
+
+    async function boxDo(store, mode, work) {
+      const db = await openBox();
+      return new Promise((done, fail) => {
+        const t = db.transaction(store, mode), q = work(t.objectStore(store));
+        t.oncomplete = () => done(q && q.result);
+        t.onerror = t.onabort = () => fail(t.error);
+      });
+    }
+
+    // The sound from this phone if it is here, otherwise from the cloud. '' means the file no longer exists
+    async function fetchAudio(id, keep) {
+      try {
+        const d = await boxDo('audio', 'readonly', o => o.get(id));
+        if (isPlayableAudio(d)) return d;
+      } catch (e) {}
+      const res = await fetch(mediaEndpoint(id) + '?t=' + Date.now(), { cache: 'no-store' });
+      if (!res.ok) throw new Error('media');
+      const m = await res.json(), d = m && isPlayableAudio(m.data) ? m.data : '';
+      if (d && keep) try { await boxDo('audio', 'readwrite', o => o.put(d, id)); savedAudio.add(id); } catch (e) {}
+      return d;
+    }
+
+    function lessonAudioId(l) { // the sound this lesson will play for him
+      if (l.audioId) return l.audioId;
+      const all = voicesFor(l.textId, l.from, l.to, l.recId), pick = l.recId || safeStorageGet(voicePrefKey(l.textId));
+      const v = all.find(x => x.id === pick) || all[0];
+      return v && v.kind !== 'yt' ? v.audioId : '';
+    }
+
+    // Every student who uses this phone finds his present lesson and his latest ones on it
+    async function keepLessons() {
+      if (keepBusy || !cloudReady || !session || session.role !== 'student' || navigator.onLine === false) return;
+      keepBusy = true;
+      try {
+        const listKey = 'naqsh_phone_students';
+        let who = [];
+        try { who = JSON.parse(safeStorageGet(listKey) || '[]'); } catch (e) {}
+        who = [session.studentId, ...who.filter(x => x !== session.studentId)].slice(0, 6);
+        safeStorageSet(listKey, JSON.stringify(who));
+        const want = new Set();
+        who.map(id => state.students.find(x => x.id === id)).filter(Boolean).forEach(st => {
+          const p = currentPortion(st), now = (p && p.lesson) || lessonForPortion(st, p);
+          [now, ...lessonsOf(st).slice(0, 5)].filter(Boolean).forEach(l => { const id = lessonAudioId(l); if (id) want.add(id); });
+        });
+        let news = false;
+        for (const id of want) {
+          if (savedAudio.has(id)) continue;
+          await fetchAudio(id, true);
+          news = news || savedAudio.has(id);
+        }
+        for (const id of Array.from(savedAudio)) {
+          if (!want.has(id)) { await boxDo('audio', 'readwrite', o => o.delete(id)); savedAudio.delete(id); }
+        }
+        if (news && activeTab === 'lessons') softRender();
+      } catch (e) {}
+      keepBusy = false;
+    }
+
+    async function loadBox() {
+      try {
+        (await boxDo('audio', 'readonly', o => o.getAllKeys())).forEach(id => savedAudio.add(id));
+        outbox = await boxDo('outbox', 'readonly', o => o.getAll());
+        if (outbox.length || savedAudio.size) softRender();
+        if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+      } catch (e) {}
+    }
+
+    // Sends what is waiting, oldest first; the teacher is told only after the sound itself has arrived
+    async function flushOutbox() {
+      if (outboxBusy || !outbox.length || !cloudReady) return;
+      outboxBusy = true;
+      let sent = 0;
+      for (const x of outbox.slice()) {
+        if (!state.students.some(st => st.id === x.sub.studentId)) continue; // another class
+        if (!state.submissions.some(y => y.id === x.id)) {
+          if (!await putMedia(x.sub.audioId, x.media)) break;
+          if (!state.submissions.some(y => y.id === x.id)) state.submissions.unshift(x.sub);
+          saveState();
+        }
+        outbox = outbox.filter(y => y.id !== x.id);
+        try { await boxDo('outbox', 'readwrite', o => o.delete(x.id)); } catch (e) {}
+        sent++;
+      }
+      outboxBusy = false;
+      if (sent) {
+        softRender();
+        if (!submittingRecitation) showToast('عاد الإنترنت، ووصل تسميعك إلى المعيّد ✓');
+      }
+    }
+
     function deleteMedia(id) {
       if (!id) return;
       delete mediaCache[id];
@@ -1750,11 +1854,7 @@
       mediaLoading[id] = true;
       render();
       try {
-        const res = await fetch(mediaEndpoint(id) + '?t=' + Date.now(), { cache: 'no-store' });
-        const d = res.ok ? await res.json() : null;
-        if (d && isPlayableAudio(d.data)) mediaCache[id] = d.data;
-        else if (res.ok) mediaCache[id] = '';
-        else showToast('تعذّر تحميل الصوت، تأكد من اتصال الإنترنت.');
+        mediaCache[id] = await fetchAudio(id);
       } catch (e) {
         showToast('تعذّر تحميل الصوت، تأكد من اتصال الإنترنت.');
       }
@@ -1985,13 +2085,15 @@
     function initCloudSync() {
       if (rtdbPollTimer) { clearInterval(rtdbPollTimer); rtdbPollTimer = null; }
       loadSyncBase();
+      loadBox();
       pullFromRtdb(true);
       pullMessages();
       let n = 0;
       rtdbPollTimer = setInterval(() => {
         if (document.hidden) return;
         pullFromRtdb(!cloudReady);
-        if (n++ % 3 === 0) pullMessages();
+        flushOutbox();
+        if (n++ % 3 === 0) { pullMessages(); keepLessons(); }
       }, 5000);
       document.addEventListener('visibilitychange', () => { if (!document.hidden) { pullFromRtdb(!cloudReady); pullMessages(); } });
       window.addEventListener('online', () => pullFromRtdb(!cloudReady));
@@ -3733,6 +3835,7 @@
             ${l ? `
                 <div class="book-font" style="font-size:24px; font-weight:700; color:var(--emerald-dark); margin-bottom:10px;">${esc(portionLabel(l.textId, l.from, l.to))}</div>
                 ${lessonPlayerHtml(l, 'استمع إلى درسك', true)}
+                ${savedAudio.has(lessonAudioId(l)) ? '<div style="font-size:13.5px; color:var(--emerald); margin-top:6px;">✓ محفوظ في جهازك، يعمل بلا إنترنت</div>' : ''}
                 ${writtenVerses(l.textId, l.from, l.to)}`
               : p && p.done ? `<p style="margin:0;">أتممت حفظ «${esc(p.text.title)}»، ما شاء الله! بانتظار اعتماد المعيّد للختم.</p>`
               : '<p style="margin:0; font-size:17px;">لا درس جديد الآن. راجع محفوظك حتى يرسل لك المعيّد درسك 🌟</p>'}
@@ -3804,6 +3907,8 @@
               <span>لم يسمّع اليوم: ${notRecitedToday().map(x => esc(x.name)).join('، ')}</span>
               <button class="btn-gold btn-sm" onclick="startReminder()">🔔 نبّههم الآن</button>
             </div>` : ''}
+          ${isTeacher || !stu ? '' : outbox.filter(x => x.sub.studentId === stu.id).map(x => `
+            <div class="note-warn" style="margin-bottom:12px;">⏳ تسميع ${esc((getTextById(x.sub.textId) || {}).shortTitle || '')} ${x.sub.verseRange ? `(${esc(x.sub.verseRange)})` : ''} محفوظ في جهازك، ويُرسل وحده عند عودة الإنترنت والتطبيق مفتوح.</div>`).join('')}
           ${!visibleSubs.length ? '<p style="color:var(--text-muted); margin:0;">لا توجد تسميعات مرسلة حتى الآن.</p>' : `
             <div style="display:flex; flex-direction:column; gap:12px;">
               ${visibleSubs.slice(0, subsShown).map(sub => {
@@ -3906,42 +4011,31 @@
       if (!recordedAudioDataUrl) {
         return showToast('سجّل صوتك أولاً 🎙️');
       }
-      let audioId = '';
-      if (recordedAudioDataUrl) {
-        submittingRecitation = true;
+      submittingRecitation = true;
+      render();
+      const audio = recordedAudioDataUrl, audioId = newMediaId('su'), id = newMediaId('sub');
+      const item = {
+        id,
+        sub: { id, studentId: stu.id, studentName: stu.name, textId, verseRange, note, audioId, createdAt: Date.now(), status: 'pending', feedback: '' },
+        media: { dataUrl: audio, name: 'تسميع ' + stu.name, size: Math.round(audio.length * 0.75), type: (audio.match(/^data:([^;,]+)/) || [])[1] || '' }
+      };
+      // kept on the phone first, so that neither a weak network nor closing the app can lose it
+      let kept = true;
+      try { await boxDo('outbox', 'readwrite', o => o.put(item, id)); } catch (e) { kept = false; }
+      outbox.push(item);
+      if (navigator.onLine !== false) await Promise.race([flushOutbox(), new Promise(ok => setTimeout(ok, kept ? 25000 : 120000))]);
+      submittingRecitation = false;
+      const waiting = outbox.some(x => x.id === id);
+      if (waiting && !kept) {
+        outbox = outbox.filter(x => x.id !== id);
         render();
-        audioId = newMediaId('su');
-        const audio = recordedAudioDataUrl;
-        const ok = await putMedia(audioId, {
-          dataUrl: audio,
-          name: 'تسميع ' + stu.name,
-          size: Math.round(audio.length * 0.75),
-          type: (audio.match(/^data:([^;,]+)/) || [])[1] || ''
-        });
-        submittingRecitation = false;
-        if (!ok) {
-          render();
-          return showToast('تعذّر رفع التسجيل، تأكد من اتصال الإنترنت ثم أعد الإرسال.');
-        }
-        mediaCache[audioId] = audio;
+        return showToast('تعذّر رفع التسجيل، تأكد من اتصال الإنترنت ثم أعد الإرسال.');
       }
-      state.submissions.unshift({
-        id: newMediaId('sub'),
-        studentId: stu.id,
-        studentName: stu.name,
-        textId,
-        verseRange,
-        note,
-        audioId,
-        createdAt: Date.now(),
-        status: 'pending',
-        feedback: ''
-      });
+      mediaCache[audioId] = audio;
       recordedAudioDataUrl = '';
       reciteDraft.text = reciteDraft.range = '';
-      saveState();
       render();
-      showToast('تم إرسال تسميعك للمعيّد بنجاح!');
+      showToast(waiting ? 'حُفظ تسميعك في الجهاز، ويُرسل وحده عند عودة الإنترنت' : 'تم إرسال تسميعك للمعيّد بنجاح!');
     }
 
     let subsShown = 15;
@@ -5754,10 +5848,9 @@
     async function recitationSource(r, boxId, startAt) {
       if (r.kind === 'yt') return openYouTubeSource(boxId, r.videoId, startAt);
       if (!mediaCache[r.audioId]) {
-        const res = await fetch(mediaEndpoint(r.audioId) + '?t=' + Date.now(), { cache: 'no-store' });
-        const d = res.ok ? await res.json() : null;
-        if (!d || !isPlayableAudio(d.data)) throw new Error('media');
-        mediaCache[r.audioId] = d.data;
+        const d = await fetchAudio(r.audioId);
+        if (!d) throw new Error('media');
+        mediaCache[r.audioId] = d;
       }
       return openAudioSource(dataUrlToBlob(mediaCache[r.audioId]));
     }
@@ -8067,10 +8160,9 @@
       btn.textContent = '⏳ جارٍ تحميل الصوت...';
       try {
         if (!mediaCache[id]) {
-          const res = await fetch(mediaEndpoint(id) + '?t=' + Date.now(), { cache: 'no-store' });
-          const d = res.ok ? await res.json() : null;
-          if (!d || !isPlayableAudio(d.data)) throw new Error('media');
-          mediaCache[id] = d.data;
+          const d = await fetchAudio(id);
+          if (!d) throw new Error('media');
+          mediaCache[id] = d;
         }
         const a = document.createElement('audio');
         a.controls = true;
