@@ -1058,6 +1058,7 @@
     .no-gap .login-form > *, .no-gap .nav-list > *, .no-gap .content > *, .no-gap .stat-card > *, .no-gap .ladder-wrap > *, .no-gap .rc-text > *, .no-gap .tile > * { margin-top: 5px; margin-bottom: 5px; }
     .no-gap [style*="flex"][style*="gap"] > * { margin: 4px; }
     .no-gap [style*="flex-direction:column"][style*="gap"] > * { margin: 5px 0; }
+    textarea.grow { resize: vertical; overflow: hidden; line-height: 1.8; min-height: 84px; width: 100%; }
     @supports not (aspect-ratio: 1 / 1) {
       .tile { min-height: 150px; }
       .yt-frame { height: 236px; }
@@ -2170,7 +2171,7 @@
       const a = document.activeElement, typing = a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.closest('#appRoot');
       const sound = Array.from(document.querySelectorAll('#appRoot audio')).some(x => !x.paused && !x.ended);
       clearTimeout(softWait);
-      const half = Array.from(document.querySelectorAll('#appRoot input, #appRoot textarea')).some(x => !x.getAttribute('oninput') && x.type !== 'file' && (x.type === 'checkbox' ? x.checked !== x.defaultChecked : x.value !== x.defaultValue));
+      const half = Array.from(document.querySelectorAll('#appRoot input, #appRoot textarea')).some(x => (!x.getAttribute('oninput') || x.hasAttribute('data-half')) && x.type !== 'file' && (x.type === 'checkbox' ? x.checked !== x.defaultChecked : x.value !== x.defaultValue));
       if (typing || sound || half || isRecording) { softWait = setTimeout(softRender, 1500); return; }
       render();
     }
@@ -4098,10 +4099,11 @@ ${spans.length ? `
                         ${isPlayableAudio(x.audioData) ? `<audio controls src="${esc(x.audioData)}" style="width:100%; margin:8px 0;"></audio>` : ''}
                         ${x.audioId ? `<div style="margin:8px 0;">${mediaPlayerHtml(x.audioId, 'استماع للتسميع')}</div>` : ''}
                       </div>`).join('')}
-                    ${sub.feedback ? `<div style="background:var(--emerald-light); padding:10px 12px; border-radius:10px; margin-top:8px;"><strong>تقييم المعيّد:</strong> ${esc(sub.feedback)}</div>` : ''}
+                    ${sub.feedback ? `<div style="background:var(--emerald-light); padding:10px 12px; border-radius:10px; margin-top:8px; white-space:pre-line; overflow-wrap:anywhere; line-height:1.8;"><strong>تقييم المعيّد:</strong> ${esc(sub.feedback)}</div>` : ''}
                     ${isTeacher ? `
                       <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap;">
-                        <input id="fb_${sub.id}" type="text" value="${esc(sub.feedback || '')}" placeholder="تقييمك (الفارغ = أحسنت)" style="flex:1; min-width:200px;" aria-label="تقييم المعيّد" />
+                        <textarea id="fb_${sub.id}" class="grow" rows="2" oninput="growBox(this)" data-half placeholder="تقييمك (الفارغ = أحسنت)" style="flex:1 0 100%;" aria-label="تقييم المعيّد">
+${esc(sub.feedback || '')}</textarea>
                         <button class="btn-primary btn-sm" onclick="gradeSubmission('${sub.id}', '${g.map(x => x.id).join(',')}')">حفظ التقييم</button>
                         ${state.students.some(x => x.id === sub.studentId && !x.archived) ? `<button class="btn-gold btn-sm" onclick="selectedStudentId='${sub.studentId}'; setTab('map')">⭐ نجومه</button>` : ''}
                         ${many ? '' : `<button class="btn-danger btn-sm" onclick="deleteSubmission('${sub.id}')">🗑️ حذف</button>`}
@@ -4310,6 +4312,12 @@ ${spans.length ? `
       let seen = [];
       try { seen = JSON.parse(safeStorageGet(gradesKey(id)) || '[]'); } catch (e) {}
       return new Set(state.submissions.filter(x => x.studentId === id && x.gradedAt && !seen.includes(x.id + x.gradedAt)).map(x => x.gradedAt)).size;
+    }
+
+    // The box becomes as tall as what is written in it
+    function growBox(el) {
+      el.style.height = 'auto';
+      el.style.height = el.scrollHeight + el.offsetHeight - el.clientHeight + 'px';
     }
 
     function gradeSubmission(subId, ids = subId) {
@@ -8211,6 +8219,7 @@ ${spans.length ? `
       setTimeout(carveOnOpen, 500);
       setTimeout(carveStars, 900);
       fitVerses(root);
+      root.querySelectorAll('textarea.grow').forEach(growBox);
     }
 
     /* =====================================================================
