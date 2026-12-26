@@ -531,6 +531,17 @@
 
     /* Tables */
     .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 12px; border: 1px solid var(--gold-border); }
+    @media (max-width: 720px) {
+      .table-wrap.cards { overflow: visible; border: 0; }
+      .cards table { background: none; }
+      .cards table, .cards tbody { display: block; }
+      .cards thead { display: none; }
+      .cards tr { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 12px 14px; margin-bottom: 10px; background: #fffdf9; border: 1px solid var(--gold-border); border-radius: 12px; }
+      .cards td { display: block; padding: 0; border: 0; }
+      .cards td[data-l]::before { content: attr(data-l) ': '; color: var(--text-muted); font-size: 13px; }
+      .cards td.wide { flex: 1 0 100%; font-size: 17px; white-space: normal !important; }
+      body[data-role="teacher"] .topbar .page-heading { font-size: 17px; }
+    }
     table { width: 100%; border-collapse: collapse; background: #fff; font-size: 14.5px; }
     th {
       background: var(--emerald);
@@ -1677,7 +1688,6 @@
     }
 
     const DEFAULT_RTDB_URL = 'https://hiras-alkinz-default-rtdb.firebaseio.com';
-    let lastCloudUpdatedAt = 0;
     let rtdbPollTimer = null;
 
     let cloudReady = false; // no upload until this device has read the cloud copy once
@@ -1804,71 +1814,187 @@
       return Array.from(ids);
     }
 
+    /* ---------- Several phones at once: changes are merged, never written over each other ----------
+       syncBase is the last copy this device and the cloud agreed on. What differs from it here was
+       changed here; what differs from it there was changed by someone else. Both are kept. */
+    const SYNC_BASE_KEY = STORAGE_KEY + '_base';
+    let syncBase = null, syncBusy = false, syncAgain = false, syncSeen = null, syncPushedAt = 0;
+
+    const sameJson = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
+    const plainObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+    const rowKey = v => plainObj(v) ? v.id || v.key : undefined;
+    const keyedRows = (...lists) => lists.every(a => a.every(v => rowKey(v) !== undefined)) && lists.some(a => a.length);
+
+    function merge3(base, mine, theirs) {
+      if (sameJson(mine, theirs) || sameJson(theirs, base)) return mine;
+      if (sameJson(mine, base)) return theirs;
+      if (plainObj(mine) && plainObj(theirs)) {
+        const b = plainObj(base) ? base : {}, out = {};
+        new Set([...Object.keys(theirs), ...Object.keys(mine)]).forEach(k => {
+          const inM = k in mine, inT = k in theirs;
+          if (inM && inT) out[k] = merge3(b[k], mine[k], theirs[k]);
+          else if (!(k in b)) out[k] = inM ? mine[k] : theirs[k]; // added on one side; otherwise it was removed on one side
+        });
+        return out;
+      }
+      if (Array.isArray(mine) && Array.isArray(theirs)) {
+        const b = Array.isArray(base) ? base : [];
+        if (keyedRows(b, mine, theirs)) {
+          const map = a => new Map(a.map(v => [rowKey(v), v])), B = map(b), M = map(mine), T = map(theirs);
+          const shared = a => a.map(rowKey).filter(k => B.has(k) && M.has(k) && T.has(k)).join('\n');
+          const lead = shared(mine) !== shared(b) ? mine : theirs, other = lead === mine ? theirs : mine; // who changed the order decides it
+          const keep = k => (M.has(k) && T.has(k)) || !B.has(k);
+          const keys = lead.map(rowKey).filter(keep);
+          other.map(rowKey).forEach((k, n, all) => {
+            if (keys.includes(k) || !keep(k)) return;
+            let at = n - 1;
+            while (at >= 0 && !keys.includes(all[at])) at--;
+            keys.splice(at < 0 ? 0 : keys.indexOf(all[at]) + 1, 0, k);
+          });
+          return keys.map(k => M.has(k) && T.has(k) ? merge3(B.get(k), M.get(k), T.get(k)) : M.get(k) || T.get(k));
+        }
+        if ([...b, ...mine, ...theirs].every(v => typeof v === 'number')) { // verse numbers
+          const all = new Set([...mine, ...theirs]);
+          b.forEach(v => { if (!mine.includes(v) || !theirs.includes(v)) all.delete(v); });
+          return Array.from(all).sort((x, y) => x - y);
+        }
+      }
+      return mine;
+    }
+
+    function setSyncBase(st) {
+      syncBase = JSON.parse(JSON.stringify(st));
+      safeStorageSet(SYNC_BASE_KEY, JSON.stringify({ key: getClassKey(), state: syncBase }));
+    }
+
+    function loadSyncBase() {
+      try {
+        const d = JSON.parse(safeStorageGet(SYNC_BASE_KEY) || 'null');
+        syncBase = d && d.key === getClassKey() && d.state ? normalizeState(d.state) : null;
+      } catch (e) { syncBase = null; }
+    }
+
+    const hasUnsent = () => !!syncBase && !sameJson(syncBase, state);
+
     function saveState(skipCloud = false) {
       safeStorageSet(STORAGE_KEY, JSON.stringify(state));
-      if (!skipCloud && !isApplyingCloud && cloudReady) {
-        const nowTs = Date.now();
-        lastCloudUpdatedAt = nowTs;
-        fetch(getRtdbEndpoint(), {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            payload: JSON.stringify(state),
-            updatedAt: nowTs
-          })
-        }).then(r => {
-          if (r.ok && !cloudConnected) {
-            cloudConnected = true;
-            updateSyncPill();
-          }
-        }).catch(() => {});
+      if (!skipCloud && !isApplyingCloud && cloudReady) pushCloud();
+    }
+
+    async function readCloud() {
+      const res = await fetch(getRtdbEndpoint() + '?t=' + Date.now(), { cache: 'no-store' });
+      if (!res.ok) throw new Error('read');
+      return res.json();
+    }
+
+    // Read, merge, write. The next check confirms that the change is really there, and adds it again if another phone wrote over it
+    async function pushCloud() {
+      if (syncBusy) { syncAgain = true; return; }
+      syncBusy = true;
+      const key = getClassKey();
+      try {
+        const data = await readCloud();
+        if (key !== getClassKey()) return;
+        const theirs = data && data.payload ? normalizeState(JSON.parse(data.payload)) : null;
+        const merged = theirs ? normalizeState(merge3(syncBase || theirs, state, theirs)) : state;
+        const changed = !sameJson(merged, state);
+        if (changed) { state = merged; safeStorageSet(STORAGE_KEY, JSON.stringify(state)); }
+        const at = Math.max(Date.now(), Number((data && data.updatedAt) || 0) + 1);
+        if (!theirs || !sameJson(merged, theirs)) {
+          const res = await fetch(getRtdbEndpoint(), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ payload: JSON.stringify(state), updatedAt: at }) });
+          if (!res.ok) throw new Error('write');
+          syncPushedAt = Date.now();
+          syncSeen = at;
+          if (theirs) setSyncBase(theirs); // agreed only on what was read; ours is confirmed by the next check
+        } else { syncSeen = data.updatedAt; setSyncBase(theirs); }
+        cloudOnline(true);
+        if (changed) softRender();
+      } catch (e) {
+        cloudOnline(false);
+      } finally {
+        syncBusy = false;
+        if (syncAgain) { syncAgain = false; pushCloud(); }
       }
+    }
+
+    function cloudOnline(ok) {
+      if (cloudConnected === ok) return;
+      cloudConnected = ok;
+      updateSyncPill();
+    }
+
+    // Redraw for news from the cloud, but never under someone who is typing, recording or listening
+    let softWait = 0;
+    function softRender() {
+      const a = document.activeElement, typing = a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.closest('#appRoot');
+      const sound = Array.from(document.querySelectorAll('#appRoot audio')).some(x => !x.paused && !x.ended);
+      clearTimeout(softWait);
+      const half = Array.from(document.querySelectorAll('#appRoot input, #appRoot textarea')).some(x => !x.getAttribute('oninput') && x.type !== 'file' && (x.type === 'checkbox' ? x.checked !== x.defaultChecked : x.value !== x.defaultValue));
+      if (typing || sound || half || isRecording) { softWait = setTimeout(softRender, 1500); return; }
+      render();
     }
 
     function updateSyncPill() {
       const pill = document.querySelector('.sync-pill');
       if (!pill) return;
-      if (cloudConnected) {
-        pill.classList.add('cloud');
-        pill.innerHTML = '<span class="sync-dot"></span><span class="sync-label">متزامن سحابياً</span>';
-      }
+      pill.classList.toggle('cloud', cloudConnected);
+      const label = cloudConnected ? 'متزامن سحابياً' : 'غير متصل';
+      pill.title = label;
+      pill.innerHTML = `<span class="sync-dot"></span><span class="sync-label">${label}</span>`;
     }
 
     async function pullFromRtdb(initial = false) {
+      if (syncBusy) return;
+      const key = getClassKey();
       try {
-        const res = await fetch(getRtdbEndpoint() + '?t=' + Date.now(), { cache: 'no-store' });
-        if (!res.ok) return; // locked rules or no class key: stay local, never upload
-        const data = await res.json();
-        if (!cloudConnected) {
-          cloudConnected = true;
-          updateSyncPill();
+        // a tiny question first: has anything changed since last time?
+        if (!initial && cloudReady && syncSeen !== null) {
+          const res = await fetch(getRtdbEndpoint().replace(/\.json$/, '/updatedAt.json') + '?t=' + Date.now(), { cache: 'no-store' });
+          if (!res.ok) return;
+          const at = await res.json();
+          cloudOnline(true);
+          if (at === syncSeen && !hasUnsent()) return;
+          if (at === syncSeen && Date.now() - syncPushedAt < 3500) return; // let a write of another phone show itself
         }
-        if (data && data.payload && data.updatedAt && data.updatedAt > lastCloudUpdatedAt) {
-          const activeEl = document.activeElement;
-          const isTyping = activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || activeEl.tagName === 'SELECT');
-          if (!initial && isTyping) return;
-          const incoming = JSON.parse(data.payload);
-          lastCloudUpdatedAt = data.updatedAt;
+        const data = await readCloud();
+        if (key !== getClassKey() || syncBusy) return;
+        cloudOnline(true);
+        if (!syncBase) loadSyncBase();
+        if (data && data.payload) {
+          const theirs = normalizeState(JSON.parse(data.payload));
+          const merged = syncBase ? normalizeState(merge3(syncBase, state, theirs)) : theirs;
+          const changed = !sameJson(merged, state), unsent = !sameJson(merged, theirs);
+          syncSeen = data.updatedAt;
           isApplyingCloud = true;
-          state = normalizeState(incoming);
+          state = merged;
           safeStorageSet(STORAGE_KEY, JSON.stringify(state));
           isApplyingCloud = false;
+          setSyncBase(theirs);
           cloudReady = true;
-          render();
+          if (initial) render(); else if (changed) softRender();
+          if (unsent) pushCloud();
         } else {
           cloudReady = true;
-          if (initial && !data) saveState(false);
+          if (initial && !data) pushCloud();
         }
       } catch (e) {
-        // Offline or blocked rules — stay on local storage seamlessly
+        cloudOnline(false); // the work stays on this device and is sent when the internet returns
       }
     }
 
     function initCloudSync() {
       if (rtdbPollTimer) { clearInterval(rtdbPollTimer); rtdbPollTimer = null; }
+      loadSyncBase();
       pullFromRtdb(true);
       pullMessages();
-      rtdbPollTimer = setInterval(() => { pullFromRtdb(false); pullMessages(); }, 5000);
+      let n = 0;
+      rtdbPollTimer = setInterval(() => {
+        if (document.hidden) return;
+        pullFromRtdb(!cloudReady);
+        if (n++ % 3 === 0) pullMessages();
+      }, 5000);
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) { pullFromRtdb(!cloudReady); pullMessages(); } });
+      window.addEventListener('online', () => pullFromRtdb(!cloudReady));
     }
 
     /* =====================================================================
@@ -1893,8 +2019,8 @@
       let totalVerses = 0;
       let completionBonusRiyals = 0;
       let completedCount = 0;
-      const riyalRate = Number(state.settings.riyalPerVerse || 1);
-      const mult = Number(state.settings.completionMultiplier || 2);
+      const riyalRate = Number(state.settings.riyalPerVerse ?? 1);
+      const mult = Number(state.settings.completionMultiplier ?? 2);
 
       trackTexts.forEach(t => {
         const arr = (stu.memorized && stu.memorized[t.id]) || [];
@@ -1902,7 +2028,7 @@
         if (stu.completedTexts && stu.completedTexts[t.id] && stu.completedTexts[t.id].doubled) {
           completedCount++;
           // Extra bonus upon completion: (mult - 1) * verses * riyalRate (default 2x => +1 extra riyal per verse)
-          completionBonusRiyals += t.verses * riyalRate * Math.max(1, mult - 1);
+          completionBonusRiyals += t.verses * riyalRate * Math.max(0, mult - 1);
         }
       });
 
@@ -2348,6 +2474,12 @@
         await pullFromRtdb(true);
       }
       const errEl = document.getElementById('loginError');
+      if (!errEl) return;
+      if (getClassKey() && !cloudReady && !syncBase && !safeStorageGet(STORAGE_KEY)) {
+        errEl.textContent = 'لم تصل بيانات الحلقة إلى هذا الجهاز بعد، تأكد من اتصال الإنترنت ثم أعد المحاولة.';
+        errEl.style.display = 'block';
+        return;
+      }
 
       if (code === String(state.settings.teacherCode) && pin === String(state.settings.teacherPin)) {
         saveSession({ role: 'teacher' });
@@ -2367,7 +2499,7 @@
       if (stu) {
         stu.lastSeen = Date.now();
         state.loginLogs.unshift({
-          id: 'log_' + Date.now(),
+          id: newMediaId('log'),
           code: stu.code,
           name: stu.name,
           role: 'student',
@@ -2387,8 +2519,20 @@
       errEl.style.display = 'block';
     }
 
+    function dropRecording() {
+      if (isRecording && mediaRecorder) {
+        const rec = mediaRecorder;
+        rec.onstop = null;
+        try { rec.stop(); rec.stream.getTracks().forEach(t => t.stop()); } catch (e) {}
+      }
+      isRecording = false;
+      recordedAudioDataUrl = '';
+      Object.assign(reciteDraft, { stu: '', text: '', range: '' });
+    }
+
     function logout() {
       hushWorld();
+      dropRecording();
       const bx = document.getElementById('burst');
       bx.className = ''; bx.innerHTML = '';
       stopTextEdit(true);
@@ -2454,7 +2598,7 @@
       }
       return editedTiles('student', [
         { id: 'lessons', label: 'درسي', icon: '🎧', color: '#1b5e43' },
-        { id: 'recite', label: 'تسميعي', icon: '🎙️', color: '#2f7d9a' },
+        { id: 'recite', label: 'تسميعي', icon: '🎙️', color: '#2f7d9a', badge: newGrades(session.studentId) || '' },
         { id: 'map', label: 'نجومي', icon: '⭐', color: '#c9a227' },
         { id: 'ladder', label: 'لقبي', icon: '🏆', color: '#b5753a' }
       ]);
@@ -2508,6 +2652,12 @@
               <button class="btn-gold btn-sm" onclick="setTab('settings')">🔒 تفعيل الحماية</button>
             </div>
           `}
+          ${String(state.settings.teacherPin) === '1234' ? `
+            <div class="note-warn" style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin:0;">
+              <span>🔑 كلمة سرّك ما زالت 1234، وقد يخمّنها طالب فيغيّر النجوم.</span>
+              <button class="btn-gold btn-sm" onclick="setTab('settings'); setTimeout(() => { const i = document.getElementById('setTeacherPin'); i.scrollIntoView({ block: 'center' }); i.focus(); }, 60)">غيّرها الآن</button>
+            </div>
+          ` : ''}
           <div class="home-hello">
             <div class="hh-name book-font">${esc(sched.title)}</div>
             <div style="font-size:14px; color:var(--text-muted); margin-top:4px;">${esc(sched.desc)}</div>
@@ -2867,7 +3017,7 @@
                     </button>
                   ` : ''}
                   ${isCompleted ? `
-                    <span class="badge badge-gold">🏅 خُتمت (2×)</span>
+                    <span class="badge badge-gold">🏅 خُتمت (${Number(state.settings.completionMultiplier)}×)</span>
                     <button class="btn-gold btn-sm" onclick="openCertificate('${stu.id}','${text.id}')">🖨️ شهادة التقدير</button>
                   ` : ''}
                 </div>
@@ -2884,7 +3034,7 @@
                   </div>
                   ${isTeacher ? `
                     <button class="btn-${isCompleted ? 'soft' : 'gold'} btn-sm" onclick="toggleTextCompletion('${stu.id}','${text.id}')">
-                      ${isCompleted ? 'إلغاء علامة الختم 2×' : `اعتماد ختم المنظومة 2× (+${text.verses * state.settings.riyalPerVerse} ${esc(state.settings.currencyName)})`}
+                      ${isCompleted ? `إلغاء علامة الختم ${Number(state.settings.completionMultiplier)}×` : `اعتماد ختم المنظومة ${Number(state.settings.completionMultiplier)}× (+${text.verses * state.settings.riyalPerVerse * Math.max(0, state.settings.completionMultiplier - 1)} ${esc(state.settings.currencyName)})`}
                     </button>
                   ` : ''}
                 </div>
@@ -3026,12 +3176,16 @@
       render();
     }
 
-    function toggleTextCompletion(stuId, textId) {
+    function toggleTextCompletion(stuId, textId, sure) {
       if (session.role !== 'teacher') return;
       const stu = state.students.find(s => s.id === stuId);
       const text = getTextById(textId);
       if (!stu || !text) return;
       if (!stu.completedTexts) stu.completedTexts = {};
+      const left = text.verses - (stu.memorized[textId] || []).length;
+      if (!sure && left > 0 && !(stu.completedTexts[textId] && stu.completedTexts[textId].doubled)) {
+        return askConfirm('اعتماد الختم قبل اكتمال الأبيات', `بقي على ${stu.name} في «${text.title}»: ${left} من ${text.verses}. الاعتماد يعطيه نجومها كلها ومكافأة الختم. هل تريد ذلك؟`, 'نعم، اعتمد الختم', () => toggleTextCompletion(stuId, textId, true));
+      }
       if (stu.completedTexts[textId] && stu.completedTexts[textId].doubled) {
         delete stu.completedTexts[textId];
         clampAdjust(stu);
@@ -3072,12 +3226,14 @@
       if (!stu) return;
       const st = getStudentStats(stu);
       const completed = st.trackTexts.filter(t => stu.completedTexts && stu.completedTexts[t.id] && stu.completedTexts[t.id].doubled);
-      const cards = [{ title: `منظومتي الحالية (${st.currentText ? st.currentText.shortTitle : ''})`, text: st.currentText }];
+      const known = t => ((t && stu.memorized[t.id]) || []).slice().sort((x, y) => x - y);
+      const cards = [];
+      if (st.currentText && !completed.includes(st.currentText)) cards.push({ title: `منظومتي الحالية (${st.currentText.shortTitle})`, text: st.currentText });
       completed.forEach(t => cards.push({ title: t.title, text: t }));
-      const picked = cards[Math.floor(Math.random() * cards.length)];
-      const memArr = (picked.text && stu.memorized[picked.text.id]) || [];
-      const maxStart = Math.max(1, (memArr.length || (picked.text ? picked.text.verses : 5)) - 4);
-      const verseStart = Math.floor(Math.random() * maxStart) + 1;
+      const ready = cards.filter(c => known(c.text).length);
+      if (!ready.length) return showToast(`لم يحفظ ${stu.name} أبياتاً بعد؛ أضف نجومه أولاً.`);
+      const picked = ready[Math.floor(Math.random() * ready.length)], mem = known(picked.text);
+      const verseStart = mem[Math.floor(Math.random() * Math.max(1, mem.length - 4))];
       drawnTreasure = { studentId: stu.id, cardTitle: picked.title, verseStart };
       render();
     }
@@ -3093,9 +3249,10 @@
       showToast(`مبارك لـ ${stu.name}! أُضيف ${amt} ${state.settings.currencyName} ودرع حراسة جديد 🛡️`);
     }
 
-    function payoutFriday(stuId, amount) {
+    function payoutFriday(stuId, amount, sure) {
       const stu = state.students.find(s => s.id === stuId);
       if (!stu) return;
+      if (!sure) return askConfirm('تأكيد الصرف', `تسجيل صرف ${amount} ${state.settings.currencyName} لـ ${stu.name}؟`, 'نعم، صُرف له', () => payoutFriday(stuId, amount, true));
       stu.paidRiyals = (stu.paidRiyals || 0) + amount;
       if (!stu.payoutHistory) stu.payoutHistory = [];
       stu.payoutHistory.unshift({
@@ -3366,7 +3523,7 @@
             <h2 class="sec-title" style="margin:0;"><span class="sec-accent"></span>ترتيب المتون ومسارا الحفظ</h2>
             ${isTeacher ? `<button class="btn-primary btn-sm" onclick="openTextModal()">+ إضافة منظومة</button>` : ''}
           </div>
-          <div class="table-wrap">
+          <div class="table-wrap cards">
             <table>
               <thead>
                 <tr>
@@ -3381,14 +3538,14 @@
               <tbody>
                 ${state.texts.map(t => `
                   <tr>
-                    <td><strong>${esc(t.title)}</strong></td>
-                    <td>${esc(t.author)}</td>
-                    <td>${esc(t.meter)}</td>
-                    <td><strong>${Number(t.verses) || 0}</strong></td>
-                    <td>${esc(t.audience)}</td>
+                    <td class="wide"><strong>${esc(t.title)}</strong></td>
+                    <td data-l="الناظم">${esc(t.author)}</td>
+                    <td data-l="البحر">${esc(t.meter)}</td>
+                    <td data-l="الأبيات"><strong>${Number(t.verses) || 0}</strong></td>
+                    <td data-l="لمن">${esc(t.audience)}</td>
                     ${isTeacher ? `
-                      <td style="white-space:nowrap;">
-                        <button class="btn-soft btn-sm" onclick="openTextModal('${t.id}')" aria-label="تعديل">✏️</button>
+                      <td class="wide" style="white-space:nowrap;">
+                        <button class="btn-soft btn-sm" onclick="openTextModal('${t.id}')" aria-label="تعديل">✏️ تعديل</button>
                         <button class="btn-danger btn-sm" onclick="deleteText('${t.id}')" aria-label="حذف">🗑️</button>
                       </td>
                     ` : ''}
@@ -3649,7 +3806,7 @@
             </div>` : ''}
           ${!visibleSubs.length ? '<p style="color:var(--text-muted); margin:0;">لا توجد تسميعات مرسلة حتى الآن.</p>' : `
             <div style="display:flex; flex-direction:column; gap:12px;">
-              ${visibleSubs.map(sub => {
+              ${visibleSubs.slice(0, subsShown).map(sub => {
                 const tx = getTextById(sub.textId);
                 return `
                   <div style="border:1.5px solid ${sub.status === 'pending' ? '#e6be6a' : '#b7decb'}; border-radius:12px; padding:14px; background:#fffdf9;">
@@ -3669,14 +3826,17 @@
                     ${sub.feedback ? `<div style="background:var(--emerald-light); padding:10px 12px; border-radius:10px; margin-top:8px;"><strong>تقييم المعيّد:</strong> ${esc(sub.feedback)}</div>` : ''}
                     ${isTeacher ? `
                       <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap;">
-                        <input id="fb_${sub.id}" type="text" value="${esc(sub.feedback || '')}" placeholder="اكتب تقييمك وتشجيعك للطالب..." style="flex:1; min-width:200px;" aria-label="تقييم المعيّد" />
+                        <input id="fb_${sub.id}" type="text" value="${esc(sub.feedback || '')}" placeholder="تقييمك (الفارغ = أحسنت)" style="flex:1; min-width:200px;" aria-label="تقييم المعيّد" />
                         <button class="btn-primary btn-sm" onclick="gradeSubmission('${sub.id}')">حفظ التقييم</button>
+                        ${state.students.some(x => x.id === sub.studentId && !x.archived) ? `<button class="btn-gold btn-sm" onclick="selectedStudentId='${sub.studentId}'; setTab('map')">⭐ نجومه</button>` : ''}
                         <button class="btn-danger btn-sm" onclick="deleteSubmission('${sub.id}')">🗑️ حذف</button>
                       </div>
                     ` : ''}
                   </div>
                 `;
               }).join('')}
+              ${visibleSubs.length > subsShown ? `<button class="btn-soft" onclick="subsShown += 20; render()">عرض الأقدم (${visibleSubs.length - subsShown})</button>` : ''}
+              ${isTeacher && oldAudios().length ? `<button class="btn-outline btn-sm" style="align-self:center;" onclick="clearOldAudios()">🧹 حذف أصوات التسميعات القديمة (${oldAudios().length})</button>` : ''}
             </div>
           `}
         </div>
@@ -3702,7 +3862,7 @@
         if (typeof MediaRecorder !== 'undefined' && typeof MediaRecorder.isTypeSupported === 'function') {
           chosenMime = preferredTypes.find(t => MediaRecorder.isTypeSupported(t)) || '';
         }
-        mediaRecorder = chosenMime ? new MediaRecorder(stream, { mimeType: chosenMime }) : new MediaRecorder(stream);
+        mediaRecorder = new MediaRecorder(stream, chosenMime ? { mimeType: chosenMime, audioBitsPerSecond: 48000 } : { audioBitsPerSecond: 48000 }); // clear speech, light to send
         mediaRecorder.ondataavailable = e => { if (e.data.size > 0) audioChunks.push(e.data); };
         mediaRecorder.onstop = () => {
           stream.getTracks().forEach(t => t.stop());
@@ -3711,7 +3871,7 @@
           reader.onloadend = () => {
             recordedAudioDataUrl = reader.result;
             render();
-            showToast('تم حفظ التسجيل الصوتي، اضغط «إرسال التسميع»');
+            showToast('تم حفظ التسجيل الصوتي، اضغط «أرسل للمعيّد»');
           };
           reader.readAsDataURL(blob);
         };
@@ -3766,7 +3926,7 @@
         mediaCache[audioId] = audio;
       }
       state.submissions.unshift({
-        id: 'sub_' + Date.now(),
+        id: newMediaId('sub'),
         studentId: stu.id,
         studentName: stu.name,
         textId,
@@ -3784,12 +3944,40 @@
       showToast('تم إرسال تسميعك للمعيّد بنجاح!');
     }
 
+    let subsShown = 15;
+
+    // Voices of recitations already graded more than a month ago: they only fill the free storage
+    function oldAudios() {
+      return state.submissions.filter(x => x.audioId && x.status === 'graded' && Date.now() - x.createdAt > 30 * 864e5);
+    }
+
+    function clearOldAudios() {
+      const old = oldAudios();
+      askConfirm('حذف الأصوات القديمة', `حذف أصوات ${old.length} من التسميعات المقيَّمة التي مضى عليها أكثر من شهر؟ يبقى سجل التسميع وتقييمك، ولا تتأثر النجوم.`, 'نعم، احذف الأصوات', () => {
+        const ids = new Set(old.map(x => x.id));
+        state.submissions.forEach(x => { if (ids.has(x.id)) { deleteMedia(x.audioId); x.audioId = ''; } });
+        saveState();
+        render();
+        showToast('حُذفت الأصوات القديمة');
+      });
+    }
+
+    // The student sees a number on «تسميعي» when a new assessment arrives
+    const gradesKey = id => 'naqsh_grades_' + id;
+    const gradesOf = id => state.submissions.filter(x => x.studentId === id && x.gradedAt).map(x => x.id + x.gradedAt);
+    function newGrades(id) {
+      let seen = [];
+      try { seen = JSON.parse(safeStorageGet(gradesKey(id)) || '[]'); } catch (e) {}
+      return gradesOf(id).filter(k => !seen.includes(k)).length;
+    }
+
     function gradeSubmission(subId) {
       const sub = state.submissions.find(s => s.id === subId);
       const inp = document.getElementById('fb_' + subId);
       if (!sub || !inp) return;
       sub.feedback = inp.value.trim() || 'أحسنت وبارك الله فيك!';
       sub.status = 'graded';
+      sub.gradedAt = Date.now();
       saveState();
       render();
       showToast('تم حفظ التقييم للطالب');
@@ -4410,7 +4598,7 @@
             </span>
           </div>
 
-          <div class="table-wrap">
+          <div class="table-wrap cards">
             <table>
               <thead>
                 <tr>
@@ -4428,15 +4616,15 @@
                   const st = getStudentStats(s);
                   return `
                     <tr>
-                      <td><strong>${esc(s.name)}</strong></td>
-                      <td><span class="badge badge-emerald" style="direction:ltr;">${esc(s.code)}</span></td>
-                      <td><code style="background:#f5efe0; padding:3px 8px; border-radius:6px; font-weight:700;">${esc(s.pin)}</code></td>
-                      <td>
+                      <td class="wide"><strong>${esc(s.name)}</strong></td>
+                      <td data-l="الرقم"><span class="badge badge-emerald" style="direction:ltr;">${esc(s.code)}</span></td>
+                      <td data-l="السر"><code style="background:#f5efe0; padding:3px 8px; border-radius:6px; font-weight:700;">${esc(s.pin)}</code></td>
+                      <td data-l="المسار">
                         ${s.trackType === 'junior' ? 'الصغار' : 'الكبار'} (${st.trackTotal} بيتاً)
                       </td>
-                      <td>${s.dailyTarget} أبيات</td>
-                      <td>${st.totalVerses} ★</td>
-                      <td>
+                      <td data-l="الورد">${['', 'بيت واحد', 'بيتان'][s.dailyTarget] || s.dailyTarget + ' أبيات'}</td>
+                      <td data-l="المحفوظ">${st.totalVerses} ★</td>
+                      <td class="wide">
                         <div style="display:flex; gap:6px; flex-wrap:wrap;">
                           <button class="btn-soft btn-sm" onclick="copyStudentCreds('${s.id}')">📋 نسخ الدخول</button>
                           <button class="btn-outline btn-sm" onclick="openStudentModal('${s.id}')">تعديل</button>
@@ -4494,8 +4682,10 @@
     function deleteStudent(stuId) {
       const s = state.students.find(x => x.id === stuId);
       if (!s) return;
-      askConfirm('حذف طالب', `هل أنت متأكد من حذف الطالب «${s.name}» وجميع بياناته؟ لا يمكن التراجع عن الحذف.`, 'نعم، احذف الطالب', () => {
+      askConfirm('حذف طالب', `هل أنت متأكد من حذف الطالب «${s.name}» وجميع بياناته وتسميعاته؟ لا يمكن التراجع عن الحذف.`, 'نعم، احذف الطالب', () => {
         state.students = state.students.filter(x => x.id !== stuId);
+        state.submissions.forEach(x => { if (x.studentId === stuId) deleteMedia(x.audioId); });
+        state.submissions = state.submissions.filter(x => x.studentId !== stuId);
         if (selectedStudentId === stuId) selectedStudentId = state.students[0] ? state.students[0].id : null;
         saveState();
         render();
@@ -4703,7 +4893,8 @@
         } catch (e) {}
       }
       setClassKey(newKey);
-      lastCloudUpdatedAt = nowTs;
+      syncSeen = nowTs;
+      setSyncBase(state);
       cloudReady = true;
       cloudConnected = true;
       let oldDeleted = false;
@@ -4758,6 +4949,8 @@
 
     function saveGeneralSettings(e) {
       e.preventDefault();
+      const clash = state.students.find(x => String(x.code) === normalizeDigits(document.getElementById('setTeacherCode').value));
+      if (clash) return showToast(`رقم الحساب هذا مستخدم للطالب ${clash.name}، اختر رقماً آخر لك.`);
       state.settings.appName = document.getElementById('setAppName').value.trim() || 'نَقْش';
       state.settings.teacherName = document.getElementById('setTeacherName').value.trim() || 'المعيّد';
       state.settings.teacherCode = normalizeDigits(document.getElementById('setTeacherCode').value) || '1000';
@@ -4827,7 +5020,8 @@
       if (!data || !data.payload) return say('لا توجد بيانات محفوظة بهذا الرمز. لعله رابط أقدم؛ جرّب أحدث رابط أرسلتَه.');
       setClassKey(m[1]);
       cloudReady = false;
-      lastCloudUpdatedAt = 0;
+      syncBase = null;
+      syncSeen = null;
       await pullFromRtdb(true);
       closeModal();
       render();
@@ -4863,10 +5057,13 @@
         try {
           const parsed = JSON.parse(reader.result);
           if (!parsed.students || !parsed.settings) throw new Error();
-          state = normalizeState(parsed);
-          saveState();
-          render();
-          showToast('تم استيراد النسخة الاحتياطية بنجاح');
+          e.target.value = '';
+          askConfirm('استيراد نسخة احتياطية', `تحلّ هذه النسخة (${parsed.students.length} طلاب) محل بيانات الحلقة الحالية على جميع الأجهزة. هل تريد المتابعة؟`, 'نعم، استورد', () => {
+            state = normalizeState(parsed);
+            saveState();
+            render();
+            showToast('تم استيراد النسخة الاحتياطية بنجاح');
+          });
         } catch (err) {
           showToast('الملف غير صالح للنسخ الاحتياطي');
         }
@@ -7302,8 +7499,11 @@
        MAIN SHELL RENDERER
     ===================================================================== */
     function setTab(id) {
+      if (isRecording && id !== 'recite') toggleRecording(); // the recording is kept, not left running unseen
+      const moved = activeTab !== id;
       activeTab = id;
       render();
+      if (moved) window.scrollTo(0, 0);
     }
 
     function render() {
@@ -7320,7 +7520,8 @@
       }
 
       // Validate student still exists
-      if (session.role === 'student' && !state.students.find(s => s.id === session.studentId)) {
+      if (session.role === 'student' && !state.students.some(s => s.id === session.studentId && !s.archived)) {
+        dropRecording();
         saveSession(null);
         root.innerHTML = renderLogin();
         return;
@@ -7337,7 +7538,10 @@
       else if (activeTab === 'map') bodyHtml = renderMapView();
       else if (activeTab === 'plan') bodyHtml = renderPlanView();
       else if (activeTab === 'lessons') bodyHtml = renderLessonsView('lessons');
-      else if (activeTab === 'recite') bodyHtml = renderLessonsView('recite');
+      else if (activeTab === 'recite') {
+        bodyHtml = renderLessonsView('recite');
+        if (session.role === 'student') safeStorageSet(gradesKey(session.studentId), JSON.stringify(gradesOf(session.studentId)));
+      }
       else if (activeTab === 'ladder') bodyHtml = renderLadderView();
       else if (activeTab === 'msgs' && session.role === 'teacher') bodyHtml = renderMsgsView();
       else if (activeTab === 'students' && session.role === 'teacher') bodyHtml = renderStudentsView();
