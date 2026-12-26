@@ -1783,9 +1783,19 @@
         const d = await boxDo('audio', 'readonly', o => o.get(id));
         if (isPlayableAudio(d)) return d;
       } catch (e) {}
-      const res = await fetch(mediaEndpoint(id) + '?t=' + Date.now(), { cache: 'no-store' });
-      if (!res.ok) throw new Error('media');
-      const m = await res.json(), d = m && isPlayableAudio(m.data) ? m.data : '';
+      let m = null;
+      for (let go = 1; ; go++) { // a weak network gets three tries
+        try {
+          const res = await fetch(mediaEndpoint(id) + '?t=' + Date.now(), { cache: 'no-store' });
+          if (!res.ok) throw new Error('http ' + res.status);
+          m = await res.json();
+          break;
+        } catch (e) {
+          if (go === 3 || navigator.onLine === false) throw new Error('net ' + (String(e && e.message).match(/^http \d+/) || [''])[0]);
+          await new Promise(ok => setTimeout(ok, go * 900));
+        }
+      }
+      const d = m && isPlayableAudio(m.data) ? m.data : '';
       if (d && keep) try { await boxDo('audio', 'readwrite', o => o.put(d, id)); savedAudio.add(id); } catch (e) {}
       return d;
     }
@@ -1881,8 +1891,34 @@
       render();
     }
 
+    // This phone cannot play the file as it is: turn it into plain sound, which every phone plays
+    async function audioFailed(el, id) {
+      if (el.dataset.again) return showToast('هذا الجهاز لا يستطيع تشغيل صيغة هذا الصوت. (4)');
+      el.dataset.again = '1';
+      try {
+        const buf = await decodeSound(dataUrlToBlob(mediaCache[id]));
+        el.src = URL.createObjectURL(wavBlob(buf.getChannelData(0), buf.sampleRate));
+        el.load();
+      } catch (e) { showToast('هذا الجهاز لا يستطيع تشغيل صيغة هذا الصوت. (4)'); }
+    }
+
+    async function decodeSound(blob) {
+      const C = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      const bytes = await new Response(blob).arrayBuffer();
+      let ctx;
+      try { ctx = new C(1, 1, SEG_RATE); } catch (e) { ctx = new C(1, 1, 44100); }
+      return new Promise((ok, bad) => { const p = ctx.decodeAudioData(bytes, ok, bad); if (p && p.catch) p.catch(bad); });
+    }
+
+    const audioUrls = {};
+    function audioUrl(id) {
+      const d = mediaCache[id];
+      if (!audioUrls[id] || audioUrls[id].d !== d) audioUrls[id] = { d, u: URL.createObjectURL(dataUrlToBlob(d)) };
+      return audioUrls[id].u;
+    }
+
     function mediaPlayerHtml(id, label, big) {
-      if (mediaCache[id]) return `<audio controls preload="metadata" src="${esc(mediaCache[id])}" style="width:100%; height:${big ? 54 : 42}px;"></audio>`;
+      if (mediaCache[id]) return `<audio controls preload="metadata" src="${esc(audioUrl(id))}" onerror="audioFailed(this, '${id}')" style="width:100%; height:${big ? 54 : 42}px;"></audio>`;
       if (mediaCache[id] === '') return `<span class="badge badge-muted">الملف الصوتي غير متاح</span>`;
       return `<button type="button" class="${big ? 'btn-gold big-btn' : 'btn-outline btn-sm'}" onclick="loadMedia('${id}')" ${mediaLoading[id] ? 'disabled' : ''}>
         ${mediaLoading[id] ? '⏳ جارٍ تحميل الصوت...' : '🔊 ' + esc(label)}
@@ -5011,6 +5047,7 @@
                 ⬆️ استيراد نسخة احتياطية
                 <input type="file" accept=".json" style="display:none;" onchange="importBackup(event)" />
               </label>
+              <button type="button" class="btn-outline btn-sm" onclick="openAudioCheck()">🩺 فحص الأصوات</button>
               <button type="button" class="btn-outline btn-sm" onclick="openFreshStart()">🚀 بدء جديد بعد التجربة</button>
             </div>
           </div>
@@ -5187,6 +5224,41 @@
       saveState();
       render();
       showToast('تم حفظ جميع الإعدادات بنجاح');
+    }
+
+    async function openAudioCheck() {
+      openModal('<p style="text-align:center; font-size:18px;">⏳ جارٍ فحص الأصوات...</p>');
+      let have;
+      try {
+        const res = await fetch(mediaEndpoint('x').replace(/\/x\.json$/, '.json') + '?shallow=true&t=' + Date.now(), { cache: 'no-store' });
+        if (!res.ok) throw new Error();
+        have = (await res.json()) || {};
+      } catch (e) { closeModal(); return showToast('تعذّر الفحص، تأكد من اتصال الإنترنت.'); }
+      const rows = [];
+      Object.entries(state.recitations || {}).forEach(([tid]) => recitationsOf(tid).forEach(x => {
+        const t = getTextById(tid);
+        if (t && x.kind !== 'yt') rows.push({ id: x.audioId, label: `«${t.shortTitle || t.title}» بصوت ${voiceName(x)}`, tid, rec: x.id });
+      }));
+      state.lessons.forEach(l => { if (l.audioId) rows.push({ id: l.audioId, label: `درس ${portionLabel(l.textId, l.from, l.to)}` }); });
+      const bad = [];
+      let mended = 0;
+      for (const x of rows) {
+        if (have[x.id]) continue;
+        let d = mediaCache[x.id]; // still on this device? then send it again
+        if (!d) try { d = await boxDo('audio', 'readonly', o => o.get(x.id)); } catch (e) {}
+        if (isPlayableAudio(d) && await putMedia(x.id, { dataUrl: d, name: x.label })) mended++; else bad.push(x);
+      }
+      openModal(`
+        <div class="modal-head">
+          <h3 class="sec-title" style="margin:0;">🩺 فحص الأصوات</h3>
+          <button class="btn-soft btn-sm" onclick="closeModal()" aria-label="إغلاق">✕</button>
+        </div>
+        <p style="font-size:17px; line-height:1.9; margin:0 0 10px;">عدد الأصوات: ${rows.length}${mended ? `، وأُعيد رفع ${mended} منها من هذا الجهاز` : ''}.</p>
+        ${bad.length ? `
+          <div class="note-warn">هذه الأصوات ملفها مفقود، فلن يسمعها الطلاب حتى ترفعها من جديد:</div>
+          ${bad.map(x => `<div class="lesson-row" style="margin-top:8px;"><strong>${esc(x.label)}</strong></div>`).join('')}`
+          : `<div class="note-warn" style="background:#eaf6ef; border-color:#b7decb; color:#1b5e43;">${rows.length ? '✓ كل الأصوات موجودة في بيانات الحلقة.' : 'لا توجد أصوات مرفوعة بعد.'}</div>`}
+      `);
     }
 
     function openFreshStart() {
@@ -5962,11 +6034,45 @@
       });
     }
 
-    function openAudioSource(blob) {
+    async function openAudioSource(blob) {
+      try { return await openFileSource(blob); }
+      catch (e) {
+        try { return await openDecodedSource(blob); }
+        catch (x) { throw e; }
+      }
+    }
+
+    // The same calls, playing decoded sound directly: for phones whose player refuses the file
+    async function openDecodedSource(blob) {
+      const buf = await decodeSound(blob), ctx = new (window.AudioContext || window.webkitAudioContext)();
+      try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+      let node = null, at = 0, t0 = 0, speed = 1;
+      const now = () => node ? Math.min(buf.duration, at + (ctx.currentTime - t0) * speed) : at;
+      const stop = () => { if (!node) return; at = now(); const n = node; node = null; n.onended = null; try { n.stop(); } catch (e) {} };
+      const start = () => {
+        if (node) return;
+        ctx.resume();
+        if (at >= buf.duration - 0.02) at = 0;
+        const n = node = ctx.createBufferSource();
+        n.buffer = buf; n.playbackRate.value = speed; n.connect(ctx.destination);
+        n.onended = () => { if (node === n) { node = null; at = buf.duration; } };
+        t0 = ctx.currentTime;
+        n.start(0, at);
+      };
+      return {
+        kind: 'file', now, dur: () => buf.duration, playing: () => !!node, play: start, pause: stop,
+        seek: t => { const was = !!node; stop(); at = Math.max(0, Math.min(buf.duration, t)); if (was) start(); },
+        rate: v => { const was = !!node; stop(); speed = v; if (was) start(); },
+        destroy: () => { stop(); try { ctx.close(); } catch (e) {} }
+      };
+    }
+
+    function openFileSource(blob) {
       return new Promise((ok, bad) => {
         const a = new Audio(), url = URL.createObjectURL(blob);
+        const slow = setTimeout(() => { a.onloadedmetadata = a.onerror = null; a.removeAttribute('src'); URL.revokeObjectURL(url); bad(new Error('audio slow')); }, 8000);
         a.preload = 'auto';
-        a.onloadedmetadata = () => ok({
+        a.onloadedmetadata = () => clearTimeout(slow) || ok({
           kind: 'file',
           now: () => a.currentTime, dur: () => a.duration || 0,
           playing: () => !a.paused && !a.ended,
@@ -5976,7 +6082,7 @@
           rate: v => { a.playbackRate = v; },
           destroy: () => { a.pause(); a.removeAttribute('src'); URL.revokeObjectURL(url); }
         });
-        a.onerror = () => { URL.revokeObjectURL(url); bad(new Error('audio')); };
+        a.onerror = () => { clearTimeout(slow); URL.revokeObjectURL(url); bad(new Error('audio ' + ((a.error && a.error.code) || ''))); };
         a.src = url;
         a.load();
       });
@@ -5987,7 +6093,10 @@
       return c === 'yt-embed' ? 'صاحب المقطع لا يسمح بتشغيله خارج يوتيوب؛ ارفع ملفاً صوتياً بدلاً منه.'
         : c === 'yt-error' ? 'تعذّر فتح مقطع يوتيوب، تأكد من الرابط.'
         : c === 'yt' || c === 'script' || c === 'yt-timeout' ? 'تعذّر الاتصال بيوتيوب، تأكد من الإنترنت.'
-        : 'تعذّر فتح الصوت.';
+        : c === 'media' ? 'ملف هذا الصوت غير موجود في بيانات الحلقة. (1)' + (session && session.role === 'teacher' ? ' افتح «فحص الأصوات» من الإعدادات.' : ' أخبر المعيّد بذلك.')
+        : /^net/.test(c) ? `لم يصل الصوت من الإنترنت، والشبكة ضعيفة أو مقطوعة. (${('2' + c.slice(3)).trim()})`
+        : /^audio/.test(c) ? `هذا الجهاز لم يستطع تشغيل ملف الصوت. (${('3 ' + c.slice(6)).trim()})`
+        : `تعذّر فتح الصوت. (${('9 ' + (c || '')).trim()})`;
     }
 
     // Play from a to b, then stop there. Returns a function that cancels the watch.
@@ -6077,6 +6186,15 @@
         v.tick = setInterval(vpTick, 120);
       } catch (e) {
         if (vp !== v || v.r !== r) return;
+        if (e && e.message === 'media' && !(v.lost = v.lost || new Set()).has(r.audioId)) {
+          // perhaps the teacher has just changed this voice, or another voice reads the same verses
+          v.lost.add(r.audioId);
+          await pullFromRtdb(false);
+          if (vp !== v || v.r !== r) return;
+          v.voices = voicesFor(v.textId, v.from, v.to, r.id);
+          const next = v.voices.find(x => x.id === r.id && !v.lost.has(x.audioId)) || v.voices.find(x => x.kind === 'yt' || !v.lost.has(x.audioId));
+          if (next) { v.r = next; return loadVoice(); }
+        }
         v.err = sourceErrorText(e);
       }
       renderVersePlayer();
@@ -6218,7 +6336,7 @@
         <div class="vlines ${on ? 'busy' : ''} ${vp.veil ? 'veiled' : ''}" data-noedit style="margin-top:12px;">
           ${nums.map(n => `<button type="button" data-n="${n}" class="vline ${vp.cur === n ? (vp.mode === 'echo' ? 'echo' : 'on') : ''} ${vp.peek === n ? 'peek' : ''}" ${vp.src || vp.veil ? '' : 'disabled'} onclick="vpTap(${n})"><span class="vn">${n}</span>${verseHtml(vp.textId, n) || `<span>البيت ${n}</span>`}</button>`).join('')}
         </div>` : '';
-      if (vp.err) { box.innerHTML = `<div class="note-warn" style="margin:12px 0 0;">${esc(vp.err)}</div>${verses}`; return; }
+      if (vp.err) { box.innerHTML = `<div class="note-warn" style="margin:12px 0 0;">${esc(vp.err)}<button type="button" class="btn-gold btn-sm" style="display:block; margin-top:8px;" onclick="loadVoice()">🔄 أعد المحاولة</button></div>${verses}`; return; }
       if (!vp.src) { box.innerHTML = `<p style="text-align:center; font-size:17px;">⏳ جارٍ تحميل الصوت...</p>${verses}`; fitVerses(box); return; }
       const tool = (label, active, act) => `<button type="button" class="btn-${active ? 'primary' : 'soft'} btn-sm" aria-pressed="${!!active}" onclick="${act}">${label}</button>`;
       box.innerHTML = `
@@ -6647,11 +6765,11 @@
     }
 
     // An uncompressed copy to edit with: jumping to a time in it is exact
-    function wavBlob(f) {
+    function wavBlob(f, rate = SEG_RATE) {
       const h = new DataView(new ArrayBuffer(44)), n = f.length * 2;
       const str = (o, s) => { for (let i = 0; i < s.length; i++) h.setUint8(o + i, s.charCodeAt(i)); };
       str(0, 'RIFF'); h.setUint32(4, 36 + n, true); str(8, 'WAVEfmt '); h.setUint32(16, 16, true); h.setUint16(20, 1, true); h.setUint16(22, 1, true);
-      h.setUint32(24, SEG_RATE, true); h.setUint32(28, SEG_RATE * 2, true); h.setUint16(32, 2, true); h.setUint16(34, 16, true); str(36, 'data'); h.setUint32(40, n, true);
+      h.setUint32(24, rate, true); h.setUint32(28, rate * 2, true); h.setUint16(32, 2, true); h.setUint16(34, 16, true); str(36, 'data'); h.setUint32(40, n, true);
       return new Blob([h.buffer, toPcm16(f, 0, f.length)], { type: 'audio/wav' });
     }
 
@@ -8338,7 +8456,8 @@
         }
         const a = document.createElement('audio');
         a.controls = true;
-        a.src = mediaCache[id];
+        a.onerror = () => audioFailed(a, id);
+        a.src = audioUrl(id);
         a.style.width = '100%';
         box.replaceChildren(a);
         const p = a.play();
