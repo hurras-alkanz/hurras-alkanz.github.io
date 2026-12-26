@@ -1818,7 +1818,7 @@
 
     // Sends what is waiting, oldest first; the teacher is told only after the sound itself has arrived
     async function flushOutbox() {
-      if (outboxBusy || !outbox.length || !cloudReady) return;
+      if (outboxBusy || !outbox.length || !cloudReady || classMoved) return;
       outboxBusy = true;
       let sent = 0;
       for (const x of outbox.slice()) {
@@ -1918,7 +1918,7 @@
        syncBase is the last copy this device and the cloud agreed on. What differs from it here was
        changed here; what differs from it there was changed by someone else. Both are kept. */
     const SYNC_BASE_KEY = STORAGE_KEY + '_base';
-    let syncBase = null, syncBusy = false, syncAgain = false, syncSeen = null, syncPushedAt = 0;
+    let syncBase = null, syncBusy = false, syncAgain = false, syncSeen = null, classMoved = false;
 
     const sameJson = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
     const plainObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -1974,11 +1974,36 @@
       } catch (e) { syncBase = null; }
     }
 
+    // Every write carries a mark, and lists the marks it was built upon. If a newer copy lacks one of ours,
+    // another phone wrote over it: compare with the copy from before that write, so our change is added again.
+    let syncWrites = []; // [{ id, before, t }]
+    function baseFor(data) {
+      const seen = (data && data.seen) || [];
+      syncWrites = syncWrites.filter(w => Date.now() - w.t < 90000);
+      const lost = syncWrites.find(w => !seen.includes(w.id));
+      if (lost) syncWrites = [];
+      return lost ? lost.before : syncBase;
+    }
+
     const hasUnsent = () => !!syncBase && !sameJson(syncBase, state);
 
     function saveState(skipCloud = false) {
       safeStorageSet(STORAGE_KEY, JSON.stringify(state));
       if (!skipCloud && !isApplyingCloud && cloudReady) pushCloud();
+    }
+
+    // The class was here before and is gone: its key was changed on another device
+    function noteMoved(on) {
+      if (!!classMoved === on) return;
+      classMoved = on;
+      softRender();
+    }
+
+    function movedNote() {
+      if (!classMoved) return '';
+      return session.role === 'teacher'
+        ? `<div class="note-warn" style="margin:0;">⚠️ لم نجد بيانات الحلقة في موضعها. إن غيّرتَ رمز الحلقة من جهاز آخر فافتح هنا رابط الحلقة الجديد. وإلا فارفع نسخة هذا الجهاز: <button class="btn-gold btn-sm" onclick="askConfirm('رفع نسخة هذا الجهاز', 'تُرفع بيانات الحلقة المحفوظة في هذا الجهاز إلى الموضع نفسه. لا تفعل ذلك إن كنت قد غيّرت الرمز عمداً.', 'نعم، ارفعها', () => { classMoved = { force: true }; pushCloud(); })">⬆️ رفع البيانات</button></div>`
+        : '<div class="note-warn" style="margin:0;">⚠️ تغيّر رابط الحلقة. اطلب الرابط الجديد من المعيّد وافتحه مرة واحدة في هذا الجهاز.</div>';
     }
 
     async function readCloud() {
@@ -1987,7 +2012,7 @@
       return res.json();
     }
 
-    // Read, merge, write. The next check confirms that the change is really there, and adds it again if another phone wrote over it
+    // Read, merge, write. The next checks see whether another phone wrote over it, and add it again
     async function pushCloud() {
       if (syncBusy) { syncAgain = true; return; }
       syncBusy = true;
@@ -1995,17 +2020,21 @@
       try {
         const data = await readCloud();
         if (key !== getClassKey()) return;
+        if (!(data && data.payload) && syncBase && !classMoved.force) { noteMoved(true); return; }
+        classMoved = false;
         const theirs = data && data.payload ? normalizeState(JSON.parse(data.payload)) : null;
-        const merged = theirs ? normalizeState(merge3(syncBase || theirs, state, theirs)) : state;
+        const base = baseFor(data);
+        const merged = theirs ? normalizeState(merge3(base || theirs, state, theirs)) : state;
         const changed = !sameJson(merged, state);
         if (changed) { state = merged; safeStorageSet(STORAGE_KEY, JSON.stringify(state)); }
         const at = Math.max(Date.now(), Number((data && data.updatedAt) || 0) + 1);
         if (!theirs || !sameJson(merged, theirs)) {
-          const res = await fetch(getRtdbEndpoint(), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ payload: JSON.stringify(state), updatedAt: at }) });
+          const payload = JSON.stringify(state), id = newMediaId('w');
+          const res = await fetch(getRtdbEndpoint(), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ payload, updatedAt: at, seen: [...((data && data.seen) || []), id].slice(-60) }) });
           if (!res.ok) throw new Error('write');
-          syncPushedAt = Date.now();
           syncSeen = at;
-          if (theirs) setSyncBase(theirs); // agreed only on what was read; ours is confirmed by the next check
+          if (theirs) syncWrites.push({ id, before: theirs, t: Date.now() });
+          setSyncBase(JSON.parse(payload)); // what was sent; anything changed since then goes with the next write
         } else { syncSeen = data.updatedAt; setSyncBase(theirs); }
         cloudOnline(true);
         if (changed) softRender();
@@ -2054,15 +2083,16 @@
           const at = await res.json();
           cloudOnline(true);
           if (at === syncSeen && !hasUnsent()) return;
-          if (at === syncSeen && Date.now() - syncPushedAt < 3500) return; // let a write of another phone show itself
         }
         const data = await readCloud();
         if (key !== getClassKey() || syncBusy) return;
         cloudOnline(true);
         if (!syncBase) loadSyncBase();
         if (data && data.payload) {
+          if (classMoved) noteMoved(false);
           const theirs = normalizeState(JSON.parse(data.payload));
-          const merged = syncBase ? normalizeState(merge3(syncBase, state, theirs)) : theirs;
+          const base = baseFor(data);
+          const merged = base ? normalizeState(merge3(base, state, theirs)) : theirs;
           const changed = !sameJson(merged, state), unsent = !sameJson(merged, theirs);
           syncSeen = data.updatedAt;
           isApplyingCloud = true;
@@ -2075,7 +2105,9 @@
           if (unsent) pushCloud();
         } else {
           cloudReady = true;
-          if (initial && !data) pushCloud();
+          syncSeen = null;
+          if (syncBase) { if (!classMoved) noteMoved(true); if (initial) render(); }
+          else if (initial && !data) pushCloud();
         }
       } catch (e) {
         cloudOnline(false); // the work stays on this device and is sent when the internet returns
@@ -2748,6 +2780,7 @@
       if (isTeacher) {
         const sched = getTodayScheduleInfo();
         return `
+          ${movedNote()}
           ${getClassKey() ? '' : `
             <div class="note-warn" style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin:0;">
               <span>⚠️ بيانات الحلقة غير محمية بعد.</span>
@@ -2770,6 +2803,7 @@
       const stu = getActiveStudent();
       const st = stu ? getStudentStats(stu) : null;
       return `
+        ${movedNote()}
         <div class="home-hello stone">
           <div class="hh-name cut">أهلاً يا ${esc(stu ? stu.name : '')} 👋</div>
           ${st ? `
@@ -2902,13 +2936,14 @@
       if (document.getElementById('globalModal').classList.contains('open')) return false;
       const stu = getActiveStudent();
       if (!stu) return false;
-      const m = mapStage(stu), key = 'hurras_stage_' + stu.id, now = m.text ? { text: m.text.id, i: m.i } : { text: '', i: 0 };
+      const m = mapStage(stu), key = 'hurras_stage_' + stu.id, now = { ...(m.text ? { text: m.text.id, i: m.i } : { text: '', i: 0 }), done: m.done.map(t => t.id) };
       let was = null;
       try { was = JSON.parse(safeStorageGet(key) || 'null'); } catch (e) {}
       const save = () => safeStorageSet(key, JSON.stringify(now));
-      if (was && was.text === now.text && was.i === now.i) return checkRankUp(stu);
+      if (was && was.text === now.text && was.i === now.i && sameJson(was.done, now.done)) return checkRankUp(stu);
       if (was && !cloudReady) return false; // the copy on this device may be old
-      const old = was && m.done.find(t => t.id === was.text);
+      // a text may be approved after he has already begun the next one
+      const old = was && m.done.find(t => was.done ? !was.done.includes(t.id) : t.id === was.text);
       if (old) { openTreasure(old, m, save); return true; }
       save();
       if (was && was.text === now.text && now.i > was.i) {
@@ -4883,6 +4918,7 @@
                 ⬆️ استيراد نسخة احتياطية
                 <input type="file" accept=".json" style="display:none;" onchange="importBackup(event)" />
               </label>
+              <button type="button" class="btn-outline btn-sm" onclick="openFreshStart()">🚀 بدء جديد بعد التجربة</button>
             </div>
           </div>
         </div>
@@ -4988,6 +5024,7 @@
       }
       setClassKey(newKey);
       syncSeen = nowTs;
+      syncWrites = [];
       setSyncBase(state);
       cloudReady = true;
       cloudConnected = true;
@@ -5059,6 +5096,41 @@
       showToast('تم حفظ جميع الإعدادات بنجاح');
     }
 
+    function openFreshStart() {
+      openModal(`
+        <div class="modal-head">
+          <h3 class="sec-title" style="margin:0;">🚀 بدء جديد بعد التجربة</h3>
+          <button class="btn-soft btn-sm" onclick="closeModal()" aria-label="إغلاق">✕</button>
+        </div>
+        <p style="line-height:1.9; margin:0 0 8px;"><strong>يُمسح:</strong> نجوم جميع الطلاب وأرصدتهم وأختامهم، والتسميعات وأصواتها، والرسائل، وسجل الدخول.</p>
+        <p style="line-height:1.9; margin:0 0 12px;"><strong>يبقى:</strong> الطلاب وأرقامهم، والمتون والمسارات، والأصوات المقسّمة، والألقاب والإعدادات.</p>
+        <label style="display:flex; gap:10px; align-items:center; margin-bottom:14px;"><input type="checkbox" id="freshLessons" style="width:22px; height:22px;" /> امسح الدروس المرسلة أيضاً (${state.lessons.length})</label>
+        <button type="button" class="btn-soft" style="width:100%; margin-bottom:8px;" onclick="exportBackup()">⬇️ احفظ نسخة احتياطية أولاً</button>
+        <button type="button" class="btn-danger" style="width:100%;" onclick="const l = document.getElementById('freshLessons').checked; askConfirm('بدء جديد', 'سيبدأ جميع الطلاب من الصفر. لا يمكن التراجع إلا بنسخة احتياطية. هل أنت متأكد؟', 'نعم، ابدأ من جديد', () => freshStart(l))">ابدأ من جديد</button>
+      `);
+    }
+
+    function freshStart(lessonsToo) {
+      if (!session || session.role !== 'teacher') return;
+      if (!cloudReady || !cloudConnected) return showToast('تأكد من اتصال الإنترنت ثم أعد المحاولة.');
+      state.students.forEach(x => Object.assign(x, {
+        memorized: {}, consolidation: {}, completedTexts: {}, payoutHistory: [], forgottenNotes: [],
+        paidRiyals: 0, guardianRiyals: 0, pendingGuardian: 0, guardianShields: 0, adjustRiyals: 0
+      }));
+      Object.keys(balanceUndo).forEach(k => delete balanceUndo[k]);
+      state.submissions.forEach(x => deleteMedia(x.audioId));
+      state.submissions = [];
+      state.loginLogs = [];
+      msgs.slice().forEach(dropMessage);
+      if (lessonsToo) {
+        state.lessons.forEach(l => deleteMedia(l.audioId));
+        state.lessons = [];
+      }
+      saveState();
+      render();
+      showToast('بدأت الحلقة من جديد، على بركة الله');
+    }
+
     function exportBackup() {
       const json = JSON.stringify(state, null, 2);
       try {
@@ -5115,7 +5187,9 @@
       setClassKey(m[1]);
       cloudReady = false;
       syncBase = null;
+      syncWrites = [];
       syncSeen = null;
+      classMoved = false;
       await pullFromRtdb(true);
       closeModal();
       render();
@@ -7615,6 +7689,10 @@
       // Validate student still exists
       if (session.role === 'student' && !state.students.some(s => s.id === session.studentId && !s.archived)) {
         dropRecording();
+        hushWorld();
+        document.getElementById('burst').className = '';
+        document.getElementById('burst').innerHTML = '';
+        closeModal();
         saveSession(null);
         root.innerHTML = renderLogin();
         return;
