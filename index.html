@@ -1872,7 +1872,7 @@
         const want = new Set();
         who.map(id => state.students.find(x => x.id === id)).filter(Boolean).forEach(st => {
           const p = currentPortion(st), now = (p && p.lesson) || lessonForPortion(st, p);
-          [now, ...lessonsOf(st).slice(0, 5)].filter(Boolean).forEach(l => { const id = lessonAudioId(l); if (id) want.add(id); });
+          [now, ...lessonsOf(st).slice(0, 5), ...waitingLessons(st.id).slice(0, 5)].filter(Boolean).forEach(l => { const id = lessonAudioId(l); if (id) want.add(id); });
         });
         let news = false;
         for (const id of want) {
@@ -2237,6 +2237,7 @@
       rtdbPollTimer = setInterval(() => {
         if (document.hidden) return;
         pullFromRtdb(!cloudReady);
+        releaseDue();
         flushOutbox();
         if (n++ % 3 === 0) { pullMessages(); keepLessons(); }
       }, 5000);
@@ -3871,8 +3872,13 @@
 
     // What the student works on now: the last lesson sent to him that he has not memorized yet, otherwise his track's next portion
     function lessonsOf(stu) { // newest first
-      return state.lessons.filter(x => (x.studentIds || []).includes(stu.id) && getTextById(x.textId)).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      return state.lessons.filter(x => (x.studentIds || []).includes(stu.id) && getTextById(x.textId) && isDue(x)).sort((a, b) => lessonAt(b) - lessonAt(a));
     }
+
+    /* A lesson may carry a time (at) at which it goes to the student. Until then only the teacher sees it. */
+    const lessonAt = l => Number(l.at) || l.createdAt || 0;
+    const isDue = l => !(Number(l.at) > serverNow());
+    const waitingLessons = stuId => state.lessons.filter(l => !isDue(l) && getTextById(l.textId) && (!stuId || (l.studentIds || []).includes(stuId))).sort((a, b) => a.at - b.at || a.createdAt - b.createdAt);
 
     function lessonPending(stu, x) {
       const mem = new Set((stu.memorized && stu.memorized[x.textId]) || []);
@@ -3902,8 +3908,234 @@
     function lessonForPortion(stu, p) {
       if (!p || p.done) return null;
       return state.lessons
-        .filter(l => (l.studentIds || []).includes(stu.id) && l.textId === p.text.id && Number(l.from) <= p.from && Number(l.to) >= p.from)
-        .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))[0] || null;
+        .filter(l => (l.studentIds || []).includes(stu.id) && l.textId === p.text.id && Number(l.from) <= p.from && Number(l.to) >= p.from && isDue(l))
+        .sort((a, b) => lessonAt(b) - lessonAt(a))[0] || null;
+    }
+
+    /* ---------- The coming portions, each with its own time ---------- */
+    let sched = null; // { stu:Set, rows:[{ textId, from, to, day, time }], notify, touched, busy }
+
+    const schedTime = () => (/^\d\d:\d\d$/.test(safeStorageGet('naqsh_sched_time') || '') ? safeStorageGet('naqsh_sched_time') : '15:00');
+
+    function whenOf(day, time) {
+      const d = String(day).split('-').map(Number), t = String(time).split(':').map(Number);
+      return d.length === 3 && t.length >= 2 ? new Date(d[0], d[1] - 1, d[2], t[0], t[1]).getTime() : NaN;
+    }
+
+    function whenText(at) {
+      const day = dayKey(at), now = serverNow(), clock = new Date(at).toLocaleTimeString('ar-QA', { hour: 'numeric', minute: '2-digit' });
+      const name = day === dayKey(now) ? 'اليوم' : day === dayKey(now + 864e5) ? 'غداً' : new Date(at).toLocaleDateString('ar-QA', { weekday: 'long', day: 'numeric', month: 'long' });
+      return name + ' ' + clock;
+    }
+
+    function nextStudyDay(after = dayKey(serverNow())) { // the next of the days on which he wants recitation
+      const days = remindSettings().days, d = new Date(whenOf(after, '12:00'));
+      for (let i = 0; i < 7; i++) {
+        d.setDate(d.getDate() + 1);
+        if (!days.length || days.includes(d.getDay())) break;
+      }
+      return dayKey(d.getTime());
+    }
+
+    const whenInputs = (day, time, onDay, onTime) => `
+      <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+        <input type="date" value="${esc(day)}" min="${dayKey(serverNow())}" aria-label="اليوم" style="flex:1 1 150px; width:auto;" onchange="${onDay}" />
+        <input type="time" value="${esc(time)}" aria-label="الوقت" style="flex:1 1 110px; width:auto;" onchange="${onTime}" />
+      </div>
+      <div style="font-size:14px; font-weight:700; margin-top:4px; color:${whenOf(day, time) > serverNow() ? 'var(--emerald)' : 'var(--danger)'};">${whenOf(day, time) > serverNow() ? '⏰ ' + whenText(whenOf(day, time)) : 'اختر يوماً ووقتاً لم يأتِ بعد'}</div>`;
+
+    // What follows these verses in the student's track
+    function versesAfter(stu, textId, to, count) {
+      const list = getStudentStats(stu).trackTexts, t = getTextById(textId);
+      if (t && to < Number(t.verses)) return { textId, from: to + 1, to: Math.min(Number(t.verses), to + count) };
+      const next = list.slice(list.findIndex(x => x.id === textId) + 1).find(x => Number(x.verses) && !((stu.memorized || {})[x.id] || []).length);
+      return next ? { textId: next.id, from: 1, to: Math.min(Number(next.verses), count) } : null;
+    }
+
+    function firstPortion(stu) {
+      const n = Math.max(1, Number(stu.dailyTarget) || 2), list = state.lessons.filter(l => (l.studentIds || []).includes(stu.id) && getTextById(l.textId)).sort((a, b) => lessonAt(b) - lessonAt(a));
+      const last = list.find(l => !isDue(l) || lessonPending(stu, l)); // after what he has now or what already waits
+      if (last) return versesAfter(stu, last.textId, Number(last.to), n);
+      const p = nextPortion(stu);
+      return p && !p.done ? { textId: p.text.id, from: p.from, to: p.to } : null;
+    }
+
+    function schedFill(count) {
+      const stu = state.students.find(x => sched.stu.has(x.id));
+      sched.rows = [];
+      if (!stu) return;
+      const first = firstPortion(stu), waits = waitingLessons(stu.id).pop();
+      if (first) sched.rows.push({ ...first, day: nextStudyDay(waits ? dayKey(waits.at) : undefined), time: schedTime() });
+      while (sched.rows.length && sched.rows.length < count) if (!schedNext()) break;
+    }
+
+    function schedNext() {
+      const stu = state.students.find(x => sched.stu.has(x.id)), last = sched.rows[sched.rows.length - 1];
+      if (!stu || !last) return false;
+      const v = versesAfter(stu, last.textId, last.to, Math.max(1, last.to - last.from + 1));
+      if (v) sched.rows.push({ ...v, day: nextStudyDay(last.day), time: last.time });
+      return !!v;
+    }
+
+    function openSchedule(stuId) {
+      if (!activeStudents().length) return showToast('أضف طالباً أولاً.');
+      stopVersePlayer();
+      stopSend();
+      sched = { stu: new Set(stuId ? [stuId] : []), rows: [], notify: true, touched: false, busy: false };
+      if (stuId) schedFill(3);
+      openModal(`
+        <div class="modal-head">
+          <h3 class="sec-title" style="margin:0;">🗓️ جدولة الأوراد القادمة</h3>
+          <button type="button" class="btn-soft btn-sm" onclick="closeModal()" aria-label="إغلاق">✕</button>
+        </div>
+        <div id="schedBody"></div>`);
+      renderSchedule();
+    }
+
+    function schedStudent(id) {
+      if (sched.stu.has(id)) sched.stu.delete(id); else sched.stu.add(id);
+      if (!sched.touched) schedFill(Math.max(3, sched.rows.length));
+      renderSchedule();
+    }
+
+    // Changing the verses of one portion moves those that follow it
+    function schedVerses(i, key, value) {
+      const row = sched.rows[i];
+      sched.touched = true;
+      if (key === 'textId') Object.assign(row, { textId: value, from: 1, to: Math.min(Number(getTextById(value).verses) || 1, row.to - row.from + 1) });
+      else {
+        const max = Number(getTextById(row.textId).verses) || 1, n = Math.max(1, Math.min(max, Math.round(Number(value)) || 1));
+        if (key === 'from') { const len = row.to - row.from; row.from = n; row.to = Math.min(max, n + len); }
+        else row.to = Math.max(row.from, n);
+      }
+      const stu = state.students.find(x => sched.stu.has(x.id));
+      for (let j = i + 1; stu && j < sched.rows.length; j++) {
+        const q = sched.rows[j], v = versesAfter(stu, sched.rows[j - 1].textId, sched.rows[j - 1].to, q.to - q.from + 1);
+        if (!v) { sched.rows.length = j; break; }
+        Object.assign(q, v);
+      }
+      renderSchedule();
+    }
+
+    function renderSchedule() {
+      const box = document.getElementById('schedBody');
+      if (!box || !sched) return;
+      const all = activeStudents(), step = (i, key, value, label, name) => `<button type="button" class="btn-soft btn-sm" aria-label="${name}" onclick="schedVerses(${i}, '${key}', ${value})">${label}</button>`;
+      box.innerHTML = `
+        <h4 class="mini-title" style="margin-top:0;">لمن هذه الأوراد؟</h4>
+        <div class="chip-row">${all.map(x => `<button type="button" class="btn-${sched.stu.has(x.id) ? 'primary' : 'soft'} btn-sm" aria-pressed="${sched.stu.has(x.id)}" onclick="schedStudent('${x.id}')">${sched.stu.has(x.id) ? '✓ ' : ''}${esc(x.name)}</button>`).join('')}</div>
+        ${sched.stu.size > 1 ? '<p style="margin:0 0 8px; font-size:13.5px; color:var(--text-muted);">تصل الأبيات نفسها لكل من اخترتهم. من كان في موضع آخر فاجعل له جدولاً وحده.</p>' : ''}
+        ${!sched.stu.size ? '<p style="margin:6px 0; color:var(--text-muted);">اختر طالباً لتظهر أوراده القادمة.</p>' : !sched.rows.length ? '<div class="note-warn">لم نجد أبياتاً بعد ما أرسلته له في مساره.</div>' : ''}
+        ${sched.rows.map((q, i) => {
+          const max = Number((getTextById(q.textId) || {}).verses) || 1, v = voicesFor(q.textId, q.from, q.to)[0] || recitationsOf(q.textId).find(x => voicesFor(q.textId, q.from, q.to, x.id).includes(x)), tx = verseText(q.textId, q.from), n = q.to - q.from + 1;
+          return `
+          <div style="border:1.5px solid var(--gold-border); border-radius:14px; padding:12px; margin-bottom:12px; background:#fffdf8;">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px;">
+              <strong style="font-size:17px; color:var(--emerald);">الورد ${i + 1}</strong>
+              <button type="button" class="btn-danger btn-sm" aria-label="حذف الورد ${i + 1}" onclick="sched.touched=true;sched.rows.splice(${i}, 1);renderSchedule()">🗑️</button>
+            </div>
+            <select aria-label="المتن" onchange="schedVerses(${i}, 'textId', this.value)">${state.texts.map(t => `<option value="${esc(t.id)}" ${t.id === q.textId ? 'selected' : ''}>${esc(t.title)}</option>`).join('')}</select>
+            <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:10px 0;">
+              <span>من</span><input type="number" inputmode="numeric" min="1" max="${max}" value="${q.from}" aria-label="من البيت" style="width:56px; padding-left:6px; padding-right:6px; text-align:center;" onchange="schedVerses(${i}, 'from', this.value)" />
+              <span>إلى</span>${step(i, 'to', q.to - 1, '➖', 'بيت أقل')}<input type="number" inputmode="numeric" min="1" max="${max}" value="${q.to}" aria-label="إلى البيت" style="width:56px; padding-left:6px; padding-right:6px; text-align:center;" onchange="schedVerses(${i}, 'to', this.value)" />${step(i, 'to', q.to + 1, '➕', 'بيت أكثر')}
+              <span style="color:var(--text-muted);">(${n === 1 ? 'بيت' : n === 2 ? 'بيتان' : n < 11 ? n + ' أبيات' : n + ' بيتاً'})</span>
+            </div>
+            ${tx ? `<div class="book-font" style="color:var(--text-muted); margin-bottom:6px;">${esc(tx)}</div>` : ''}
+            <div style="font-size:13.5px; margin-bottom:8px; color:${v ? 'var(--text-muted)' : 'var(--danger)'};">${v ? '🎧 ' + esc(voiceName(v)) : '⚠️ لا صوت مقسّم لهذه الأبيات، فلن يسمعها'}</div>
+            ${whenInputs(q.day, q.time, `sched.touched=true;sched.rows[${i}].day=this.value;renderSchedule()`, `sched.touched=true;sched.rows[${i}].time=this.value;renderSchedule()`)}
+          </div>`;
+        }).join('')}
+        ${sched.rows.length ? `
+          <button type="button" class="btn-outline" style="width:100%; margin-bottom:12px;" onclick="sched.touched=true;schedNext() ? renderSchedule() : showToast('لا أبيات بعد هذه في مساره.')">➕ أضف الورد الذي بعده</button>
+          <label style="display:flex; align-items:center; gap:8px; margin:0 0 12px; font-weight:700;"><input type="checkbox" style="width:22px; height:22px;" ${sched.notify ? 'checked' : ''} onchange="sched.notify=this.checked" /> 🔔 نبّهه في التطبيق عند وصول كل ورد</label>
+          <button type="button" class="btn-gold big-btn" style="width:100%;" ${sched.busy ? 'disabled' : ''} onclick="saveSchedule()">${sched.busy ? '⏳ جارٍ الحفظ...' : `🗓️ احفظ الجدول (${sched.rows.length})`}</button>` : ''}`;
+    }
+
+    async function saveSchedule() {
+      const v = sched;
+      if (!v || v.busy) return;
+      if (!v.stu.size) return showToast('اختر طالباً واحداً على الأقل.');
+      if (!cloudReady) return showToast('لا يوجد اتصال بالبيانات الآن؛ تأكد من الإنترنت ثم أعد المحاولة.');
+      const bad = v.rows.findIndex(q => !(whenOf(q.day, q.time) > serverNow()));
+      if (bad >= 0) return showToast(`موعد الورد ${bad + 1} مضى، فاختر موعداً آخر.`);
+      v.busy = true;
+      renderSchedule();
+      const to = Array.from(v.stu), t0 = Date.now(), made = v.rows.map((q, i) => {
+        const shown = voicesFor(q.textId, q.from, q.to).length, other = !shown && recitationsOf(q.textId).find(x => voicesFor(q.textId, q.from, q.to, x.id).includes(x));
+        return { id: newMediaId('le'), textId: q.textId, from: q.from, to: q.to, recId: other ? other.id : '', parts: [], studentIds: to, audioId: '', audioName: '', createdAt: t0 + i, at: whenOf(q.day, q.time) };
+      });
+      state.lessons.push(...made);
+      safeStorageSet('naqsh_sched_time', v.rows[0].time);
+      saveState();
+      let told = true;
+      if (v.notify) for (const l of made) {
+        const m = { id: newMediaId('m'), text: portionLabel(l.textId, l.from, l.to), to, recite: false, audioId: '', lessonId: l.id, at: l.at, seen: {} };
+        if (await putMessage(m)) msgs = [m, ...msgs].sort((a, b) => b.at - a.at); else told = false;
+      }
+      if (sched === v) { sched = null; closeModal(); }
+      render();
+      showToast(told ? 'حُفظ الجدول، ويصل كل ورد في موعده ✓' : 'حُفظ الجدول، لكن تعذّر حفظ التنبيه.');
+    }
+
+    function renderWaitingCard() {
+      const list = waitingLessons();
+      return `
+        <div class="gold-card">
+          <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:8px;">
+            <h3 class="sec-title" style="margin:0;"><span class="sec-accent"></span>🗓️ الأوراد المجدولة${list.length ? ` (${list.length})` : ''}</h3>
+            <button type="button" class="btn-gold" onclick="openSchedule()">➕ جدولة أوراد</button>
+          </div>
+          ${list.length ? `<div style="display:flex; flex-direction:column; gap:8px;">${list.map(l => `
+            <div class="lesson-row">
+              <div class="lr-main">
+                <strong>${esc(portionLabel(l.textId, l.from, l.to))}</strong>
+                <div style="font-weight:700; color:#8c620b;">⏰ ${whenText(l.at)}</div>
+                <div style="font-size:13.5px; color:var(--text-muted);">${l.studentIds.map(id => (state.students.find(x => x.id === id) || {}).name).filter(Boolean).map(esc).join('، ')}</div>
+              </div>
+              <div class="lr-actions">
+                <button type="button" class="btn-soft btn-sm" onclick="openMoveLesson('${l.id}')">🕒 الموعد</button>
+                <button type="button" class="btn-soft btn-sm" onclick="editLesson('${l.id}')">✏️ الأبيات</button>
+                <button type="button" class="btn-outline btn-sm" onclick="moveLesson('${l.id}', serverNow())">📤 أرسله الآن</button>
+                <button type="button" class="btn-danger btn-sm" onclick="deleteLesson('${l.id}')" aria-label="حذف">🗑️</button>
+              </div>
+            </div>`).join('')}</div>`
+            : '<p style="color:var(--text-muted); margin:0;">أضف الورد القادم والذي بعده، واختر لكل ورد يومه ووقته، فيصل إلى الطالب في موعده.</p>'}
+        </div>`;
+    }
+
+    function openMoveLesson(id) {
+      const l = state.lessons.find(x => x.id === id);
+      if (!l) return;
+      const d = new Date(l.at);
+      openMoveLesson.v = { day: dayKey(l.at), time: String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') };
+      const draw = openMoveLesson.draw = () => openModal(`
+        <div class="modal-head">
+          <h3 class="sec-title" style="margin:0;">🕒 موعد الورد</h3>
+          <button type="button" class="btn-soft btn-sm" onclick="closeModal()" aria-label="إغلاق">✕</button>
+        </div>
+        <p style="font-weight:700; margin:0 0 10px;">${esc(portionLabel(l.textId, l.from, l.to))}</p>
+        ${whenInputs(openMoveLesson.v.day, openMoveLesson.v.time, 'openMoveLesson.v.day=this.value;openMoveLesson.draw()', 'openMoveLesson.v.time=this.value;openMoveLesson.draw()')}
+        <button type="button" class="btn-gold big-btn" style="width:100%; margin-top:14px;" onclick="const at = whenOf(openMoveLesson.v.day, openMoveLesson.v.time); at > serverNow() ? (closeModal(), moveLesson('${l.id}', at)) : showToast('اختر يوماً ووقتاً لم يأتِ بعد.')">حفظ الموعد</button>`);
+      draw();
+    }
+
+    function moveLesson(id, at) {
+      const l = state.lessons.find(x => x.id === id);
+      if (!l) return;
+      l.at = at;
+      msgs.forEach(m => { if (m.lessonId === id && m.at > serverNow()) { m.at = at; putMessage(m); } });
+      msgs.sort((a, b) => b.at - a.at);
+      saveState();
+      render();
+      showToast(isDue(l) ? 'أُرسل الورد الآن ✓' : `يصل ${whenText(at)} ✓`);
+    }
+
+    // On an open phone the portion appears when its time comes, without touching anything
+    let dueSeen = -1;
+    function releaseDue() {
+      const n = state.lessons.filter(isDue).length;
+      if (dueSeen >= 0 && n > dueSeen && session) { softRender(); showNextMessage(); }
+      dueSeen = n;
     }
 
     function renderLessonsView(part = 'lessons') {
@@ -3912,7 +4144,7 @@
       const visibleSubs = isTeacher
         ? state.submissions
         : state.submissions.filter(s => s.studentId === (stu ? stu.id : ''));
-      const lessonsSorted = state.lessons.slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      const lessonsSorted = state.lessons.filter(isDue).sort((a, b) => lessonAt(b) - lessonAt(a));
       const nameOf = id => { const x = state.students.find(s => s.id === id); return x ? x.name : ''; };
       const groups = [], dayOf = t => new Date(t).toDateString(), groupKey = x => [x.studentId, x.textId, dayOf(x.createdAt), x.status, x.gradedAt || (x.status === 'graded' ? x.id : '')].join('|');
       const byKey = {};
@@ -3923,6 +4155,8 @@
       let top = '';
       if (isTeacher) {
         top = `
+          ${renderWaitingCard()}
+
           ${renderSegCard()}
 
           <div class="gold-card">
@@ -3944,8 +4178,10 @@
                       <strong>${esc(s.name)}</strong>
                       <div style="font-size:13.5px; color:var(--text-muted);">${info}</div>
                       ${(c => c && c.lesson && c.lesson !== l ? `<div style="font-size:13px; color:var(--emerald); font-weight:700;">يظهر له الآن الدرس الذي أرسلته: ${esc(portionLabel(c.text.id, c.from, c.to))}</div>` : '')(currentPortion(s))}
+                      ${(w => w.length ? `<div style="font-size:13px; color:#8c620b; font-weight:700;">⏰ ${esc(portionLabel(w[0].textId, w[0].from, w[0].to))}، ${whenText(w[0].at)}${w.length > 1 ? ` (وبعده ${w.length - 1})` : ''}</div>` : '')(waitingLessons(s.id))}
                     </div>
                     <div class="lr-actions">
+                      <button class="btn-soft btn-sm" onclick="openSchedule('${s.id}')">🗓️ جدولة أوراده</button>
                       ${l ? `${lessonPlayerHtml(l, 'استماع')}<button class="btn-soft btn-sm" onclick="editLesson('${l.id}')" aria-label="تعديل الدرس">✏️</button>`
                         : (p && !p.done ? `<button class="btn-gold btn-sm" onclick="${recitationCovers(p.text.id, p.from, p.to) ? `openSend({ textId: '${esc(p.text.id)}', from: ${p.from}, to: ${p.to}, students: ['${s.id}'] })` : `openLessonModal(null, '${s.id}')`}">${recitationCovers(p.text.id, p.from, p.to) ? '📤 أرسل درس هذا الورد' : '🎙️ سجّل درس هذا الورد'}</button>` : '')}
                     </div>
@@ -3956,7 +4192,7 @@
           </div>
 
           <div class="gold-card">
-            <h3 class="sec-title"><span class="sec-accent"></span>كل الدروس الصوتية (${state.lessons.length})</h3>
+            <h3 class="sec-title"><span class="sec-accent"></span>الدروس التي وصلت للطلاب (${lessonsSorted.length})</h3>
             ${lessonsSorted.length ? `
               <div style="display:flex; flex-direction:column; gap:8px;">
                 ${lessonsSorted.map(l => `
@@ -6181,6 +6417,7 @@ ${esc(sub.feedback || '')}</textarea>
       if (!l) return;
       askConfirm('حذف درس صوتي', `هل تريد حذف درس «${portionLabel(l.textId, l.from, l.to)}» مع صوته؟ لا يمكن التراجع.`, 'نعم، احذف', () => {
         state.lessons = state.lessons.filter(x => x.id !== lessonId);
+        msgs.filter(m => m.lessonId === lessonId && m.at > serverNow()).forEach(dropMessage);
         deleteMedia(l.audioId);
         saveState();
         render();
@@ -6674,7 +6911,7 @@ ${esc(sub.feedback || '')}</textarea>
       const fits = x => !o.from || (o.from >= x.first && o.to <= x.first + x.b.length - 2);
       const r = list.find(x => x.id === o.recId) || list.find(x => !x.hidden && fits(x)) || list.find(fits) || list[0], last = r.first + r.b.length - 2;
       sn = { lessonId: o.lessonId || '', textId, recId: r.id, from: o.from && fits(r) ? o.from : r.first, to: o.from && fits(r) ? o.to : Math.min(last, r.first + 2),
-        starts: new Set(o.parts || []), stu: new Set((o.students || []).filter(id => activeStudents().some(x => x.id === id))), note: '', notify: true, half: false, src: null, cancel: null, on: '', err: '', busy: false };
+        starts: new Set(o.parts || []), stu: new Set((o.students || []).filter(id => activeStudents().some(x => x.id === id))), note: '', notify: true, later: false, day: '', time: '', half: false, src: null, cancel: null, on: '', err: '', busy: false };
       openModal(`
         <div class="modal-head">
           <h3 class="sec-title" style="margin:0;">${o.lessonId ? '✏️ تعديل درس مرسل' : '📤 إرسال أبيات للطلاب'}</h3>
@@ -6832,7 +7069,14 @@ ${esc(sub.feedback || '')}</textarea>
           <input type="checkbox" style="width:22px; height:22px;" ${sn.notify ? 'checked' : ''} onchange="sn.notify=this.checked;renderSend()" /> 🔔 نبّههم بوصول الدرس
         </label>
         ${sn.notify ? `<input id="snNote" value="${esc(sn.note)}" oninput="sn.note=this.value" placeholder="رسالة مع الدرس (اختياري)" aria-label="رسالة مع الدرس" />` : ''}
-        <button type="button" class="btn-gold big-btn" style="width:100%; margin-top:14px;" ${sn.busy ? 'disabled' : ''} onclick="sendLesson()">${sn.busy ? '⏳ جارٍ الإرسال...' : `📤 إرسال ${sn.from === sn.to ? 'البيت ' + sn.from : `الأبيات ${sn.from} – ${sn.to}`}${parts.length > 1 ? ` (${parts.length} مقاطع)` : ''}`}</button>`;
+        ${(l => l ? (isDue(l) ? '' : `<p style="margin:10px 0 0; font-weight:700; color:#8c620b;">⏰ يصل ${whenText(l.at)}</p>`) : `
+          <h4 class="mini-title">${sn.to > sn.from ? '٤' : '٣'}. متى يصل؟</h4>
+          <div class="chip-row">
+            <button type="button" class="btn-${sn.later ? 'soft' : 'primary'} btn-sm" aria-pressed="${!sn.later}" onclick="sn.later=false;renderSend()">الآن</button>
+            <button type="button" class="btn-${sn.later ? 'primary' : 'soft'} btn-sm" aria-pressed="${sn.later}" onclick="sn.later=true;if(!sn.day){sn.day=nextStudyDay();sn.time=schedTime()}renderSend()">⏰ في موعد أختاره</button>
+          </div>
+          ${sn.later ? whenInputs(sn.day, sn.time, "sn.day=this.value;renderSend()", "sn.time=this.value;renderSend()") : ''}`)(sn.lessonId && state.lessons.find(x => x.id === sn.lessonId))}
+        <button type="button" class="btn-gold big-btn" style="width:100%; margin-top:14px;" ${sn.busy ? 'disabled' : ''} onclick="sendLesson()">${sn.busy ? '⏳ جارٍ الإرسال...' : `${sn.later ? '⏰ جدولة' : '📤 إرسال'} ${sn.from === sn.to ? 'البيت ' + sn.from : `الأبيات ${sn.from} – ${sn.to}`}${parts.length > 1 ? ` (${parts.length} مقاطع)` : ''}`}</button>`;
       box.querySelector('.send-verses').scrollTop = keep;
     }
 
@@ -6841,28 +7085,34 @@ ${esc(sub.feedback || '')}</textarea>
       if (!v || v.busy) return;
       if (!v.stu.size) return showToast('اختر طالباً واحداً على الأقل.');
       if (!cloudReady) return showToast('لا يوجد اتصال بالبيانات الآن؛ تأكد من الإنترنت ثم أعد الإرسال.');
+      const at = v.later ? whenOf(v.day, v.time) : 0;
+      if (v.later && !(at > serverNow())) return showToast('اختر يوماً ووقتاً لم يأتِ بعد.');
       sendHush();
       v.busy = true;
       renderSend();
       const data = { textId: v.textId, from: v.from, to: v.to, recId: v.recId, parts: partsOf(v.from, v.to, Array.from(v.starts)).slice(1).map(p => p[0]), studentIds: Array.from(v.stu), audioId: '', audioName: '' };
       let l = v.lessonId && state.lessons.find(x => x.id === v.lessonId);
       if (l) Object.assign(l, data);
-      else state.lessons.push(l = { id: newMediaId('le'), ...data, createdAt: Date.now() });
+      else state.lessons.push(l = { id: newMediaId('le'), ...data, createdAt: Date.now(), ...(at ? { at } : {}) });
+      if (at) safeStorageSet('naqsh_sched_time', v.time);
+      const waits = !isDue(l);
+      if (waits) msgs.filter(m => m.lessonId === l.id && m.at > serverNow()).forEach(dropMessage);
       saveState();
       let told = true;
       if (v.notify) {
-        const m = { id: newMediaId('m'), text: [portionLabel(l.textId, l.from, l.to), v.note.trim()].filter(Boolean).join('\n'), to: data.studentIds, recite: false, audioId: '', lessonId: l.id, at: Date.now(), seen: {} };
+        const m = { id: newMediaId('m'), text: [portionLabel(l.textId, l.from, l.to), v.note.trim()].filter(Boolean).join('\n'), to: data.studentIds, recite: false, audioId: '', lessonId: l.id, at: waits ? l.at : Date.now(), seen: {} };
         told = await putMessage(m);
         if (told) msgs = [m, ...msgs];
       }
       render();
       const names = data.studentIds.map(id => (state.students.find(x => x.id === id) || {}).name).filter(Boolean);
-      if (sn !== v) return showToast('أُرسل الدرس ✓');
+      if (sn !== v) return showToast(waits ? 'جُدول الدرس ✓' : 'أُرسل الدرس ✓');
       stopSend();
       openModal(`
         <div style="text-align:center;">
           <div style="font-size:54px;">✅</div>
-          <h3 class="book-font" style="font-size:25px; color:var(--emerald); margin:4px 0;">أُرسل الدرس</h3>
+          <h3 class="book-font" style="font-size:25px; color:var(--emerald); margin:4px 0;">${waits ? 'جُدول الدرس' : 'أُرسل الدرس'}</h3>
+          ${waits ? `<p style="font-size:17px; font-weight:700; color:#8c620b; margin:0 0 4px;">⏰ يصل ${whenText(l.at)}</p>` : ''}
           <p style="font-size:17px; margin:0 0 4px;">${esc(portionLabel(l.textId, l.from, l.to))}</p>
           <p style="margin:0 0 14px; color:var(--text-muted);">إلى: ${names.map(esc).join('، ')}</p>
           ${told ? '' : '<div class="note-warn">وصل الدرس إلى صفحة دروسهم، لكن لم يُرسل التنبيه. نبّههم من صفحة «تنبيه الطلاب».</div>'}
@@ -8599,7 +8849,7 @@ ${esc(sub.feedback || '')}</textarea>
       try { return JSON.parse(safeStorageGet('hurras_msgs_seen') || '{}') || {}; } catch (e) { return {}; }
     }
 
-    function messagesFor(stuId) { return msgs.filter(m => m.to.includes(stuId)); }
+    function messagesFor(stuId) { return msgs.filter(m => m.to.includes(stuId) && m.at <= serverNow() + 60000 && !(m.lessonId && state.lessons.some(l => l.id === m.lessonId && !isDue(l)))); }
 
     function unreadFor(stuId) {
       const here = seenHere();
@@ -8807,15 +9057,15 @@ ${esc(sub.feedback || '')}</textarea>
               <div class="lesson-row">
                 <div class="lr-main">
                   <div style="white-space:pre-line; overflow-wrap:anywhere;" data-noedit>${m.recite ? '🔔 ' : ''}${esc(m.text) || '🎙️ رسالة صوتية'}</div>
-                  <div style="font-size:12.5px; color:var(--text-muted);">${formatDateTime(m.at)}</div>
-                  <div style="font-size:13.5px; margin-top:4px;">
+                  <div style="font-size:12.5px; color:var(--text-muted);">${m.at > serverNow() + 60000 ? '⏰ تصل ' : ''}${formatDateTime(m.at)}</div>
+                  <div style="font-size:13.5px; margin-top:4px;${m.at > serverNow() + 60000 ? ' display:none;' : ''}">
                     ${seen.length ? `<span style="color:var(--emerald); font-weight:700;">✓ قرأها: ${seen.map(id => esc(nameOf(id))).join('، ')}</span><br>` : ''}
                     ${not.length ? `<span style="color:#8c620b;">لم يقرأها: ${not.map(id => esc(nameOf(id))).join('، ')}</span>` : ''}
                   </div>
                 </div>
                 <div class="lr-actions">
                   ${m.audioId ? `<span><button type="button" class="btn-outline btn-sm" onclick="playMsgVoice(this, '${m.audioId}')">🔊 استماع</button></span>` : ''}
-                  ${not.length ? `<button type="button" class="btn-soft btn-sm" onclick="resendMessage('${m.id}')">🔁 أعد لمن لم يقرأ</button>` : ''}
+                  ${not.length && m.at <= serverNow() + 60000 ? `<button type="button" class="btn-soft btn-sm" onclick="resendMessage('${m.id}')">🔁 أعد لمن لم يقرأ</button>` : ''}
                   <button type="button" class="btn-danger btn-sm" onclick="deleteMessage('${m.id}')" aria-label="حذف الرسالة">🗑️</button>
                 </div>
               </div>`;
@@ -9035,15 +9285,20 @@ ${esc(sub.feedback || '')}</textarea>
       return visitsLoaded ? visitRows(dayKey(serverNow())).filter(v => v.s > seen && state.students.some(x => x.id === v.stu)).length : 0;
     }
 
+    async function syncClock() { // how far this device's clock is from the server's
+      if (!getClassKey()) return;
+      try {
+        await fetch(presenceUrl('now'), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: '{".sv":"timestamp"}' });
+        const t = await (await fetch(presenceUrl('now') + '?t=' + Date.now(), { cache: 'no-store' })).json();
+        if (Number(t)) clockSkew = Math.abs(t - Date.now()) > 5000 ? t - Date.now() : 0;
+      } catch (e) {}
+    }
+
     async function pullVisits(first) {
       if (visitsBusy || !session || session.role !== 'teacher' || document.hidden || !getClassKey()) return;
       visitsBusy = true;
       try {
-        if (!visitsLoaded) { // how far this device's clock is from the server's
-          await fetch(presenceUrl('now'), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: '{".sv":"timestamp"}' });
-          const t = await (await fetch(presenceUrl('now') + '?t=' + Date.now(), { cache: 'no-store' })).json();
-          if (Number(t)) clockSkew = Math.abs(t - Date.now()) > 5000 ? t - Date.now() : 0;
-        }
+        if (!visitsLoaded) await syncClock();
         const day = dayKey(serverNow()), res = await fetch(presenceUrl(day) + '?t=' + Date.now(), { cache: 'no-store' });
         if (res.ok) {
           const next = (await res.json()) || {}, before = JSON.stringify(dayVisits[day] || {});
@@ -9152,10 +9407,11 @@ ${esc(sub.feedback || '')}</textarea>
 
     function startVisits() {
       visitTick();
+      syncClock();
       pullVisits();
       let n = 0;
       setInterval(() => { visitTick(); if (++n % 3 === 0 || (session && session.role === 'teacher' && !visitsLoaded)) pullVisits(); }, 5000);
-      document.addEventListener('visibilitychange', () => { if (document.hidden) visitPause(); else { visitTick(); pullVisits(); } });
+      document.addEventListener('visibilitychange', () => { if (document.hidden) visitPause(); else { visitTick(); syncClock(); pullVisits(); } });
       window.addEventListener('pagehide', visitPause);
     }
 
