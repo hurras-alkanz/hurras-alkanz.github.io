@@ -891,6 +891,19 @@
     .send-verse span { flex: 1; font-size: 18px; min-width: 0; }
     .cut-line { width: 100%; min-height: 34px; padding: 4px; margin: 5px 0; font-size: 13px; background: transparent; color: var(--text-muted); border: 0; border-top: 1px dashed #cfc3a5; border-radius: 0; }
     .cut-line.on { color: #fff; background: #b48426; border-radius: 8px; font-weight: 700; }
+    /* The written verses the student follows while listening */
+    .vline { display: block; width: 100%; font: inherit; font-family: var(--font-book); font-weight: 700; font-size: var(--vf, 26px); line-height: 1.95; text-align: center; color: #2b2314;
+      background: #fffdf8; border: 2px solid #eadfc6; border-radius: 16px; padding: 12px 6px 10px; margin: 0 0 20px; white-space: normal; position: relative; transition: background .25s, border-color .25s, opacity .25s; }
+    .vline span { display: block; }
+    .vlines { padding-top: 14px; }
+    .vline .vn { position: absolute; top: -14px; right: calc(50% - 14px); border: 1px solid #d9c391; width: 28px; height: 28px; line-height: 28px; border-radius: 50%; background: #f1e6cb; color: #7a6237; font: 800 14px/28px var(--font-ui, inherit); }
+    button.vline { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+    .vline.on { background: #fff6d8; border-color: #d6a73a; box-shadow: 0 3px 12px rgba(180,130,30,.25); }
+    .vline.echo { background: #e6f5ec; border-color: var(--emerald); }
+    .vlines.busy .vline:not(.on):not(.echo) { opacity: .5; }
+    .vlines.veiled .vline:not(.peek) span:not(.vn) { filter: blur(11px); }
+    .vline-bar { position: sticky; bottom: -1px; background: #fff; padding: 10px 0 4px; border-top: 1px solid #eee4cf; z-index: 2; }
+    .vline-turn { text-align: center; font-weight: 800; font-size: 19px; color: var(--emerald); min-height: 30px; }
     .part-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin-top: 14px; }
     .part-list button { flex-direction: column; font-size: 17px; }
     .part-list small { display: block; font-weight: 500; font-size: 13px; }
@@ -1286,7 +1299,7 @@
         audience: 'الصغار، والكبار اختيارًا',
         category: 'عقيدة',
         halfRecite: false,
-        content: '',
+        content: 'يَا سَائِلِي عَنْ مَذْهَبِي وَعَقِيدَتِي ... رُزِقَ الهُدَى مَنْ لِلْهِدَايَةِ يَسْأَلُ\nاسْمَعْ كَلَامَ مُحَقِّقٍ فِي قَوْلِهِ ... لَا يَنْثَنِي عَنْهُ وَلَا يَتَبَدَّلُ\nحُبُّ الصَّحَابَةِ كُلِّهِمْ لِي مَذْهَبٌ ... وَمَوَدَّةُ القُرْبَى بِهَا أَتَوَسَّلُ\nوَلِكُلِّهِمْ قَدْرٌ عَلَا وَفَضَائِلٌ ... لَكِنَّمَا الصِّدِّيقُ مِنْهُمْ أَفْضَلُ\nوَأَقُولُ فِي القُرْآنِ مَا جَاءَتْ بِهِ ... آيَاتُهُ فَهْوَ الكَرِيمُ المُنْزَلُ\nوَأَقُولُ قَالَ اللهُ جَلَّ جَلَالُهُ ... وَالمُصْطَفَى الهَادِي وَلَا أَتَأَوَّلُ\nوَجَمِيعُ آيَاتِ الصِّفَاتِ أُمِرُّهَا ... حَقًّا كَمَا نَقَلَ الطِّرَازُ الأَوَّلُ\nوَأَرُدُّ عُهْدَتَهَا إِلَى نُقَّالِهَا ... وَأَصُونُهَا عَنْ كُلِّ مَا يُتَخَيَّلُ\nقُبْحًا لِمَنْ نَبَذَ القُرَانَ وَرَاءَهُ ... وَإِذَا اسْتَدَلَّ يَقُولُ قَالَ الأَخْطَلُ\nوَالمُؤْمِنُونَ يَرَوْنَ حَقًّا رَبَّهُمْ ... وَإِلَى السَّمَاءِ بِغَيْرِ كَيْفٍ يَنْزِلُ\nوَأُقِرُّ بِالمِيزَانِ وَالحَوْضِ الَّذِي ... أَرْجُو بِأَنِّي مِنْهُ رِيًّا أَنْهَلُ\nوَكَذَا الصِّرَاطُ يُمَدُّ فَوْقَ جَهَنَّمٍ ... فَمُسَلَّمٌ نَاجٍ وَآخَرُ مُهْمَلُ\nوَالنَّارُ يَصْلَاهَا الشَّقِيُّ بِحِكْمَةٍ ... وَكَذَا التَّقِيُّ إِلَى الجِنَانِ سَيَدْخُلُ\nوَلِكُلِّ حَيٍّ عَاقِلٍ فِي قَبْرِهِ ... عَمَلٌ يُقَارِنُهُ هُنَاكَ وَيُسْأَلُ\nهَذَا اعْتِقَادُ الشَّافِعِيِّ وَمَالِكٍ ... وَأَبِي حَنِيفَةَ ثُمَّ أَحْمَدَ يُنْقَلُ\nفَإِنِ اتَّبَعْتَ سَبِيلَهُمْ فَمُوَفَّقٌ ... وَإِنِ ابْتَدَعْتَ فَمَا عَلَيْكَ مُعَوَّلُ',
         audioUrl: '',
         pdfUrl: ''
       },
@@ -1328,7 +1341,7 @@
         audience: 'الجميع',
         category: 'تجويد',
         halfRecite: true,
-        content: '',
+        content: 'يَقُولُ رَاجِي رَحْمَةِ الغَفُورِ ... دَوْمًا سُلَيْمَانُ هُوَ الجَمْزُورِي\nالحَمْدُ لِلَّهِ مُصَلِّيًا عَلَى ... مُحَمَّدٍ وَآلِهِ وَمَنْ تَلَا\nوَبَعْدُ هَذَا النَّظْمُ لِلْمُرِيدِ ... فِي النُّونِ وَالتَّنْوِينِ وَالمُدُودِ\nسَمَّيْتُهُ بِـ«تُحْفَةِ الأَطْفَالِ» ... عَنْ شَيْخِنَا المِيهِيِّ ذِي الكَمَالِ\nأَرْجُو بِهِ أَنْ يَنْفَعَ الطُّلَّابَا ... وَالأَجْرَ وَالقَبُولَ وَالثَّوَابَا\nلِلنُّونِ إِنْ تَسْكُنْ وَلِلتَّنْوِينِ ... أَرْبَعُ أَحْكَامٍ فَخُذْ تَبْيِينِي\nفَالأَوَّلُ الإِظْهَارُ قَبْلَ أَحْرُفِ ... لِلْحَلْقِ سِتٌّ رُتِّبَتْ فَلْتَعْرِفِ\nهَمْزٌ فَهَاءٌ ثُمَّ عَيْنٌ حَاءُ ... مُهْمَلَتَانِ ثُمَّ غَيْنٌ خَاءُ\nوَالثَّانِ إِدْغَامٌ بِسِتَّةٍ أَتَتْ ... فِي «يَرْمُلُونَ» عِنْدَهُمْ قَدْ ثَبَتَتْ\nلَكِنَّهَا قِسْمَانِ قِسْمٌ يُدْغَمَا ... فِيهِ بِغُنَّةٍ بِـ«يَنْمُو» عُلِمَا\nإِلَّا إِذَا كَانَا بِكِلْمَةٍ فَلَا ... تُدْغِمْ كَـ«دُنْيَا» ثُمَّ «صِنْوَانٍ» تَلَا\nوَالثَّانِ إِدْغَامٌ بِغَيْرِ غُنَّهْ ... فِي اللَّامِ وَالرَّا ثُمَّ كَرِّرَنَّهْ\nوَالثَّالِثُ الإِقْلَابُ عِنْدَ البَاءِ ... مِيمًا بِغُنَّةٍ مَعَ الإِخْفَاءِ\nوَالرَّابِعُ الإِخْفَاءُ عِنْدَ الفَاضِلِ ... مِنَ الحُرُوفِ وَاجِبٌ لِلْفَاضِلِ\nفِي خَمْسَةٍ مِنْ بَعْدِ عَشْرٍ رَمْزُهَا ... فِي كِلْمِ هَذَا البَيْتِ قَدْ ضَمَّنْتُهَا\nصِفْ ذَا ثَنَا كَمْ جَادَ شَخْصٌ قَدْ سَمَا ... دُمْ طَيِّبًا زِدْ فِي تُقًى ضَعْ ظَالِمَا\nوَغُنَّ مِيمًا ثُمَّ نُونًا شُدِّدَا ... وَسَمِّ كُلًّا حَرْفَ غُنَّةٍ بَدَا\nوَالمِيمُ إِنْ تَسْكُنْ تَجِي قَبْلَ الهِجَا ... لَا أَلِفٍ لَيِّنَةٍ لِذِي الحِجَا\nأَحْكَامُهَا ثَلَاثَةٌ لِمَنْ ضَبَطْ ... إِخْفَاءٌ ادْغَامٌ وَإِظْهَارٌ فَقَطْ\nفَالأَوَّلُ الإِخْفَاءُ عِنْدَ البَاءِ ... وَسَمِّهِ الشَّفْوِيَّ لِلْقُرَّاءِ\nوَالثَّانِ إِدْغَامٌ بِمِثْلِهَا أَتَى ... وَسَمِّ إِدْغَامًا صَغِيرًا يَا فَتَى\nوَالثَّالِثُ الإِظْهَارُ فِي البَقِيَّهْ ... مِنْ أَحْرُفٍ وَسَمِّهَا شَفْوِيَّهْ\nوَاحْذَرْ لَدَى وَاوٍ وَفَا أَنْ تَخْتَفِي ... لِقُرْبِهَا وَالِاتِّحَادِ فَاعْرِفِ\nلِلَامِ «أَلْ» حَالَانِ قَبْلَ الأَحْرُفِ ... أُولَاهُمَا إِظْهَارُهَا فَلْتَعْرِفِ\nقَبْلَ ارْبَعٍ مَعْ عَشْرَةٍ خُذْ عِلْمَهُ ... مِنِ «ابْغِ حَجَّكَ وَخَفْ عَقِيمَهُ»\nثَانِيهِمَا إِدْغَامُهَا فِي أَرْبَعِ ... وَعَشْرَةٍ أَيْضًا وَرَمْزَهَا فَعِ\nطِبْ ثُمَّ صِلْ رَحْمًا تَفُزْ ضِفْ ذَا نِعَمْ ... دَعْ سُوءَ ظَنٍّ زُرْ شَرِيفًا لِلْكَرَمْ\nوَاللَّامَ الاُولَى سَمِّهَا قَمْرِيَّهْ ... وَاللَّامَ الاُخْرَى سَمِّهَا شَمْسِيَّهْ\nوَأَظْهِرَنَّ لَامَ فِعْلٍ مُطْلَقَا ... فِي نَحْوِ قُلْ نَعَمْ وَقُلْنَا وَالْتَقَى\nإِنْ فِي الصِّفَاتِ وَالمَخَارِجِ اتَّفَقْ ... حَرْفَانِ فَالمِثْلَانِ فِيهِمَا أَحَقْ\nوَإِنْ يَكُونَا مَخْرَجًا تَقَارَبَا ... وَفِي الصِّفَاتِ اخْتَلَفَا يُلَقَّبَا\nمُتْقَارِبَيْنِ أَوْ يَكُونَا اتَّفَقَا ... فِي مَخْرَجٍ دُونَ الصِّفَاتِ حُقِّقَا\nبِالمُتَجَانِسَيْنِ ثُمَّ إِنْ سَكَنْ ... أَوَّلُ كُلٍّ فَالصَّغِيرَ سَمِّيَنْ\nأَوْ حُرِّكَ الحَرْفَانِ فِي كُلٍّ فَقُلْ ... كُلٌّ كَبِيرٌ وَافْهَمَنْهُ بِالمُثُلْ\nوَالمَدُّ أَصْلِيٌّ وَفَرْعِيٌّ لَهُ ... وَسَمِّ أَوَّلًا طَبِيعِيًّا وَهُو\nمَا لَا تَوَقُّفٌ لَهُ عَلَى سَبَبْ ... وَلَا بِدُونِهِ الحُرُوفُ تُجْتَلَبْ\nبَلْ أَيُّ حَرْفٍ غَيْرِ هَمْزٍ أَوْ سُكُونْ ... جَا بَعْدَ مَدٍّ فَالطَّبِيعِيَّ يَكُونْ\nوَالآخَرُ الفَرْعِيُّ مَوْقُوفٌ عَلَى ... سَبَبْ كَهَمْزٍ أَوْ سُكُونٍ مُسْجَلَا\nحُرُوفُهُ ثَلَاثَةٌ فَعِيهَا ... مِنْ لَفْظِ «وَايٍ» وَهْيَ فِي «نُوحِيهَا»\nوَالكَسْرُ قَبْلَ اليَا وَقَبْلَ الوَاوِ ضَمْ ... شَرْطٌ وَفَتْحٌ قَبْلَ أَلْفٍ يُلْتَزَمْ\nوَاللَّيْنُ مِنْهَا اليَا وَوَاوٌ سُكِّنَا ... إِنِ انْفِتَاحٌ قَبْلَ كُلٍّ أُعْلِنَا\nلِلْمَدِّ أَحْكَامٌ ثَلَاثَةٌ تَدُومْ ... وَهْيَ الوُجُوبُ وَالجَوَازُ وَاللُّزُومْ\nفَوَاجِبٌ إِنْ جَاءَ هَمْزٌ بَعْدَ مَدْ ... فِي كِلْمَةٍ وَذَا بِمُتَّصِلْ يُعَدْ\nوَجَائِزٌ مَدٌّ وَقَصْرٌ إِنْ فُصِلْ ... كُلٌّ بِكِلْمَةٍ وَهَذَا المُنْفَصِلْ\nوَمِثْلُ ذَا إِنْ عَرَضَ السُّكُونُ ... وَقْفًا كَتَعْلَمُونَ نَسْتَعِينُ\nأَوْ قُدِّمَ الهَمْزُ عَلَى المَدِّ وَذَا ... بَدَلْ كَآمَنُوا وَإِيمَانًا خُذَا\nوَلَازِمٌ إِنِ السُّكُونُ أُصِّلَا ... وَصْلًا وَوَقْفًا بَعْدَ مَدٍّ طُوِّلَا\nأَقْسَامُ لَازِمٍ لَدَيْهِمْ أَرْبَعَهْ ... وَتِلْكَ كِلْمِيٌّ وَحَرْفِيٌّ مَعَهْ\nكِلَاهُمَا مُخَفَّفٌ مُثَقَّلُ ... فَهَذِهِ أَرْبَعَةٌ تُفَصَّلُ\nفَإِنْ بِكِلْمَةٍ سُكُونٌ اجْتَمَعْ ... مَعْ حَرْفِ مَدٍّ فَهْوَ كِلْمِيٌّ وَقَعْ\nأَوْ فِي ثُلَاثِيِّ الحُرُوفِ وُجِدَا ... وَالمَدُّ وَسْطَهُ فَحَرْفِيٌّ بَدَا\nكِلَاهُمَا مُثَقَّلٌ إِنْ أُدْغِمَا ... مُخَفَّفٌ كُلٌّ إِذَا لَمْ يُدْغَمَا\nوَاللَّازِمُ الحَرْفِيُّ أَوَّلَ السُّوَرْ ... وُجُودُهُ وَفِي ثَمَانٍ انْحَصَرْ\nيَجْمَعُهَا حُرُوفُ «كَمْ عَسَلْ نَقَصْ» ... وَعَيْنُ ذُو وَجْهَيْنِ وَالطُّولُ أَخَصْ\nوَمَا سِوَى الحَرْفِ الثُّلَاثِي لَا أَلِفْ ... فَمَدُّهُ مَدًّا طَبِيعِيًّا أُلِفْ\nوَذَاكَ أَيْضًا فِي فَوَاتِحِ السُّوَرْ ... فِي لَفْظِ «حَيٍّ طَاهِرٍ» قَدِ انْحَصَرْ\nوَيَجْمَعُ الفَوَاتِحَ الأَرْبَعْ عَشَرْ ... «صِلْهُ سُحَيْرًا مَنْ قَطَعْكَ» ذَا اشْتَهَرْ\nوَتَمَّ ذَا النَّظْمُ بِحَمْدِ اللَّهِ ... عَلَى تَمَامِهِ بِلَا تَنَاهِي\nثُمَّ الصَّلَاةُ وَالسَّلَامُ أَبَدَا ... عَلَى خِتَامِ الأَنْبِيَاءِ أَحْمَدَا\nوَالآلِ وَالصَّحْبِ وَكُلِّ تَابِعِ ... وَكُلِّ قَارِئٍ وَكُلِّ سَامِعِ\nأَبْيَاتُهَا «نَدٌّ بَدَا» لِذِي النُّهَى ... تَارِيخُهَا «بُشْرَى لِمَنْ يُتْقِنُهَا»',
         audioUrl: '',
         pdfUrl: ''
       },
@@ -1342,7 +1355,7 @@
         audience: 'الكبار اختيارًا',
         category: 'عقيدة',
         halfRecite: false,
-        content: '',
+        content: 'تَمَسَّكْ بِحَبْلِ اللَّهِ وَاتَّبِعِ الْهُدَى ... وَلَا تَكُ بِدْعِيًّا لَعَلَّكَ تُفْلِحُ\nوَدِنْ بِكِتَابِ اللَّهِ وَالسُّنَنِ الَّتِي ... أَتَتْ عَنْ رَسُولِ اللَّهِ تَنْجُو وَتَرْبَحُ\nوَقُلْ غَيْرُ مَخْلُوقٍ كَلَامُ مَلِيكِنَا ... بِذَلِكَ دَانَ الْأَتْقِيَاءُ وَأَفْصَحُوا\nوَلَا تَغْلُ فِي الْقُرْآنِ بِالْوَقْفِ قَائِلًا ... كَمَا قَالَ أَتْبَاعٌ لِجَهْمٍ وَأَسْجَحُوا\nوَلَا تَقُلِ الْقُرْآنُ خَلْقٌ قَرَأْتُهُ ... فَإِنَّ كَلَامَ اللَّهِ بِاللَّفْظِ يُوضَحُ\nوَقُلْ يَتَجَلَّى اللَّهُ لِلْخَلْقِ جَهْرَةً ... كَمَا الْبَدْرُ لَا يَخْفَى وَرَبُّكَ أَوْضَحُ\nوَلَيْسَ بِمَوْلُودٍ وَلَيْسَ بِوَالِدٍ ... وَلَيْسَ لَهُ شِبْهٌ تَعَالَى الْمُسَبَّحُ\nوَقَدْ يُنْكِرُ الْجَهْمِيُّ هَذَا وَعِنْدَنَا ... بِمِصْدَاقِ مَا قُلْنَا حَدِيثٌ مُصَرِّحُ\nرَوَاهُ جَرِيرٌ عَنْ مَقَالِ مُحَمَّدٍ ... فَقُلْ مِثْلَ مَا قَدْ قَالَ فِي ذَاكَ تَنْجَحُ\nوَقَدْ يُنْكِرُ الْجَهْمِيُّ أَيْضًا يَمِينَهُ ... وَكِلْتَا يَدَيْهِ بِالْفَوَاضِلِ تَنْضَحُ\nوَقُلْ يَنْزِلُ الْجَبَّارُ فِي كُلِّ لَيْلَةٍ ... بِلَا كَيْفَ جَلَّ الْوَاحِدُ الْمُتَمَدَّحُ\nإِلَى طَبَقِ الدُّنْيَا يَمُنُّ بِفَضْلِهِ ... فَتُفْرَجُ أَبْوَابُ السَّمَاءِ وَتُفْتَحُ\nيَقُولُ أَلَا مُسْتَغْفِرٌ يَلْقَ غَافِرًا ... وَمُسْتَمْنِحٌ خَيْرًا وَرِزْقًا فَيُمْنَحُ\nرَوَى ذَاكَ قَوْمٌ لَا يُرَدُّ حَدِيثُهُمْ ... أَلَا خَابَ قَوْمٌ كَذَّبُوهُمْ وَقُبِّحُوا\nوَقُلْ إِنَّ خَيْرَ النَّاسِ بَعْدَ مُحَمَّدٍ ... وَزِيرَاهُ قِدْمًا ثُمَّ عُثْمَانُ الَارْجَحُ\nوَرَابِعُهُمْ خَيْرُ الْبَرِيَّةِ بَعْدَهُمُ ... عَلِيٌّ حَلِيفُ الْخَيْرِ بِالْخَيْرِ مُنْجِحُ\nوَإِنَّهُمُ وَالرَّهْطُ لَا رَيْبَ فِيهِمُ ... عَلَى نُجُبِ الْفِرْدَوْسِ فِي الْخُلْدِ تَسْرَحُ\nسَعِيدٌ وَسَعْدٌ وَابْنُ عَوْفٍ وَطَلْحَةٌ ... وَعَامِرُ فِهْرٍ وَالزُّبَيْرُ الْمُمَدَّحُ\nوَقُلْ خَيْرَ قَوْلٍ فِي الصَّحَابَةِ كُلِّهِمْ ... وَلَا تَكُ طَعَّانًا تَعِيبُ وَتَجْرَحُ\nفَقَدْ نَطَقَ الْوَحْيُ الْمُبِينُ بِفَضْلِهِمْ ... وَفِي الْفَتْحِ آيٌ فِي الصَّحَابَةِ تَمْدَحُ\nوَبِالْقَدَرِ الْمَقْدُورِ أَيْقِنْ فَإِنَّهُ ... دِعَامَةُ عِقْدِ الدِّينِ وَالدِّينُ أَفْيَحُ\nوَلَا تُنْكِرَنْ جَهْلًا نَكِيرًا وَمُنْكَرًا ... وَلَا الْحَوْضَ وَالْمِيزَانَ إِنَّكَ تُنْصَحُ\nوَقُلْ يُخْرِجُ اللَّهُ الْعَظِيمُ بِفَضْلِهِ ... مِنَ النَّارِ أَجْسَادًا مِنَ الْفَحْمِ تُطْرَحُ\nعَلَى النَّهَرِ فِي الْفِرْدَوْسِ تَحْيَا بِمَائِهِ ... كَحَبَّةِ حَمْلِ السَّيْلِ إِذْ جَاءَ يَطْفَحُ\nوَإِنَّ رَسُولَ اللَّهِ لِلْخَلْقِ شَافِعٌ ... وَقُلْ فِي عَذَابِ الْقَبْرِ حَقٌّ مُوَضَّحُ\nوَلَا تُكْفِرَنْ أَهْلَ الصَّلَاةِ وَإِنْ عَصَوْا ... فَكُلُّهُمُ يَعْصِي وَذُو الْعَرْشِ يَصْفَحُ\nوَلَا تَعْتَقِدْ رَأْيَ الْخَوَارِجِ إِنَّهُ ... مَقَالٌ لِمَنْ يَهْوَاهُ يُرْدِي وَيَفْضَحُ\nوَلَا تَكُ مُرْجِيًّا لَعُوبًا بِدِينِهِ ... أَلَا إِنَّمَا الْمُرْجِيُّ بِالدِّينِ يَمْزَحُ\nوَقُلْ إِنَّمَا الْإِيمَانُ قَوْلٌ وَنِيَّةٌ ... وَفِعْلٌ عَلَى قَوْلِ النَّبِيِّ مُصَرَّحُ\nوَيَنْقُصُ طَوْرًا بِالْمَعَاصِي وَتَارَةً ... بِطَاعَتِهِ يَنْمَى وَفِي الْوَزْنِ يَرْجَحُ\nوَدَعْ عَنْكَ آرَاءَ الرِّجَالِ وَقَوْلَهُمْ ... فَقَوْلُ رَسُولِ اللَّهِ أَزْكَى وَأَشْرَحُ\nوَلَا تَكُ مِنْ قَوْمٍ تَلَهَّوْا بِدِينِهِمْ ... فَتَطْعُنُ فِي أَهْلِ الْحَدِيثِ وَتَقْدَحُ\nإِذَا مَا اعْتَقَدْتَ الدَّهْرَ يَا صَاحِ هَذِهِ ... فَأَنْتَ عَلَى خَيْرٍ تَبِيتُ وَتُصْبِحُ',
         audioUrl: '',
         pdfUrl: ''
       },
@@ -1518,6 +1531,14 @@
           if (rawh) out.texts.push(JSON.parse(JSON.stringify(rawh)));
         }
         flags.rawhAdded = true;
+      }
+      // One-time addition (Dec 2026): the written verses of the old, freely published poems, only where nothing was written yet
+      if (!flags.oldVerses) {
+        out.texts.forEach(t => {
+          const d = ['lamiyah', 'haiyah', 'tuhfah'].includes(t.id) && DEFAULT_TEXTS.find(x => x.id === t.id);
+          if (d && !String(t.content || '').trim() && Number(t.verses) === Number(d.verses)) t.content = d.content;
+        });
+        flags.oldVerses = true;
       }
       // One-time rename (Dec 2026): «المعيّد» replaces the older word in the texts kept with the data (never in the poems)
       if (!flags.muidWord) {
@@ -2030,7 +2051,7 @@
         dayName: names[d],
         mode: 'حفظ وحراسة',
         title: `${names[d]}: حفظ جديد وقبله حراسة الكنز`,
-        desc: 'مراجعة الأمس + ورد الحراسة (5 أبيات للصغار، 10 للكبار) + البيت الجديد بطريقة التلقين.'
+        desc: 'مراجعة الأمس + ورد الحراسة (5 أبيات للصغار، 10 للكبار) + سماع الورد الجديد من «درسي» وترديده مع النظر حتى يُحفظ، ثم تسميعه.'
       };
     }
 
@@ -3593,7 +3614,8 @@
             <h3 class="sec-title"><span class="sec-accent"></span>🎧 درسك الآن</h3>
             ${l ? `
                 <div class="book-font" style="font-size:24px; font-weight:700; color:var(--emerald-dark); margin-bottom:10px;">${esc(portionLabel(l.textId, l.from, l.to))}</div>
-                ${lessonPlayerHtml(l, 'استمع إلى درسك', true)}`
+                ${lessonPlayerHtml(l, 'استمع إلى درسك', true)}
+                ${writtenVerses(l.textId, l.from, l.to)}`
               : p && p.done ? `<p style="margin:0;">أتممت حفظ «${esc(p.text.title)}»، ما شاء الله! بانتظار اعتماد المعيّد للختم.</p>`
               : '<p style="margin:0; font-size:17px;">لا درس جديد الآن. راجع محفوظك حتى يرسل لك المعيّد درسك 🌟</p>'}
           </div>
@@ -5107,12 +5129,33 @@ park: { charge: '🎡', hint: 'مدينة الألعاب تفتح أبوابها
             <label class="field-label" for="txAudience">لمن</label>
             <input id="txAudience" value="${esc(t ? t.audience : 'الجميع')}" />
           </div>
+          <div>
+            <label class="field-label" for="txContent">الأبيات المكتوبة (تظهر للطالب وهو يسمع)</label>
+            <textarea id="txContent" rows="9" dir="rtl" class="book-font" style="width:100%; box-sizing:border-box; font-size:19px; line-height:1.9;" oninput="checkVerses()" placeholder="كل بيت في سطر، وبين شطريه ثلاث نقاط ...">${esc(t ? t.content || '' : '')}</textarea>
+            <div id="txCount" role="status" style="font-weight:700; font-size:14.5px; line-height:1.8; margin-top:6px;"></div>
+          </div>
           <div style="display:flex; gap:8px; justify-content:flex-end;">
             <button type="button" class="btn-soft" onclick="closeModal()">إلغاء</button>
             <button type="submit" class="btn-primary">حفظ المنظومة</button>
           </div>
         </form>
       `);
+      checkVerses();
+    }
+
+    /* Whatever way the poem is pasted (numbered, a star or spaces between the halves, or each half on
+       its own line) it becomes one verse to a line with «...» between the halves */
+    function tidyVerses(raw, verses) {
+      const lines = String(raw || '').split(/\n/).map(x => x.replace(/^[\s\-–—•(\[]*[0-9٠-٩]+\s*[)\]\-–—.:]*\s*/, '').replace(/\s*[(\[]?[0-9٠-٩]+[)\]]?\s*$/, '')
+        .replace(/\s*(?:\.{3,}|…+|\*+|؛؛|\/\/|\||\t| {4,})\s*/g, ' ... ').replace(/^(\s*\.\.\.\s*)+|(\s*\.\.\.\s*)+$/g, '').trim()).filter(Boolean);
+      if (lines.length === verses * 2 && lines.every(x => !x.includes(' ... '))) return lines.reduce((a, x, i) => (i % 2 ? a[a.length - 1] += ' ... ' + x : a.push(x), a), []);
+      return lines;
+    }
+
+    function checkVerses() {
+      const el = document.getElementById('txCount'), n = Math.max(1, Number(normalizeDigits(document.getElementById('txVerses').value)) || 1), got = tidyVerses(document.getElementById('txContent').value, n).length;
+      el.style.color = got && got !== n ? 'var(--danger)' : 'var(--emerald)';
+      el.textContent = !got ? '' : got === n ? `✓ ${n} بيتاً، وستظهر للطالب مع الصوت.` : `المكتوب ${got} سطراً، وعدد أبيات المنظومة ${n}. اجعل كل بيت في سطر واحد حتى تظهر للطالب.`;
     }
 
     function saveTextForm(e, textId) {
@@ -5125,10 +5168,11 @@ park: { charge: '🎡', hint: 'مدينة الألعاب تفتح أبوابها
       const meter = document.getElementById('txMeter').value.trim();
       const verses = Math.max(1, Number(normalizeDigits(document.getElementById('txVerses').value)) || 1);
       const audience = document.getElementById('txAudience').value.trim();
+      const content = tidyVerses(document.getElementById('txContent').value, verses).join('\n');
       if (t) {
-        Object.assign(t, { title, shortTitle, author, meter, verses, audience, halfRecite: verses > 50 });
+        Object.assign(t, { title, shortTitle, author, meter, verses, audience, content, halfRecite: verses > 50 });
       } else {
-        state.texts.push({ id: 'tx_' + Date.now(), title, shortTitle, author, meter, verses, audience, category: 'عام', halfRecite: verses > 50, content: '', audioUrl: '', pdfUrl: '' });
+        state.texts.push({ id: 'tx_' + Date.now(), title, shortTitle, author, meter, verses, audience, category: 'عام', halfRecite: verses > 50, content, audioUrl: '', pdfUrl: '' });
       }
       saveState();
       closeModal();
@@ -5584,7 +5628,7 @@ park: { charge: '🎡', hint: 'مدينة الألعاب تفتح أبوابها
       if (!r) return showToast('الصوت المقسّم غير متاح لهذه الأبيات.');
       stopVersePlayer();
       stopSegEditor();
-      const v = vp = { r, voices, textId, from, to, next: from, cur: 0, mode: '', times: 1, left: 0, each: false, src: null, cancel: null, tick: 0, err: '', parts: partsOf(from, to, starts) };
+      const v = vp = { r, voices, textId, from, to, next: from, cur: 0, mode: '', times: 1, left: 0, run: [from, to], echo: safeStorageGet('naqsh_echo') !== '0', veil: false, peek: 0, seen: 0, src: null, cancel: null, tick: 0, err: '', parts: partsOf(from, to, starts) };
       openModal(`
         <div class="modal-head">
           <h3 class="sec-title" style="margin:0;">🎧 ${esc(portionLabel(textId, from, to))}</h3>
@@ -5646,16 +5690,35 @@ park: { charge: '🎡', hint: 'مدينة الألعاب تفتح أبوابها
     }
 
     function vpStart(a, b, fresh) {
+      if (!vp || !vp.src) return;
       if (fresh) vp.left = vp.times;
       if (vp.cancel) vp.cancel();
-      vp.mode = 'play'; vp.span = [a, b]; vp.cur = a;
-      vp.cancel = playSpan(vp.src, vpEdge(a), vpEdge(b + 1), () => {
-        if (!vp) return;
-        vp.cancel = null;
-        if (--vp.left > 0) return vpStart(a, b, false);
+      vp.src.pause();
+      vp.run = [a, b];
+      vpRun(a, vp.echo ? a : b);
+    }
+
+    // Plays verses a..e; with «ردّد بعد القارئ» one verse, then silence long enough for the student to say it
+    function vpRun(a, e) {
+      const v = vp;
+      v.mode = 'play'; v.span = [a, e]; v.cur = a;
+      const next = () => {
+        if (vp !== v) return;
+        v.cancel = null;
+        const [x, y] = v.run;
+        if (e < y) return vpRun(e + 1, v.echo ? e + 1 : y);
+        if (--v.left > 0) return vpRun(x, v.echo ? x : y);
         vpRest();
-        vp.cur = 0;
-        vp.next = b >= vp.to ? vp.from : b + 1;
+        v.cur = 0;
+        v.next = y >= v.to ? v.from : y + 1;
+        renderVersePlayer();
+      };
+      v.cancel = playSpan(v.src, vpEdge(a), vpEdge(e + 1), () => {
+        if (vp !== v) return;
+        if (!v.echo) return next();
+        v.mode = 'echo'; v.cur = e;
+        const timer = setTimeout(next, (vpEdge(e + 1) - vpEdge(a)) * 1150 + 700);
+        v.cancel = () => clearTimeout(timer);
         renderVersePlayer();
       });
       renderVersePlayer();
@@ -5671,7 +5734,7 @@ park: { charge: '🎡', hint: 'مدينة الألعاب تفتح أبوابها
     function vpPlay() {
       if (!vp || !vp.src) return;
       const part = vp.parts.find(p => vp.next >= p[0] && vp.next <= p[1]);
-      vpStart(vp.next, vp.each ? vp.next : part ? part[1] : vp.to, true);
+      vpStart(vp.next, part ? part[1] : vp.to, true);
     }
 
     function vpPause() {
@@ -5685,29 +5748,89 @@ park: { charge: '🎡', hint: 'مدينة الألعاب تفتح أبوابها
       renderVersePlayer();
     }
 
+    function verseHalves(textId, n) { return verseText(textId, n).split(/\s*(?:\.{3}|…)\s*/).filter(Boolean); }
+
+    function verseHtml(textId, n) { return verseHalves(textId, n).map(x => `<span>${esc(x)}</span>`).join(''); }
+
+    // The verses of a lesson that has no verse-by-verse sound
+    function writtenVerses(textId, from, to) {
+      let out = '';
+      for (let n = Number(from); n <= Number(to); n++) if (verseText(textId, n)) out += `<div class="vline"><span class="vn">${n}</span>${verseHtml(textId, n)}</div>`;
+      return out ? `<div class="vlines" data-noedit style="margin-top:14px;">${out}</div>` : '';
+    }
+
+    // The largest letters that still keep every half on one line
+    function fitVerses(root) {
+      const box = root.querySelector('.vlines');
+      if (!box || !box.clientWidth) return;
+      const spans = [...box.querySelectorAll('.vline > span:not(.vn)')], room = box.clientWidth - 22;
+      box.style.setProperty('--vf', '20px');
+      spans.forEach(x => { x.style.whiteSpace = 'nowrap'; x.style.width = 'max-content'; });
+      const wide = Math.max(1, ...spans.map(x => x.offsetWidth));
+      spans.forEach(x => { x.style.whiteSpace = x.style.width = ''; });
+      box.style.setProperty('--vf', Math.max(18, Math.min(36, Math.floor(20 * room / wide * 2) / 2)) + 'px');
+    }
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => fitVerses(document));
+
+    function vpTap(n) {
+      if (!vp) return;
+      if (vp.veil) { vp.peek = vp.peek === n ? 0 : n; return renderVersePlayer(); }
+      vpStart(n, n, true);
+    }
+
+    function vpEcho() {
+      vp.echo = !vp.echo;
+      safeStorageSet('naqsh_echo', vp.echo ? '1' : '0');
+      if (vp.mode === 'play' || vp.mode === 'echo') vpStart(vp.cur, vp.run[1], false);
+      else renderVersePlayer();
+    }
+
+    function vpTimes(k) { vp.times = vp.left = k; renderVersePlayer(); }
+
+    function vpVeil() { vp.veil = !vp.veil; vp.peek = 0; renderVersePlayer(); }
+
     function renderVersePlayer() {
       const box = document.getElementById('vpControls');
       if (!box || !vp) return;
-      if (vp.err) { box.innerHTML = `<div class="note-warn" style="margin:12px 0 0;">${esc(vp.err)}</div>`; return; }
-      if (!vp.src) { box.innerHTML = '<p style="text-align:center; font-size:17px;">⏳ جارٍ تحميل الصوت...</p>'; return; }
-      const on = vp.mode === 'play';
-      const nums = [];
+      const on = vp.mode === 'play' || vp.mode === 'echo', nums = [];
       for (let n = vp.from; n <= vp.to; n++) nums.push(n);
+      const written = nums.some(n => verseText(vp.textId, n));
+      const verses = written ? `
+        <div class="vlines ${on ? 'busy' : ''} ${vp.veil ? 'veiled' : ''}" data-noedit style="margin-top:12px;">
+          ${nums.map(n => `<button type="button" data-n="${n}" class="vline ${vp.cur === n ? (vp.mode === 'echo' ? 'echo' : 'on') : ''} ${vp.peek === n ? 'peek' : ''}" ${vp.src || vp.veil ? '' : 'disabled'} onclick="vpTap(${n})"><span class="vn">${n}</span>${verseHtml(vp.textId, n) || `<span>البيت ${n}</span>`}</button>`).join('')}
+        </div>` : '';
+      if (vp.err) { box.innerHTML = `<div class="note-warn" style="margin:12px 0 0;">${esc(vp.err)}</div>${verses}`; return; }
+      if (!vp.src) { box.innerHTML = `<p style="text-align:center; font-size:17px;">⏳ جارٍ تحميل الصوت...</p>${verses}`; fitVerses(box); return; }
+      const tool = (label, active, act) => `<button type="button" class="btn-${active ? 'primary' : 'soft'} btn-sm" aria-pressed="${!!active}" onclick="${act}">${label}</button>`;
       box.innerHTML = `
-        <button type="button" class="btn-${on ? 'danger' : 'gold'} big-btn" style="width:100%; margin-top:12px;" onclick="${on ? 'vpPause()' : 'vpPlay()'}">
-          ${on ? '⏸ توقّف' : vp.each || vp.next !== vp.from ? `▶️ اسمع ${vp.each ? '' : 'من '}البيت ${vp.next}` : '▶️ استمع'}
-        </button>
         ${vp.parts.length > 1 ? `
           <div class="part-list">
             ${vp.parts.map(([a, b], i) => `<button type="button" class="btn-${(vp.cur || vp.next) >= a && (vp.cur || vp.next) <= b ? 'primary' : 'soft'}" onclick="vpStart(${a}, ${b}, true)">▶️ المقطع ${i + 1}<small>${a === b ? 'البيت ' + a : `الأبيات ${a} – ${b}`}</small></button>`).join('')}
           </div>` : ''}
+        ${verses || `
         <div class="verse-chips">
           ${nums.map(n => `<button type="button" class="verse-chip ${vp.cur === n ? 'on' : ''}" onclick="vpStart(${n}, ${n}, true)" aria-label="البيت ${n}">${n}</button>`).join('')}
-        </div>
-        <div style="display:flex; flex-wrap:wrap; gap:8px; justify-content:center;">
-          ${[1, 3, 5].map(k => `<button type="button" class="btn-${vp.times === k ? 'primary' : 'soft'} btn-sm" onclick="vp.times=${k};renderVersePlayer();">${k === 1 ? 'مرة واحدة' : `🔁 ${k} مرات`}</button>`).join('')}
-          <button type="button" class="btn-${vp.each ? 'primary' : 'soft'} btn-sm" aria-pressed="${vp.each}" onclick="vp.each=!vp.each;renderVersePlayer();">✋ قف بعد كل بيت</button>
+        </div>`}
+        <div class="vline-bar">
+          ${vp.echo ? `<div class="vline-turn" role="status">${vp.mode === 'echo' ? '🗣️ دورك.. ردّد البيت' : on ? '👂 استمع' : ''}</div>` : ''}
+          <button type="button" class="btn-${on ? 'danger' : 'gold'} big-btn" style="width:100%; margin-bottom:10px;" onclick="${on ? 'vpPause()' : 'vpPlay()'}">
+            ${on ? '⏸ توقّف' : vp.next !== vp.from ? `▶️ أكمل من البيت ${vp.next}` : '▶️ استمع'}
+          </button>
+          <div style="display:flex; flex-wrap:wrap; gap:8px; justify-content:center;">
+            ${tool('🗣️ ردّد بعد القارئ', vp.echo, 'vpEcho()')}
+            ${written ? tool(vp.veil ? `${EYE_CLOSED} أظهر الأبيات` : `${EYE_OPEN} أخفِها واختبر نفسك`, vp.veil, 'vpVeil()') : ''}
+          </div>
+          <div style="display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin-top:8px;">
+            ${[1, 3, 5, Infinity].map(k => tool(k === 1 ? 'مرة' : k === Infinity ? '🔁 حتى أحفظ' : `🔁 ${k}`, vp.times === k, `vpTimes(${k})`)).join('')}
+          </div>
         </div>`;
+      fitVerses(box);
+      // keep the verse being read in sight, only when it changes
+      if (vp.cur && vp.cur !== vp.seen) {
+        const el = box.querySelector(`.vline[data-n="${vp.cur}"]`);
+        if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }
+      vp.seen = vp.cur;
     }
 
     /* ---------- Sending chosen verses, cut the way the teacher wants, to chosen students ----------
@@ -5866,6 +5989,7 @@ park: { charge: '🎡', hint: 'مدينة الألعاب تفتح أبوابها
       const old = box.querySelector('.send-verses'), keep = old ? old.scrollTop : 0;
       const withVoice = segTexts().filter(t => recitationsOf(t.id).length);
       box.innerHTML = `
+        ${verseText(sn.textId, sn.from) ? '' : `<div class="note-warn" style="margin:0 0 12px;">أبيات هذا المتن غير مكتوبة، فلن يراها الطالب أثناء السماع. <button type="button" class="btn-gold btn-sm" onclick="openTextModal('${esc(sn.textId)}')">✏️ اكتبها الآن</button></div>`}
         <label class="field-label" for="snText">المتن</label>
         <select id="snText" onchange="sendSwitch(this.value)">${withVoice.map(t => `<option value="${esc(t.id)}" ${t.id === sn.textId ? 'selected' : ''}>${esc(t.title)}</option>`).join('')}</select>
         ${recitationsOf(sn.textId).length > 1 ? `
@@ -7269,6 +7393,7 @@ park: { charge: '🎡', hint: 'مدينة الألعاب تفتح أبوابها
       setTimeout(showNextMessage, 400);
       setTimeout(carveOnOpen, 500);
       setTimeout(carveStars, 900);
+      fitVerses(root);
     }
 
     /* =====================================================================
