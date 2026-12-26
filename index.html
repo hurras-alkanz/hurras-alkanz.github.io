@@ -1587,7 +1587,7 @@
     // Audio recorder ephemeral state
     let mediaRecorder = null;
     let audioChunks = [];
-    let recordedAudioDataUrl = '';
+    let clips = []; // recordings ready to be sent: [{ id, audio, url, textId, range }]
     let isRecording = false;
 
     // Cloud sync state
@@ -1757,7 +1757,7 @@
     /* ---------- Without internet: lessons are kept on the phone, recitations wait in it ---------- */
     let boxDb = null;
     const savedAudio = new Set(); // ids whose sound is kept on this phone
-    let outbox = [], outboxBusy = false, keepBusy = false; // outbox: [{ id, sub, media }]
+    let outbox = [], keepBusy = false; // outbox: [{ id, sub, media }]
 
     function openBox() {
       return boxDb = boxDb || new Promise((done, fail) => {
@@ -1846,11 +1846,18 @@
     }
 
     // Sends what is waiting, oldest first; the teacher is told only after the sound itself has arrived
-    async function flushOutbox() {
-      if (outboxBusy || !outbox.length || !cloudReady || classMoved) return;
-      outboxBusy = true;
-      let sent = 0;
-      for (const x of outbox.slice()) {
+    let flushRun = null;
+    function flushOutbox() {
+      if (!flushRun) flushRun = sendOutbox().catch(() => {}).then(() => { flushRun = null; });
+      return flushRun;
+    }
+
+    async function sendOutbox() {
+      if (!outbox.length || !cloudReady || classMoved) return;
+      let sent = 0, x;
+      const tried = new Set();
+      while ((x = outbox.find(y => !tried.has(y.id)))) {
+        tried.add(x.id);
         if (!state.students.some(st => st.id === x.sub.studentId)) continue; // another class
         if (!state.submissions.some(y => y.id === x.id)) {
           if (!await putMedia(x.sub.audioId, x.media)) break;
@@ -1861,7 +1868,6 @@
         try { await boxDo('outbox', 'readwrite', o => o.delete(x.id)); } catch (e) {}
         sent++;
       }
-      outboxBusy = false;
       if (sent) {
         softRender();
         if (!submittingRecitation) showToast('عاد الإنترنت، ووصل تسميعك إلى المعيّد ✓');
@@ -2715,8 +2721,9 @@
         try { rec.stop(); rec.stream.getTracks().forEach(t => t.stop()); } catch (e) {}
       }
       isRecording = false;
-      recordedAudioDataUrl = '';
-      Object.assign(reciteDraft, { stu: '', text: '', range: '' });
+      clips.forEach(c => URL.revokeObjectURL(c.url));
+      clips = [];
+      Object.assign(reciteDraft, { stu: '', text: '', range: '', other: false });
     }
 
     function logout() {
@@ -2987,7 +2994,7 @@
     function checkReveal() { // true while a surprise is on the screen
       const box = document.getElementById('burst');
       if (box.classList.contains('open')) return true;
-      if (!session || session.role !== 'student' || textEdit || isRecording || submittingRecitation || recordedAudioDataUrl) return false;
+      if (!session || session.role !== 'student' || textEdit || isRecording || submittingRecitation || clips.length) return false;
       if (document.getElementById('globalModal').classList.contains('open')) return false;
       const stu = getActiveStudent();
       if (!stu) return false;
@@ -3829,7 +3836,7 @@
       return out;
     }
 
-    const reciteDraft = { stu: '', text: '', range: '' }; // survives the redraw after recording
+    const reciteDraft = { stu: '', text: '', range: '', other: false }; // survives the redraw after recording
 
     function reciteHint(textId) {
       const stu = getActiveStudent(), c = stu && reciteChoices(stu).find(x => x.text.id === textId);
@@ -3856,6 +3863,11 @@
         : state.submissions.filter(s => s.studentId === (stu ? stu.id : ''));
       const lessonsSorted = state.lessons.slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
       const nameOf = id => { const x = state.students.find(s => s.id === id); return x ? x.name : ''; };
+      const groups = [], dayOf = t => new Date(t).toDateString(), groupKey = x => [x.studentId, x.textId, dayOf(x.createdAt), x.status, x.gradedAt || (x.status === 'graded' ? x.id : '')].join('|');
+      const byKey = {};
+      visibleSubs.slice().sort((a, b) => b.createdAt - a.createdAt).forEach(x => { const k = groupKey(x); if (byKey[k]) byKey[k].push(x); else groups.push(byKey[k] = [x]); });
+      // which attempt at the same verses on the same day this is
+      const tries = x => 1 + visibleSubs.filter(y => y.studentId === x.studentId && y.textId === x.textId && y.verseRange === x.verseRange && y.createdAt < x.createdAt && dayOf(y.createdAt) === dayOf(x.createdAt)).length;
 
       let top = '';
       if (isTeacher) {
@@ -3948,8 +3960,10 @@
       }
 
       const choices = stu && !isTeacher ? reciteChoices(stu) : [];
-      if (stu && !isTeacher && reciteDraft.stu !== stu.id) Object.assign(reciteDraft, { stu: stu.id, text: '', range: '' });
+      if (stu && !isTeacher && reciteDraft.stu !== stu.id) Object.assign(reciteDraft, { stu: stu.id, text: '', range: '', other: false });
       const chosen = choices.find(c => c.text.id === reciteDraft.text) || choices[0];
+      const spans = chosen ? reciteSpans(chosen) : [];
+      if (spans.length && !reciteDraft.other && !spans.includes(reciteDraft.range)) reciteDraft.range = spans[0];
       if (part === 'lessons') return top;
       return `
         ${!isTeacher && stu ? `
@@ -3960,32 +3974,40 @@
                 ${!choices.length ? '' : choices.length === 1 ? `
                   <input type="hidden" id="subTextId" value="${esc(choices[0].text.id)}" />
                   <div class="book-font" style="font-size:22px; font-weight:700; color:var(--emerald-dark);">${esc(choices[0].text.title)}</div>`
-                : `<select id="subTextId" onchange="reciteDraft.text=this.value;document.getElementById('subRange').placeholder=reciteHint(this.value)">
+                : `<select id="subTextId" onchange="reciteDraft.text=this.value;reciteDraft.range='';reciteDraft.other=false;render()">
                   ${choices.map(c => `<option value="${esc(c.text.id)}" ${c === chosen ? 'selected' : ''}>${esc(c.text.title)}</option>`).join('')}
                 </select>`}
               ${choices.length ? '</div>' : ''}
               <div>
                 <label class="field-label" for="subRange">${choices.length ? 'الأبيات المسمّعة' : 'ماذا ستسمّع؟'}</label>
-                <input id="subRange" type="text" value="${esc(reciteDraft.range)}" oninput="reciteDraft.range=this.value" placeholder="${chosen ? reciteHint(chosen.text.id) : 'اكتب اسم المتن والأبيات (اختياري)'}" />
+${spans.length ? `
+                <div style="display:flex; flex-wrap:wrap; gap:8px;${reciteDraft.other ? ' margin-bottom:8px;' : ''}">
+                  ${spans.map(x => `<button type="button" class="${!reciteDraft.other && x === reciteDraft.range ? 'btn-primary' : 'btn-soft'}" aria-pressed="${!reciteDraft.other && x === reciteDraft.range}" ${isRecording ? 'disabled' : ''} onclick="reciteDraft.range='${x}';reciteDraft.other=false;render()">${x}</button>`).join('')}
+                  <button type="button" class="${reciteDraft.other ? 'btn-primary' : 'btn-soft'}" aria-pressed="${reciteDraft.other}" ${isRecording ? 'disabled' : ''} onclick="reciteDraft.range='';reciteDraft.other=true;render();document.getElementById('subRange').focus()">أبيات أخرى</button>
+                </div>` : ''}
+                                <input id="subRange" type="${spans.length && !reciteDraft.other ? 'hidden' : 'text'}" value="${esc(reciteDraft.range)}" oninput="reciteDraft.range=this.value" placeholder="${chosen ? reciteHint(chosen.text.id) : 'اكتب اسم المتن والأبيات (اختياري)'}" />
               </div>
             </div>
             <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:12px;">
               <button type="button" class="btn-${isRecording ? 'danger' : 'gold'} big-btn" onclick="toggleRecording()">
-                ${isRecording ? '⏹ أوقف التسجيل' : '🎙️ سجّل صوتك'}
+                ${isRecording ? '⏹ أوقف التسجيل' : clips.length ? '🎙️ سجّل مرة أخرى' : '🎙️ سجّل صوتك'}
               </button>
               <label class="btn btn-soft" style="cursor:pointer; align-self:center;">
                 📁 رفع ملف صوتي
                 <input type="file" accept="audio/*,.mp3,.m4a,.wav,.aac,.ogg" style="display:none;" onchange="handleAudioUpload(event)" />
               </label>
-              ${recordedAudioDataUrl ? `
-                <span class="audio-row" style="flex:1 1 260px;">
-                  <audio controls src="${esc(recordedAudioDataUrl)}"></audio>
-                  <button type="button" class="btn-danger btn-sm" onclick="recordedAudioDataUrl='';render();">🗑️ حذف التسجيل</button>
-                </span>
-              ` : ''}
+              ${clips.map((c, i) => `
+                <div class="lesson-row" style="padding:10px 12px;">
+                  <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%;">
+                    <strong>${i + 1}. ${esc(c.range || 'تسجيل')}</strong>
+                    <button type="button" class="btn-danger btn-sm" ${submittingRecitation ? 'disabled' : ''} onclick="dropClip('${c.id}')" aria-label="حذف التسجيل ${i + 1}">🗑️ حذف</button>
+                  </div>
+                  <audio controls src="${esc(c.url)}" style="width:100%; height:44px;"></audio>
+                </div>`).join('')}
+              ${clips.length ? '<p style="margin:0; font-size:14px; color:var(--text-muted);">يمكنك أن تسجّل بيتاً آخر، أو تعيد المحاولة، ثم ترسل التسجيلات كلها.</p>' : ''}
             </div>
             <button class="btn-primary big-btn" onclick="submitRecitation()" ${submittingRecitation ? 'disabled' : ''}>
-              ${submittingRecitation ? '⏳ جارٍ الإرسال...' : 'أرسل للمعيّد ✓'}
+              ${submittingRecitation ? '⏳ جارٍ الإرسال...' : clips.length > 1 ? `أرسل التسجيلات للمعيّد (${clips.length}) ✓` : 'أرسل للمعيّد ✓'}
             </button>
           </div>
         ` : ''}
@@ -4001,41 +4023,74 @@
             <div class="note-warn" style="margin-bottom:12px;">⏳ تسميع ${esc((getTextById(x.sub.textId) || {}).shortTitle || '')} ${x.sub.verseRange ? `(${esc(x.sub.verseRange)})` : ''} محفوظ في جهازك، ويُرسل وحده عند عودة الإنترنت والتطبيق مفتوح.</div>`).join('')}
           ${!visibleSubs.length ? '<p style="color:var(--text-muted); margin:0;">لا توجد تسميعات مرسلة حتى الآن.</p>' : `
             <div style="display:flex; flex-direction:column; gap:12px;">
-              ${visibleSubs.slice(0, subsShown).map(sub => {
-                const tx = getTextById(sub.textId);
+              ${groups.slice(0, subsShown).map(g => {
+                const sub = g[0], tx = getTextById(sub.textId), many = g.length > 1;
                 return `
                   <div style="border:1.5px solid ${sub.status === 'pending' ? '#e6be6a' : '#b7decb'}; border-radius:12px; padding:14px; background:#fffdf9;">
                     <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;">
                       <div>
                         <strong>${esc(sub.studentName)}</strong> — <span style="color:var(--emerald); font-weight:700;">${esc(tx ? tx.shortTitle : sub.textId ? 'منظومة محذوفة' : 'تسميع')}</span>
-                        ${sub.verseRange ? ` (${esc(sub.verseRange)})` : ''}
+                        ${many ? ` (${g.length === 2 ? 'تسجيلان' : g.length < 11 ? g.length + ' تسجيلات' : g.length + ' تسجيلاً'})` : sub.verseRange ? ` (${esc(sub.verseRange)})` : ''}
+                        ${!many && tries(sub) > 1 ? `<span class="badge badge-muted">المحاولة ${tries(sub)}</span>` : ''}
                         <div style="font-size:12px; color:var(--text-muted);">${formatDateTime(sub.createdAt)}</div>
                       </div>
                       <span class="badge ${sub.status === 'pending' ? 'badge-gold' : 'badge-emerald'}">
                         ${sub.status === 'pending' ? 'بانتظار التقييم' : 'تم التقييم ✓'}
                       </span>
                     </div>
-                    ${sub.note ? `<p style="margin:8px 0; white-space:pre-line;">${esc(sub.note)}</p>` : ''}
-                    ${isPlayableAudio(sub.audioData) ? `<audio controls src="${esc(sub.audioData)}" style="width:100%; margin:8px 0;"></audio>` : ''}
-                    ${sub.audioId ? `<div style="margin:8px 0;">${mediaPlayerHtml(sub.audioId, 'استماع للتسميع')}</div>` : ''}
+                    ${g.slice().reverse().map(x => `
+                      <div style="${many ? 'border-top:1px dashed var(--gold-border); margin-top:10px; padding-top:8px;' : ''}">
+                        ${many ? `<div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                          <span><strong>${esc(x.verseRange || 'تسجيل')}</strong> ${tries(x) > 1 ? `<span class="badge badge-muted">المحاولة ${tries(x)}</span>` : ''}</span>
+                          ${isTeacher ? `<button class="btn-soft btn-sm" onclick="deleteSubmission('${x.id}')" aria-label="حذف هذا التسجيل">🗑️</button>` : ''}
+                        </div>` : ''}
+                        ${x.note ? `<p style="margin:8px 0; white-space:pre-line;">${esc(x.note)}</p>` : ''}
+                        ${isPlayableAudio(x.audioData) ? `<audio controls src="${esc(x.audioData)}" style="width:100%; margin:8px 0;"></audio>` : ''}
+                        ${x.audioId ? `<div style="margin:8px 0;">${mediaPlayerHtml(x.audioId, 'استماع للتسميع')}</div>` : ''}
+                      </div>`).join('')}
                     ${sub.feedback ? `<div style="background:var(--emerald-light); padding:10px 12px; border-radius:10px; margin-top:8px;"><strong>تقييم المعيّد:</strong> ${esc(sub.feedback)}</div>` : ''}
                     ${isTeacher ? `
                       <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap;">
                         <input id="fb_${sub.id}" type="text" value="${esc(sub.feedback || '')}" placeholder="تقييمك (الفارغ = أحسنت)" style="flex:1; min-width:200px;" aria-label="تقييم المعيّد" />
-                        <button class="btn-primary btn-sm" onclick="gradeSubmission('${sub.id}')">حفظ التقييم</button>
+                        <button class="btn-primary btn-sm" onclick="gradeSubmission('${sub.id}', '${g.map(x => x.id).join(',')}')">حفظ التقييم</button>
                         ${state.students.some(x => x.id === sub.studentId && !x.archived) ? `<button class="btn-gold btn-sm" onclick="selectedStudentId='${sub.studentId}'; setTab('map')">⭐ نجومه</button>` : ''}
-                        <button class="btn-danger btn-sm" onclick="deleteSubmission('${sub.id}')">🗑️ حذف</button>
+                        ${many ? '' : `<button class="btn-danger btn-sm" onclick="deleteSubmission('${sub.id}')">🗑️ حذف</button>`}
                       </div>
                     ` : ''}
                   </div>
                 `;
               }).join('')}
-              ${visibleSubs.length > subsShown ? `<button class="btn-soft" onclick="subsShown += 20; render()">عرض الأقدم (${visibleSubs.length - subsShown})</button>` : ''}
+              ${groups.length > subsShown ? `<button class="btn-soft" onclick="subsShown += 20; render()">عرض الأقدم (${groups.length - subsShown})</button>` : ''}
               ${isTeacher && oldAudios().length ? `<button class="btn-outline btn-sm" style="align-self:center;" onclick="clearOldAudios()">🧹 حذف أصوات التسميعات القديمة (${oldAudios().length})</button>` : ''}
             </div>
           `}
         </div>
       `;
+    }
+
+    let recordingOf = null; // what was chosen when the recording began
+
+    function reciteSpans(c) {
+      if (!c.from) return [];
+      const one = n => 'البيت ' + n;
+      if (c.from === c.to) return [one(c.from)];
+      return [`الأبيات ${c.from} إلى ${c.to}`, ...Array.from({ length: Math.min(12, c.to - c.from + 1) }, (_, i) => one(c.from + i))];
+    }
+
+    function clipOf() {
+      return { textId: (document.getElementById('subTextId') || {}).value || '', range: ((document.getElementById('subRange') || {}).value || '').trim() };
+    }
+
+    function addClip(audio, of) {
+      clips.push({ id: newMediaId('cl'), audio, url: URL.createObjectURL(dataUrlToBlob(audio)), ...of });
+      render();
+    }
+
+    function dropClip(id) {
+      const c = clips.find(x => x.id === id);
+      if (c) URL.revokeObjectURL(c.url);
+      clips = clips.filter(x => x.id !== id);
+      render();
     }
 
     async function toggleRecording() {
@@ -4064,13 +4119,13 @@
           const blob = new Blob(audioChunks, { type: mediaRecorder.mimeType || chosenMime || 'audio/webm' });
           const reader = new FileReader();
           reader.onloadend = () => {
-            recordedAudioDataUrl = reader.result;
-            render();
-            showToast('تم حفظ التسجيل الصوتي، اضغط «أرسل للمعيّد»');
+            addClip(reader.result, recordingOf);
+            showToast('حُفظ التسجيل، أرسله أو سجّل مرة أخرى');
           };
           reader.readAsDataURL(blob);
         };
         mediaRecorder.start();
+        recordingOf = clipOf();
         isRecording = true;
         render();
       } catch (e) {
@@ -4084,8 +4139,7 @@
       const file = e.target.files[0];
       e.target.value = '';
       readFileAsAudio(file, 15, media => {
-        recordedAudioDataUrl = media.dataUrl;
-        render();
+        addClip(media.dataUrl, clipOf());
         showToast('تم إرفاق الملف الصوتي');
       });
     }
@@ -4095,37 +4149,42 @@
       if (submittingRecitation) return;
       const stu = getActiveStudent();
       if (!stu) return;
-      const textId = document.getElementById('subTextId').value;
-      const verseRange = (document.getElementById('subRange').value || '').trim();
-      const note = ((document.getElementById('subNote') || {}).value || '').trim();
-      if (!recordedAudioDataUrl) {
-        return showToast('سجّل صوتك أولاً 🎙️');
-      }
+      if (isRecording) return showToast('أوقف التسجيل أولاً ⏹');
+      if (!clips.length) return showToast('سجّل صوتك أولاً 🎙️');
       submittingRecitation = true;
       render();
-      const audio = recordedAudioDataUrl, audioId = newMediaId('su'), id = newMediaId('sub');
-      const item = {
-        id,
-        sub: { id, studentId: stu.id, studentName: stu.name, textId, verseRange, note, audioId, createdAt: Date.now(), status: 'pending', feedback: '' },
-        media: { dataUrl: audio, name: 'تسميع ' + stu.name, size: Math.round(audio.length * 0.75), type: (audio.match(/^data:([^;,]+)/) || [])[1] || '' }
-      };
-      // kept on the phone first, so that neither a weak network nor closing the app can lose it
+      const now = clipOf(), sending = clips.slice(), t0 = Date.now(), ids = [];
       let kept = true;
-      try { await boxDo('outbox', 'readwrite', o => o.put(item, id)); } catch (e) { kept = false; }
-      outbox.push(item);
-      if (navigator.onLine !== false) await Promise.race([flushOutbox(), new Promise(ok => setTimeout(ok, kept ? 25000 : 120000))]);
+      for (let i = 0; i < sending.length; i++) { // every recording is a recitation of its own
+        const c = sending[i], audioId = newMediaId('su'), id = newMediaId('sub');
+        // one recording with verses written after it was made
+        const textId = c.textId || now.textId, verseRange = c.range || (sending.length === 1 ? now.range : '');
+        const item = {
+          id,
+          sub: { id, studentId: stu.id, studentName: stu.name, textId, verseRange, note: '', audioId, createdAt: t0 + i, status: 'pending', feedback: '' },
+          media: { dataUrl: c.audio, name: 'تسميع ' + stu.name, size: Math.round(c.audio.length * 0.75), type: (c.audio.match(/^data:([^;,]+)/) || [])[1] || '' }
+        };
+        // kept on the phone first, so that neither a weak network nor closing the app can lose it
+        try { await boxDo('outbox', 'readwrite', o => o.put(item, id)); } catch (e) { kept = false; }
+        outbox.push(item);
+        mediaCache[audioId] = c.audio;
+        ids.push(id);
+      }
+      if (navigator.onLine !== false) await Promise.race([flushOutbox(), new Promise(ok => setTimeout(ok, (kept ? 25000 : 120000) + 8000 * (sending.length - 1)))]);
       submittingRecitation = false;
-      const waiting = outbox.some(x => x.id === id);
-      if (waiting && !kept) {
-        outbox = outbox.filter(x => x.id !== id);
+      const waiting = outbox.filter(x => ids.includes(x.id)).map(x => x.id);
+      if (waiting.length && !kept) { // this phone cannot keep them: the ones not sent stay on the page
+        outbox = outbox.filter(x => !waiting.includes(x.id));
+        clips = clips.filter(c => !sending.includes(c) || waiting.includes(ids[sending.indexOf(c)]));
         render();
         return showToast('تعذّر رفع التسجيل، تأكد من اتصال الإنترنت ثم أعد الإرسال.');
       }
-      mediaCache[audioId] = audio;
-      recordedAudioDataUrl = '';
-      reciteDraft.text = reciteDraft.range = '';
+      sending.forEach(c => URL.revokeObjectURL(c.url));
+      clips = clips.filter(c => !sending.includes(c));
+      reciteDraft.range = '';
+      reciteDraft.other = false;
       render();
-      showToast(waiting ? 'حُفظ تسميعك في الجهاز، ويُرسل وحده عند عودة الإنترنت' : 'تم إرسال تسميعك للمعيّد بنجاح!');
+      showToast(waiting.length ? 'حُفظ تسميعك في الجهاز، ويُرسل وحده عند عودة الإنترنت' : sending.length > 1 ? `وصلت تسجيلاتك (${sending.length}) إلى المعيّد!` : 'تم إرسال تسميعك للمعيّد بنجاح!');
     }
 
     let subsShown = 15;
@@ -4152,16 +4211,14 @@
     function newGrades(id) {
       let seen = [];
       try { seen = JSON.parse(safeStorageGet(gradesKey(id)) || '[]'); } catch (e) {}
-      return gradesOf(id).filter(k => !seen.includes(k)).length;
+      return new Set(state.submissions.filter(x => x.studentId === id && x.gradedAt && !seen.includes(x.id + x.gradedAt)).map(x => x.gradedAt)).size;
     }
 
-    function gradeSubmission(subId) {
-      const sub = state.submissions.find(s => s.id === subId);
-      const inp = document.getElementById('fb_' + subId);
-      if (!sub || !inp) return;
-      sub.feedback = inp.value.trim() || 'أحسنت وبارك الله فيك!';
-      sub.status = 'graded';
-      sub.gradedAt = Date.now();
+    function gradeSubmission(subId, ids = subId) {
+      const inp = document.getElementById('fb_' + subId), all = ids.split(','), list = state.submissions.filter(x => all.includes(x.id));
+      if (!list.length || !inp) return;
+      const at = Date.now();
+      list.forEach(x => { x.feedback = inp.value.trim() || 'أحسنت وبارك الله فيك!'; x.status = 'graded'; x.gradedAt = at; });
       saveState();
       render();
       showToast('تم حفظ التقييم للطالب');
@@ -5226,6 +5283,88 @@
       showToast('تم حفظ جميع الإعدادات بنجاح');
     }
 
+    let audioMissing = [];
+
+    // Copies what is missing here from another class whose link the teacher has; nothing there is changed
+    async function moveOldVoices() {
+      const say = t => { const el = document.getElementById('oldVoicesMsg'); if (el) el.textContent = t; };
+      const raw = document.getElementById('oldVoicesLink').value.trim(), btn = document.getElementById('oldVoicesBtn');
+      const m = raw.match(/[#?&]k=([A-Za-z0-9_-]{32,64})(?![A-Za-z0-9_-])/) || raw.match(/^([A-Za-z0-9_-]{32,64})$/);
+      if (!m) return say('هذا الرابط ليس فيه رمز الحلقة. ابحث عن رابط في آخره ‎#k=‎ وبعده حروف كثيرة.');
+      if (m[1] === getClassKey()) return say('هذا هو رابط الحلقة الحالي نفسه، والمطلوب الرابط القديم.');
+      if (!cloudReady) return say('تأكد من اتصال الإنترنت ثم أعد المحاولة.');
+      btn.disabled = true;
+      let done = 0, added = 0, gone = 0, failed = false;
+      const copy = async id => {
+        const res = await fetch(mediaEndpointFor(m[1], id) + '?t=' + Date.now(), { cache: 'no-store' });
+        if (!res.ok) throw new Error('get');
+        const d = await res.json();
+        if (!d || !isPlayableAudio(d.data)) return false;
+        const put = await fetch(mediaEndpoint(id), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d) });
+        if (!put.ok) throw new Error('put');
+        delete mediaCache[id];
+        return true;
+      };
+      try {
+        for (const x of audioMissing) {
+          say(`⏳ جارٍ نقل ${x.label}...`);
+          if (await copy(x.id)) done++; else gone++;
+        }
+        say('⏳ جارٍ البحث عن أصوات أخرى...');
+        const res = await fetch(endpointForKey(m[1]) + '?t=' + Date.now(), { cache: 'no-store' });
+        if (!res.ok) throw new Error('get');
+        const data = await res.json(), old = data && data.payload ? normalizeState(JSON.parse(data.payload)) : null;
+        // poems that have no voice here take theirs from the old class
+        for (const [tid, list] of Object.entries((old && old.recitations) || {})) {
+          if (!getTextById(tid) || recitationsOf(tid).length) continue;
+          for (const x of Array.isArray(list) ? list : []) {
+            if (!x || !Array.isArray(x.b) || (x.kind !== 'yt' && !await copy(x.audioId))) continue;
+            state.recitations[tid] = [...(state.recitations[tid] || []), x];
+            added++;
+          }
+        }
+        if (added) saveState();
+      } catch (e) { failed = true; }
+      if (added) { saveState(); render(); }
+      if (failed) { btn.disabled = false; return say(`انقطع النقل${done + added ? ` بعد نقل ${done + added}` : ''}. تأكد من الإنترنت ومن الرابط ثم أعد المحاولة.`); }
+      const told = done + added ? `✓ نُقلت الأصوات: ${done + added}.${gone ? ` وبقي ${gone} غير موجود في الحلقة القديمة، فارفع ملفه.` : ''}` : gone ? 'لم نجد هذه الأصوات في الحلقة القديمة. ارفع ملفاتها من الأعلى.' : 'لا ينقص حلقتك صوت من الحلقة القديمة.';
+      await openAudioCheck();
+      say(told);
+    }
+
+    // The same recording once more, keeping the places where the verses were cut
+    async function refillVoice(e, textId, recId) {
+      const file = segFile(e), x = recitationsOf(textId).find(y => y.id === recId), box = e.target.closest('label');
+      if (!file || !x) return;
+      box.style.pointerEvents = 'none';
+      const say = t => { box.firstChild.textContent = t; };
+      let ok = false;
+      try {
+        say('⏳ جارٍ التجهيز...');
+        const pcm = await decodeMono(file), long = pcm.length / SEG_RATE, end = x.b[x.b.length - 1];
+        if (long < end - 0.5) {
+          box.style.pointerEvents = '';
+          say('📁 ارفع الملف نفسه');
+          return showToast(`مدة هذا الملف ${fmtT(long, 0)}، والتقسيم ينتهي عند ${fmtT(end, 0)}، فليس هو الملف نفسه.`);
+        }
+        const blob = await encodeMp3(pcm, p => say(`⏳ ${Math.round(p * 100)}%`));
+        say('⏳ جارٍ الرفع...');
+        const dataUrl = await new Promise((yes, no) => { const f = new FileReader(); f.onload = () => yes(f.result); f.onerror = no; f.readAsDataURL(blob); });
+        const id = newMediaId('rc');
+        ok = blob.size < 7.4 * 1024 * 1024 && await putMedia(id, { dataUrl, name: file.name, type: 'audio/mpeg', size: blob.size });
+        if (ok) {
+          const now = recitationsOf(textId).find(y => y.id === recId);
+          now.audioId = id;
+          now.updatedAt = Date.now();
+          saveState();
+          render();
+        }
+      } catch (err) {}
+      if (!ok) { box.style.pointerEvents = ''; say('📁 ارفع الملف نفسه'); return showToast('تعذّر رفع الملف؛ تأكد من الإنترنت ومن أنه ملف صوتي.'); }
+      showToast('رُفع الصوت بتقسيمه. استمع لبيتين منه للتأكد.');
+      openAudioCheck();
+    }
+
     async function openAudioCheck() {
       openModal('<p style="text-align:center; font-size:18px;">⏳ جارٍ فحص الأصوات...</p>');
       let have;
@@ -5255,10 +5394,18 @@
         </div>
         <p style="font-size:17px; line-height:1.9; margin:0 0 10px;">عدد الأصوات: ${rows.length}${mended ? `، وأُعيد رفع ${mended} منها من هذا الجهاز` : ''}.</p>
         ${bad.length ? `
-          <div class="note-warn">هذه الأصوات ملفها مفقود، فلن يسمعها الطلاب حتى ترفعها من جديد:</div>
-          ${bad.map(x => `<div class="lesson-row" style="margin-top:8px;"><strong>${esc(x.label)}</strong></div>`).join('')}`
+          <div class="note-warn">هذه الأصوات ملفها مفقود، فلن يسمعها الطلاب حتى تنقلها أو ترفعها:</div>
+          ${bad.map(x => `<div class="lesson-row" style="margin-top:8px;"><strong>${esc(x.label)}</strong>
+            ${x.rec ? `<label class="btn btn-soft btn-sm" style="cursor:pointer;">📁 ارفع الملف نفسه<input type="file" accept="audio/*,video/mp4,.mp3,.m4a,.wav,.aac,.ogg" style="display:none;" onchange="refillVoice(event, '${esc(x.tid)}', '${esc(x.rec)}')" /></label>` : ''}</div>`).join('')}
+          ${bad.some(x => x.rec) ? '<p style="font-size:13.5px; color:var(--text-muted); margin:8px 0 0;">«ارفع الملف نفسه» يُبقي تقسيم الأبيات كما هو، إن كان الملف هو الذي قسّمتَه أول مرة.</p>' : ''}`
           : `<div class="note-warn" style="background:#eaf6ef; border-color:#b7decb; color:#1b5e43;">${rows.length ? '✓ كل الأصوات موجودة في بيانات الحلقة.' : 'لا توجد أصوات مرفوعة بعد.'}</div>`}
+        <h4 class="mini-title" style="margin-top:18px;">🔁 نقل الأصوات من رابط الحلقة القديم</h4>
+        <p style="font-size:14px; line-height:1.8; color:var(--text-muted); margin:0 0 8px;">الصق رابط الحلقة القديم (في آخره ‎#k=‎ وحروف كثيرة). تُنسخ منه الأصوات الناقصة مع تقسيمها، ولا يتغيّر شيء من الطلاب والنجوم والدروس.</p>
+        <input id="oldVoicesLink" type="text" dir="ltr" autocomplete="off" aria-label="رابط الحلقة القديم" placeholder="https://...#k=" />
+        <button type="button" id="oldVoicesBtn" class="btn-gold" style="width:100%; margin-top:8px;" onclick="moveOldVoices()">انقل الأصوات</button>
+        <p id="oldVoicesMsg" role="status" style="line-height:1.8; font-weight:700; margin:8px 0 0;"></p>
       `);
+      audioMissing = bad;
     }
 
     function openFreshStart() {
@@ -8397,7 +8544,7 @@
     // One message at a time, and never over something the student is doing
     function showNextMessage() {
       if (checkReveal()) return;
-      if (!session || session.role !== 'student' || textEdit || isRecording || submittingRecitation || recordedAudioDataUrl) return;
+      if (!session || session.role !== 'student' || textEdit || isRecording || submittingRecitation || clips.length) return;
       if (document.getElementById('globalModal').classList.contains('open')) return;
       const a = document.activeElement;
       if (a && /^(INPUT|TEXTAREA)$/.test(a.tagName)) return;
