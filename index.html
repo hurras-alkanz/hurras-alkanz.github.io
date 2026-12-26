@@ -765,7 +765,26 @@
         border: 10px double #c89b3c !important;
       }
       .no-print { display: none !important; }
+      #appRoot, .toast, #toast { display: none !important; } /* otherwise a long page behind repeats the certificate on several sheets */
+      html, body { background: #fff !important; }
+      body::before, body::after { display: none !important; }
+      body.print-cards > *:not(#cardsPrint) { display: none !important; }
+      body.print-cards #cardsPrint { display: grid !important; grid-template-columns: 1fr 1fr; gap: 5mm; }
+      body.print-cards #cardsPrint * { visibility: visible !important; }
+      #cardsPrint .login-card { break-inside: avoid; }
     }
+
+    /* Login cards: printed, cut and handed to the students */
+    #cardsPrint { display: none; }
+    .login-card { border: 1.5px dashed #b9a676; border-radius: 12px; padding: 12px 14px; background: #fff; color: #1f2a24; direction: rtl; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .login-card .lc-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-bottom: 6px; border-bottom: 2px solid #c89b3c; font-size: 12.5px; color: #6b5a2e; }
+    .login-card .lc-top b { font-size: 21px; color: #4a3a18; }
+    .login-card .lc-name { font-size: 19px; font-weight: 700; color: #1b5e43; margin: 8px 0; line-height: 1.4; }
+    .login-card .lc-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .login-card .lc-num { font-size: 13px; color: #5b6660; margin-bottom: 6px; }
+    .login-card .lc-num strong { display: block; font-size: 23px; line-height: 1.25; color: #1f2a24; direction: ltr; text-align: right; letter-spacing: 2px; }
+    .login-card svg { width: 118px; height: 118px; flex: none; display: block; }
+    .login-card .lc-how { font-size: 11.5px; line-height: 1.7; color: #5b6660; margin-top: 6px; }
 
     /* Responsive for iPad Portrait & Mobile */
     .sidebar-overlay {
@@ -4723,6 +4742,7 @@
             </div>
             <span style="display:flex; gap:8px; flex-wrap:wrap;">
               ${activeStudents().length > 1 ? '<button class="btn-outline" onclick="openStudentOrder()">↕️ ترتيب الأسماء</button>' : ''}
+              ${activeStudents().length ? '<button class="btn-gold" onclick="openLoginCards()">🪪 بطاقات الدخول</button>' : ''}
               <button class="btn-primary" onclick="openStudentModal()">+ إضافة طالب جديد</button>
             </span>
           </div>
@@ -4756,6 +4776,7 @@
                       <td class="wide">
                         <div style="display:flex; gap:6px; flex-wrap:wrap;">
                           <button class="btn-soft btn-sm" onclick="copyStudentCreds('${s.id}')">📋 نسخ الدخول</button>
+                          ${s.archived ? '' : `<button class="btn-soft btn-sm" onclick="openLoginCards('${s.id}')">🪪 بطاقة</button>`}
                           <button class="btn-outline btn-sm" onclick="openStudentModal('${s.id}')">تعديل</button>
                           <button class="btn-outline btn-sm" onclick="openBalanceModal('${s.id}')">⭐ النجوم والرصيد</button>
                           <button class="btn-soft btn-sm" onclick="setStudentArchived('${s.id}', true)">⏸️ إيقاف مؤقت</button>
@@ -4798,6 +4819,78 @@
       saveState();
       render();
       showToast(on ? `أُوقف ${s.name} مؤقتاً` : `أُعيد ${s.name} إلى القائمة`);
+    }
+
+    /* ---------- Login cards with a code the camera opens ---------- */
+    let cardFor = new Set();
+
+    async function openLoginCards(stuId) {
+      if (!session || session.role !== 'teacher') return;
+      if (!getClassKey()) return showToast('فعّل حماية البيانات من الإعدادات أولاً، ليكون للحلقة رابط تحمله البطاقات.');
+      try { await loadScriptOnce('qrcode.js'); }
+      catch (e) { return showToast('تعذّر تحميل أداة الرمز، تأكد من اتصال الإنترنت ثم أعد المحاولة.'); }
+      cardFor = new Set(stuId ? [stuId] : activeStudents().map(x => x.id));
+      renderLoginCards();
+    }
+
+    function classQr() {
+      const q = qrcode(0, 'M');
+      q.addData(joinUrl());
+      q.make();
+      const n = q.getModuleCount();
+      let d = '';
+      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += `M${x + 4} ${y + 4}h1v1h-1z`;
+      return `<svg viewBox="0 0 ${n + 8} ${n + 8}" shape-rendering="crispEdges" role="img" aria-label="رمز الدخول"><path fill="#fff" d="M0 0h${n + 8}v${n + 8}H0z"/><path fill="#000" d="${d}"/></svg>`;
+    }
+
+    function loginCardsHtml() {
+      const qr = classQr();
+      return activeStudents().filter(x => cardFor.has(x.id)).map(x => `
+        <div class="login-card" data-noedit>
+          <div class="lc-top"><b class="book-font">${esc(state.settings.appName)}</b><span>بطاقة دخول الطالب</span></div>
+          <div class="lc-name">${esc(x.name)}</div>
+          <div class="lc-row">
+            <div>
+              <div class="lc-num">رقم الحساب<strong>${esc(x.code)}</strong></div>
+              <div class="lc-num">كلمة السر<strong>${esc(x.pin)}</strong></div>
+            </div>
+            ${qr}
+          </div>
+          <div class="lc-how">١. صوّر الرمز بكاميرا الجهاز وافتح الرابط.<br>٢. اضغط «تثبيت التطبيق على الجوال».<br>٣. ادخل برقمك وكلمة سرك. لا تُعطِ البطاقة لغيرك.</div>
+        </div>`).join('');
+    }
+
+    function renderLoginCards() {
+      const all = activeStudents(), top = document.getElementById('globalModalContent').scrollTop;
+      openModal(`
+        <div class="modal-head">
+          <h3 class="sec-title" style="margin:0;">🪪 بطاقات الدخول</h3>
+          <button class="btn-soft btn-sm" onclick="closeModal()" aria-label="إغلاق">✕</button>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+          ${all.map(x => `<button type="button" class="${cardFor.has(x.id) ? 'btn-primary' : 'btn-soft'} btn-sm" aria-pressed="${cardFor.has(x.id)}" onclick="cardFor.has('${x.id}') ? cardFor.delete('${x.id}') : cardFor.add('${x.id}'); renderLoginCards()">${esc(x.name)}</button>`).join('')}
+        </div>
+        <button type="button" class="btn-gold big-btn" style="width:100%; margin-bottom:8px;" ${cardFor.size ? '' : 'disabled'} onclick="printLoginCards()">🖨️ طباعة أو حفظ PDF (${cardFor.size})</button>
+        <p style="font-size:13.5px; line-height:1.8; color:var(--text-muted); margin:0 0 12px;">من يصوّر الرمز يصل إلى بيانات الحلقة، فسلّم كل بطاقة لصاحبها ولا تنشر صورتها. وإذا غيّرت رمز الحلقة أو كلمة سر طالب فاطبع بطاقة جديدة.</p>
+        <div style="display:grid; gap:12px;">${loginCardsHtml()}</div>
+      `);
+      document.getElementById('globalModalContent').scrollTop = top;
+    }
+
+    function printLoginCards() {
+      if (ENV.inApp) showToast('الطباعة تعمل في المتصفح: افتح الرابط في Google Chrome أو Safari');
+      let box = document.getElementById('cardsPrint');
+      if (!box) { box = document.createElement('div'); box.id = 'cardsPrint'; document.body.appendChild(box); }
+      box.innerHTML = loginCardsHtml();
+      document.body.classList.add('print-cards');
+      try { window.print(); }
+      catch (e) { showToast('تعذّرت الطباعة هنا، افتح التطبيق في Google Chrome أو Safari'); }
+    }
+
+    function dropPrintedCards() {
+      document.body.classList.remove('print-cards');
+      const box = document.getElementById('cardsPrint');
+      if (box) box.remove();
     }
 
     function copyStudentCreds(stuId) {
@@ -5303,6 +5396,7 @@
     function closeModal() {
       const m = document.getElementById('globalModal');
       if (m) m.classList.remove('open');
+      dropPrintedCards();
       pendingConfirm = null;
       stopVersePlayer();
       stopSegEditor();
