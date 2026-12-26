@@ -5289,7 +5289,7 @@ ${spans.length ? `
     async function moveOldVoices() {
       const say = t => { const el = document.getElementById('oldVoicesMsg'); if (el) el.textContent = t; };
       const raw = document.getElementById('oldVoicesLink').value.trim(), btn = document.getElementById('oldVoicesBtn');
-      const m = raw.match(/[#?&]k=([A-Za-z0-9_-]{32,64})(?![A-Za-z0-9_-])/) || raw.match(/^([A-Za-z0-9_-]{32,64})$/);
+      const m = raw.match(/[#?&]k=([A-Za-z0-9_-]{32,64})(?![A-Za-z0-9_-])/) || raw.match(/hurras_alkanz(?:~2F|%2F|\/)([A-Za-z0-9_-]{32,64})(?![A-Za-z0-9_-])/) || raw.match(/^([A-Za-z0-9_-]{32,64})$/);
       if (!m) return say('هذا الرابط ليس فيه رمز الحلقة. ابحث عن رابط في آخره ‎#k=‎ وبعده حروف كثيرة.');
       if (m[1] === getClassKey()) return say('هذا هو رابط الحلقة الحالي نفسه، والمطلوب الرابط القديم.');
       if (!cloudReady) return say('تأكد من اتصال الإنترنت ثم أعد المحاولة.');
